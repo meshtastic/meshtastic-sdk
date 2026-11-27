@@ -6,7 +6,7 @@ settings:
   publishing:
     enabled: true
     group: org.meshtastic
-    version: 0.3.0
+    version: 0.3.0-spike-SNAPSHOT
     publishSources: true
     signArtifacts: true
     mavenCentral:
