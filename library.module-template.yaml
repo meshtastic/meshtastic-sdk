@@ -15,7 +15,6 @@ settings:
   kotlin:
     version: 2.4.21
     explicitApi: strict
-    allWarningsAsErrors: true
   jvm:
     jdk:
       version: 21
@@ -24,13 +23,31 @@ settings:
     compileSdk: 37
     minSdk: 26
 
-# Gradle's convention applied this to the jvm and android compilations only.
+# -Werror on leaf platforms only: the shared-fragment metadata compile gets a '-no-endorsed-libs' CLI warning that -Werror would make fatal.
+# -Xjvm-expose-boxed applies to the jvm and android compilations only, as in Gradle's convention.
 settings@jvm:
   kotlin:
+    allWarningsAsErrors: true
     freeCompilerArgs: [-Xjvm-expose-boxed]
 settings@android:
   kotlin:
+    allWarningsAsErrors: true
     freeCompilerArgs: [-Xjvm-expose-boxed]
+settings@iosArm64:
+  kotlin:
+    allWarningsAsErrors: true
+settings@iosX64:
+  kotlin:
+    allWarningsAsErrors: true
+settings@iosSimulatorArm64:
+  kotlin:
+    allWarningsAsErrors: true
+settings@js:
+  kotlin:
+    allWarningsAsErrors: true
+settings@wasmJs:
+  kotlin:
+    allWarningsAsErrors: true
 
 test-settings:
   kotlin:
