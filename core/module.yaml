@@ -27,3 +27,11 @@ settings:
     pom:
       name: sdk-core
       description: Multiplatform Kotlin SDK for Meshtastic mesh radios (module core)
+
+# Keeps Gradle's module name, which `internal` members are mangled with in the jvm and android API dumps.
+settings@jvm:
+  kotlin:
+    freeCompilerArgs: ["-module-name", "org.meshtastic:core"]
+settings@android:
+  kotlin:
+    freeCompilerArgs: ["-module-name", "org.meshtastic:core"]
