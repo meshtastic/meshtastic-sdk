@@ -1,0 +1,27 @@
+repositories:
+  - url: mavenLocal
+    publish: true
+
+settings:
+  publishing:
+    enabled: true
+    group: org.meshtastic
+    version: 0.3.0
+    publishSources: true
+    signArtifacts: true
+    mavenCentral:
+      enabled: true
+      publishingMode: manual
+    pom:
+      url: https://github.com/meshtastic/meshtastic-sdk
+      licenses:
+        - name: GNU General Public License, Version 3.0
+          url: https://www.gnu.org/licenses/gpl-3.0.txt
+      developers:
+        - id: meshtastic
+          name: Meshtastic Project
+          url: https://meshtastic.org
+      scm:
+        url: https://github.com/meshtastic/meshtastic-sdk
+        connection: scm:git:git://github.com/meshtastic/meshtastic-sdk.git
+        developerConnection: scm:git:ssh://git@github.com/meshtastic/meshtastic-sdk.git

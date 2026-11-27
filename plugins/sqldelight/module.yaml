@@ -1,0 +1,8 @@
+product: jvm/amper-plugin
+description: Runs the SQLDelight compiler over a module's .sq files.
+dependencies:
+  - app.cash.sqldelight:gradle-plugin:2.4.1
+  - app.cash.sqldelight:sqlite-3-18-dialect:2.4.1
+  - dev.lysine.sql-psi:environment:0.8.1
+  - app.cash.sqldelight:migrations:2.4.1
+  - app.cash.sqldelight:compiler-env:2.4.1

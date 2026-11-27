@@ -1,0 +1,10 @@
+tasks:
+  generate:
+    action: !org.meshtastic.sqd.generateSqlDelight
+      sqlDir: ${module.rootDir}/sqldelight
+      out: ${taskOutputDir}/kotlin
+
+generated:
+  sources:
+    - language: kotlin
+      directory: ${tasks.generate.action.out}

@@ -1,0 +1,13 @@
+modules:
+  - abitool
+  - core
+  - plugins/sqldelight
+  - storage-sqldelight
+  - testing
+  - transport-ble
+  - transport-serial
+  - transport-tcp
+  - transport-websocket
+
+plugins:
+  - ./plugins/sqldelight

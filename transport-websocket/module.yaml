@@ -1,0 +1,37 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosArm64, iosX64, iosSimulatorArm64, js, wasmJs]
+
+apply:
+  - //library.module-template.yaml
+
+aliases:
+  - jvmAndroid: [jvm, android]
+
+dependencies:
+  - //core: exported
+  - $libs.ktorClientCore: exported
+  - $libs.ktorClientWebsockets: exported
+
+dependencies@jvmAndroid:
+  - $libs.ktorClientCio
+
+dependencies@ios:
+  - $libs.ktorClientDarwin
+
+dependencies@web:
+  - $libs.ktorClientJs
+
+test-dependencies@jvm:
+  - $libs.ktorServerCio
+  - $libs.ktorServerWebsockets
+
+settings:
+  android:
+    namespace: org.meshtastic.sdk.transport.websocket
+settings:
+  publishing:
+    artifactId: sdk-transport-websocket
+    pom:
+      name: sdk-transport-websocket
+      description: Multiplatform Kotlin SDK for Meshtastic mesh radios (module transport-websocket)

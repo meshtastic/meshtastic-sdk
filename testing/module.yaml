@@ -1,0 +1,21 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosArm64, iosX64, iosSimulatorArm64, js, wasmJs]
+
+apply:
+  - //library.module-template.yaml
+
+dependencies:
+  - //core: exported
+  - $libs.turbine: exported
+  - $libs.coroutinesTest: exported
+
+settings:
+  android:
+    namespace: org.meshtastic.sdk.testing
+settings:
+  publishing:
+    artifactId: sdk-testing
+    pom:
+      name: sdk-testing
+      description: Multiplatform Kotlin SDK for Meshtastic mesh radios (module testing)

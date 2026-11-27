@@ -1,0 +1,36 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosArm64, iosX64, iosSimulatorArm64, js, wasmJs]
+
+apply:
+  - //library.module-template.yaml
+
+aliases:
+  - jvmAndroid: [jvm, android]
+
+dependencies:
+  - //core: exported
+
+dependencies@jvmAndroid:
+  - $libs.jSerialComm
+
+# usb-serial-for-android is on JitPack only; a host opts in by adding it and the repository itself.
+dependencies@android:
+  - $libs.usbSerialForAndroid: compile-only
+
+test-dependencies@android:
+  - $libs.usbSerialForAndroid
+
+repositories:
+  - id: jitpack
+    url: https://jitpack.io
+
+settings:
+  android:
+    namespace: org.meshtastic.sdk.transport.serial
+settings:
+  publishing:
+    artifactId: sdk-transport-serial
+    pom:
+      name: sdk-transport-serial
+      description: Multiplatform Kotlin SDK for Meshtastic mesh radios (module transport-serial)

@@ -1,0 +1,23 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosArm64, iosX64, iosSimulatorArm64]
+
+apply:
+  - //library.module-template.yaml
+
+dependencies:
+  - //core: exported
+  - $libs.ktorNetwork
+
+dependencies@jvm:
+  - $libs.jmdns
+
+settings:
+  android:
+    namespace: org.meshtastic.sdk.transport.tcp
+settings:
+  publishing:
+    artifactId: sdk-transport-tcp
+    pom:
+      name: sdk-transport-tcp
+      description: Multiplatform Kotlin SDK for Meshtastic mesh radios (module transport-tcp)

@@ -1,0 +1,43 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosArm64, iosX64, iosSimulatorArm64, js]
+
+apply:
+  - //library.module-template.yaml
+
+aliases:
+  - file: [jvm, android, iosArm64, iosX64, iosSimulatorArm64]
+
+dependencies:
+  - //core: exported
+  - $libs.sqldelightRuntime
+  - $libs.sqldelightAsyncExt
+  - $libs.okio
+
+dependencies@jvm:
+  - $libs.sqldelightSqliteDriver
+
+dependencies@android:
+  - $libs.sqldelightAndroidDriver
+
+dependencies@ios:
+  - $libs.sqldelightNativeDriver
+
+dependencies@js:
+  - $libs.sqldelightWebWorkerDriver
+
+test-dependencies@jvm:
+  - $libs.sqldelightSqliteDriver
+
+plugins:
+  sqldelight: enabled
+
+settings:
+  android:
+    namespace: org.meshtastic.sdk.storage.sqldelight
+settings:
+  publishing:
+    artifactId: sdk-storage-sqldelight
+    pom:
+      name: sdk-storage-sqldelight
+      description: Multiplatform Kotlin SDK for Meshtastic mesh radios (module storage-sqldelight)

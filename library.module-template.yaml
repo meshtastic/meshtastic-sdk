@@ -1,0 +1,48 @@
+# Shared by every published library module; replaces build-logic's KmpLibrary, AndroidLibrary and Publishing conventions.
+apply:
+  - //publishing.module-template.yaml
+
+dependencies:
+  - $libs.kotlinxDatetime
+  - $libs.kermit
+
+test-dependencies:
+  - $libs.turbine
+  - $libs.kotestAssertions
+  - $libs.coroutinesTest
+
+settings:
+  kotlin:
+    version: 2.4.21
+    explicitApi: strict
+    allWarningsAsErrors: true
+  jvm:
+    jdk:
+      version: 21
+    release: 17
+  android:
+    compileSdk: 37
+    minSdk: 26
+
+# Gradle's convention applied this to the jvm and android compilations only.
+settings@jvm:
+  kotlin:
+    freeCompilerArgs: [-Xjvm-expose-boxed]
+settings@android:
+  kotlin:
+    freeCompilerArgs: [-Xjvm-expose-boxed]
+
+test-settings:
+  kotlin:
+    powerAssert:
+      enabled: true
+      functions:
+        - kotlin.assert
+        - kotlin.require
+        - kotlin.check
+        - kotlin.test.assertTrue
+        - kotlin.test.assertFalse
+        - kotlin.test.assertEquals
+        - kotlin.test.assertNotEquals
+        - kotlin.test.assertNull
+        - kotlin.test.assertNotNull
