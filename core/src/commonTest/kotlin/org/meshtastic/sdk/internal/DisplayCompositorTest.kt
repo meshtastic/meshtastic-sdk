@@ -54,6 +54,24 @@ class DisplayCompositorTest {
         assertEquals(true, bytes.allEqual(0x22, (2 * 8 + 4) * 2 until (2 * 8 + 4) * 2 + 4))
     }
 
+    // Regression: a rect after an accepted mono frame painted over the RGB565 canvas from before it.
+    @Test
+    fun `a mono frame discards the earlier rgb565 canvas`() {
+        val compositor = DisplayCompositor()
+        compositor.accept(rect(8, 8, 0, 0, 8, 8, 0x11))
+        val mono = DisplayMirrorFrame(
+            width = 4,
+            height = 8,
+            format = DisplayFrame.Format.MONO_VLSB,
+            frameId = 2,
+            data = ByteArray(4).toByteString(),
+        )
+        assertNotNull(compositor.accept(mono))
+        val bytes = assertNotNull(compositor.accept(rect(8, 8, 0, 0, 1, 1, 0x22, frameId = 3))).pixels.toByteArray()
+        assertEquals(true, bytes.allEqual(0x22, 0 until 2))
+        assertEquals(true, bytes.allEqual(0, 2 until bytes.size))
+    }
+
     // mesh.proto DisplayFrame: a zero rect_width or rect_height means the full panel on that axis.
     @Test
     fun `a zero rect width or height means the full panel on that axis`() {

@@ -36,6 +36,8 @@ internal class DisplayCompositor {
         val expected = frame.width.toLong() * ((frame.height.toLong() + PIXELS_PER_PAGE - 1) / PIXELS_PER_PAGE)
         val valid = frame.width > 0 && frame.height > 0 && expected == size && size <= MAX_MONO_BYTES
         return if (valid) {
+            // The RGB565 canvas no longer shows the panel, so a later rect must not paint over its pixels.
+            reset()
             DisplayImage(frame.width, frame.height, frame.format, frame.frameId, frame.paletteSignature, frame.data)
         } else {
             null
