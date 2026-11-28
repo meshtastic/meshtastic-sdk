@@ -599,7 +599,7 @@ class RedactionTest {
         assertEquals("Peer", redacted.key_verification_final!!.remote_longname)
     }
 
-    // Regression: the verification code kept in key_verification_final's own field reaches a log.
+    // Firmware puts the code only in the text today; the proto also has a field for it.
     @Test
     fun `key verification final keeps no verification characters`() {
         val notification =

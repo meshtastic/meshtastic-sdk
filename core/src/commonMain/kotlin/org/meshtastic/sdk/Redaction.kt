@@ -29,8 +29,8 @@ import org.meshtastic.proto.PortNum
  * raw bytes. Other packets are returned as they are, so text and positions are NOT removed. The credentials cleared are
  * the fields the protos mark `sensitive` (channel PSK, lockdown passphrase, device UI PIN, Wi-Fi PSK, Bluetooth PIN,
  * private key, MQTT password) plus the admin session passkey, admin public keys, the MQTT username and key-verification
- * security numbers and codes, including the notification text that repeats them. Every message a redactor rebuilds also loses its
- * unknown fields, which can hold a credential that newer firmware added.
+ * security numbers and codes, including the notification text that carries them. Every message a redactor rebuilds also
+ * loses its unknown fields, which can hold a credential that newer firmware added.
  *
  * Never send a redacted copy back to the device: writing it would wipe PSKs and admin keys.
  *
