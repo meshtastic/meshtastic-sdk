@@ -674,27 +674,22 @@ internal class AdminApiImpl(
 
     private fun localNode(): NodeId = targetNode ?: NodeId(engine.myNodeNumOrNull() ?: 0)
 
-    // The engine already merged each read's answer; earlier writes it covers must not overwrite it at commit.
     private inner class AdminBatchScopeImpl(private val edit: AdminEditImpl) :
         AdminBatchScope,
         AdminEdit by edit {
         override suspend fun getConfig(type: AdminMessage.ConfigType): Config =
             this@AdminApiImpl.getConfig(type).getOrThrow().also { answer ->
-                val key = answer.sectionKey() ?: return@also
-                edit.forgetWrites { it is LocalWrite.Config && it.config.sectionKey() == key }
+                edit.recordRead(listOf(LocalWrite.Config(answer)))
             }
 
         override suspend fun getModuleConfig(type: AdminMessage.ModuleConfigType): ModuleConfig =
             this@AdminApiImpl.getModuleConfig(type).getOrThrow().also { answer ->
-                val key = answer.sectionKey() ?: return@also
-                edit.forgetWrites { it is LocalWrite.ModuleConfig && it.config.sectionKey() == key }
+                edit.recordRead(listOf(LocalWrite.ModuleConfig(answer)))
             }
 
         override suspend fun listChannels(): List<Channel> =
             this@AdminApiImpl.listChannels().getOrThrow().also { read ->
-                // listChannels also reads the first disabled slot after the ones it returns.
-                val lastRead = minOf(read.size, ChannelIndex.MAX_CHANNEL_INDEX)
-                edit.forgetWrites { it is LocalWrite.Channel && it.channel.index <= lastRead }
+                edit.recordRead(read.map { LocalWrite.Channel(it) })
             }
     }
 
@@ -706,8 +701,10 @@ internal class AdminApiImpl(
             if (isLocalTarget()) engine.applyLocalWrites(writes, generation)
         }
 
-        fun forgetWrites(answered: (LocalWrite) -> Boolean) {
-            writes.removeAll(answered)
+        // A read's answer is the device's state after the block's earlier writes, so it mirrors after them.
+        // With no earlier write there is nothing to mirror: the engine applied the answer when it arrived.
+        fun recordRead(answers: List<LocalWrite>) {
+            if (writes.isNotEmpty()) writes += answers
         }
 
         override suspend fun setConfig(config: Config) {

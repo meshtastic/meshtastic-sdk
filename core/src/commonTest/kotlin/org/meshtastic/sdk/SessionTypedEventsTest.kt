@@ -375,13 +375,7 @@ class SessionTypedEventsTest {
                 getConfig(AdminMessage.ConfigType.LORA_CONFIG)
             }
         }
-        ackAdminUntilSettled(transport)
-        val read = transport.outboundPackets().last { packet ->
-            val decoded = packet.decoded?.takeIf { it.portnum == PortNum.ADMIN_APP }
-            decoded != null && AdminMessage.ADAPTER.decode(decoded.payload).get_config_request != null
-        }
-        transport.injectAdminResponse(read.id, configAnswer(Config.Builder().also { it.lora = stored }.build()))
-        ackAdminUntilSettled(transport)
+        answerBatchRead(transport, configAnswer(Config.Builder().also { it.lora = stored }.build()))
         assertEquals(stored, batch.await().lora)
         runCurrent()
 
@@ -391,6 +385,46 @@ class SessionTypedEventsTest {
         val changed = events.filterIsInstance<RadioSessionEvent.ConfigChanged>().last()
         assertEquals(stored, changed.bundle.configs.firstNotNullOf { it.lora })
         assertEquals(stored, storage.loadConfig()?.configs?.firstNotNullOfOrNull { it.lora })
+        client.disconnect()
+    }
+
+    // Regression: a batch read that dropped the position write it covered let set_fixed_position set the flag again.
+    @Test
+    fun aBatchReadKeepsTheAnsweredFixedPositionFlagOverAnEarlierSetFixedPosition() = runTest {
+        val (transport, client, _) = connected()
+
+        // AdminModule: set_fixed_position sets the flag, then set_config replaces config.position whole.
+        val batch = async {
+            client.admin.batch {
+                setFixedPosition(HERE)
+                setConfig(positionConfig(fixed = false))
+                getConfig(AdminMessage.ConfigType.POSITION_CONFIG)
+            }
+        }
+        answerBatchRead(transport, configAnswer(positionConfig(fixed = false)))
+        batch.await()
+
+        assertEquals(false, client.configBundle.value?.configs?.firstNotNullOfOrNull { it.position }?.fixed_position)
+        assertEquals(HERE, client.ownNode.value?.position)
+        client.disconnect()
+    }
+
+    // Regression: a batch that only read mirrored its answer again at commit, a second ConfigChanged.
+    @Test
+    fun aBatchThatOnlyReadsAddsNoConfigChangedAtCommit() = runTest {
+        val (transport, client, events) = connected()
+        val mqtt = ModuleConfig.Builder().also { wb ->
+            wb.mqtt = ModuleConfig.MQTTConfig.Builder().also { it.enabled = true }.build()
+        }.build()
+        val before = events.count { it is RadioSessionEvent.ConfigChanged }
+
+        val batch = async { client.admin.batch { getModuleConfig(AdminMessage.ModuleConfigType.MQTT_CONFIG) } }
+        answerBatchRead(transport, AdminMessage.Builder().also { it.get_module_config_response = mqtt }.build())
+        batch.await()
+        runCurrent()
+
+        // The read adds the MQTT section the session lacked; the commit adds nothing.
+        assertEquals(before + 1, events.count { it is RadioSessionEvent.ConfigChanged })
         client.disconnect()
     }
 
@@ -579,6 +613,16 @@ class SessionTypedEventsTest {
                 transport.injectRoutingAck(packet.id)
             }
         }
+    }
+
+    // Acks a batch's begin, answers its one get (the only admin packet that wants a response), then acks its commit.
+    private fun TestScope.answerBatchRead(transport: FakeRadioTransport, answer: AdminMessage) {
+        ackAdminUntilSettled(transport)
+        val read = transport.outboundPackets().last { packet ->
+            packet.decoded?.portnum == PortNum.ADMIN_APP && packet.decoded?.want_response == true
+        }
+        transport.injectAdminResponse(read.id, answer)
+        ackAdminUntilSettled(transport)
     }
 
     private fun positionConfig(fixed: Boolean) = Config.Builder().also { wb ->
