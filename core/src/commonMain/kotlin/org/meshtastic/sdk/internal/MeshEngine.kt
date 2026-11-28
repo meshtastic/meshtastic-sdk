@@ -3032,7 +3032,7 @@ internal class MeshEngine(
                     displayImage.value = image
                 } else {
                     logger.warn(TAG) {
-                        "Dropped display frame ${outcome.frame.frameId}: geometry does not match its bytes"
+                        "Dropped display frame ${outcome.frame.frameId}: invalid geometry, size or format"
                     }
                 }
             }

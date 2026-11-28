@@ -15,8 +15,8 @@ import org.meshtastic.proto.DisplayFrame
  *
  * [pixels] uses the layout of [format]. `MONO_VLSB`: the frame exactly as [DisplayMirrorFrame.data] delivered it
  * (1 bit per pixel in vertical LSB-first pages, `byte index = x + (y / 8) * width`, `bit index = y % 8`).
- * `RGB565`: the whole panel, `width * height * 2` bytes, little-endian, tightly packed rows, with every completed
- * partial-update rectangle painted onto it and zero where none has.
+ * `RGB565`: the whole panel, `width * height * 2` bytes, little-endian, tightly packed rows, with each partial-update
+ * rectangle accepted since the panel last changed size painted onto it and zero where none has.
  *
  * @property width full display width in pixels
  * @property height full display height in pixels
@@ -26,7 +26,7 @@ import org.meshtastic.proto.DisplayFrame
  *   [org.meshtastic.proto.DisplayPalette.signature] of [RadioClient.displayPalette]; 0 for `RGB565`, which carries
  *   its color
  * @property pixels the image bytes
- * @since 0.3.2
+ * @since 0.4.0
  */
 public data class DisplayImage(
     val width: Int,

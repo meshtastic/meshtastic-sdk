@@ -12,7 +12,7 @@ import org.meshtastic.proto.DisplayFrame
 import org.meshtastic.sdk.DisplayImage
 import org.meshtastic.sdk.DisplayMirrorFrame
 
-/** Folds complete display frames into the latest [DisplayImage], dropping any whose geometry contradicts its bytes. */
+/** Folds complete display frames into the latest [DisplayImage], dropping any with invalid geometry, size or format. */
 internal class DisplayCompositor {
     private var canvas: ByteArray? = null
     private var panelWidth = 0
@@ -43,8 +43,9 @@ internal class DisplayCompositor {
     }
 
     private fun paintRect(frame: DisplayMirrorFrame): DisplayImage? {
-        val w = if (frame.rectWidth > 0) frame.rectWidth else frame.width
-        val h = if (frame.rectHeight > 0) frame.rectHeight else frame.height
+        // Only 0 means the full panel; a uint32 size of 2^31 or more decodes negative and withinPanel rejects it.
+        val w = if (frame.rectWidth == 0) frame.width else frame.rectWidth
+        val h = if (frame.rectHeight == 0) frame.height else frame.rectHeight
         if (!withinPanel(frame, w, h)) return null
         val expected = w * h * 2
         if (expected != frame.data.size || expected > MAX_RECT_BYTES) return null

@@ -63,6 +63,21 @@ class DisplayCompositorTest {
         assertEquals(true, bytes.allEqual(0x5C, 8 * 2 until 3 * 8 * 2))
         assertEquals(true, bytes.allEqual(0, 0 until 8 * 2))
         assertEquals(true, bytes.allEqual(0, 3 * 8 * 2 until 4 * 8 * 2))
+
+        val tall = assertNotNull(
+            DisplayCompositor().accept(rect(8, 4, 2, 0, 3, 4, 0x5C).copy(rectHeight = 0)),
+        ).pixels.toByteArray()
+        tall.forEachIndexed { index, byte ->
+            assertEquals(if (index % (8 * 2) in 2 * 2 until 5 * 2) 0x5C.toByte() else 0, byte, "byte $index")
+        }
+    }
+
+    // Regression: a negative rect size (a uint32 of 2^31 or more) read as the full panel and painted.
+    @Test
+    fun `a negative rect width or height is dropped rather than read as the full panel`() {
+        val compositor = DisplayCompositor()
+        assertNull(compositor.accept(rect(8, 4, 0, 0, 8, 2, 0x01).copy(rectWidth = -1)))
+        assertNull(compositor.accept(rect(8, 4, 0, 0, 2, 4, 0x01).copy(rectHeight = Int.MIN_VALUE)))
     }
 
     // Regression: a rect whose bytes do not match its geometry is painted anyway.
