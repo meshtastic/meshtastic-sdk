@@ -230,7 +230,8 @@ public class RadioClient internal constructor(
      * Hot, no replay, and lossy: a collector that falls more than 256 packets behind loses the oldest, so
      * the engine never waits on it. Emission means the packet was queued for the transport, not that the
      * radio accepted it. Admin packets carry session passkeys and the SDK does not redact them; pass a
-     * logged packet through [MeshPacket.redacted] first; lockdown credentials never appear.
+     * logged packet through [MeshPacket.redacted] first. Lockdown commands sent through [AdminApi.lockdown] never
+     * appear; a packet the caller builds and sends with `lockdown_auth` appears as written.
      *
      * Each item is a [SessionScoped] carrying the id of its session (same numbering as [sessionEvents]).
      *
