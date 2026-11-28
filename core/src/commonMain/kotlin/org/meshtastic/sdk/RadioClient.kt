@@ -21,10 +21,15 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.launch
 import okio.ByteString.Companion.toByteString
+import org.meshtastic.proto.Channel
+import org.meshtastic.proto.ClientNotification
+import org.meshtastic.proto.Config
+import org.meshtastic.proto.DeviceUIConfig
 import org.meshtastic.proto.FromRadio
 import org.meshtastic.proto.LockdownAuth
 import org.meshtastic.proto.LogRecord
 import org.meshtastic.proto.MeshPacket
+import org.meshtastic.proto.ModuleConfig
 import org.meshtastic.proto.NodeInfo
 import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.ToRadio
@@ -224,8 +229,9 @@ public class RadioClient internal constructor(
      *
      * Hot, no replay, and lossy: a collector that falls more than 256 packets behind loses the oldest, so
      * the engine never waits on it. Emission means the packet was queued for the transport, not that the
-     * radio accepted it. Admin packets carry session passkeys and the SDK does not redact them; lockdown
-     * credentials never appear.
+     * radio accepted it. Admin packets carry session passkeys and the SDK does not redact them; pass a
+     * logged packet through [MeshPacket.redacted] first. Lockdown commands sent through [AdminApi.lockdown] never
+     * appear; a packet the caller builds and sends with `lockdown_auth` appears as written.
      *
      * Each item is a [SessionScoped] carrying the id of its session (same numbering as [sessionEvents]).
      *
@@ -271,7 +277,9 @@ public class RadioClient internal constructor(
      *
      * Hot, no replay, and lossy: a collector that falls more than 256 envelopes behind loses the
      * oldest, so the engine is never stalled by a slow tap. Envelopes can carry channel PSKs and
-     * node positions; the SDK does not redact or persist them.
+     * node positions; the SDK does not persist them, and [Config.redacted], [ModuleConfig.redacted],
+     * [Channel.redacted], [DeviceUIConfig.redacted], [ClientNotification.redacted] and
+     * [MeshPacket.redacted] clear the credentials before a host logs one.
      *
      * @since 0.3.0
      */

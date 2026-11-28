@@ -66,7 +66,7 @@ A custom `PayloadRedactor` overrides `describe(FromRadio)` and `describe(ToRadio
 
 `RadioClient.fromRadio: Flow<FromRadio>` carries every decoded inbound envelope, unfiltered and unredacted: handshake frames, config, channels, log records, and packets. Use it for recorders and protocol analyzers that need more than `packets`.
 
-The tap is hot, has no replay, and never slows the engine: a collector more than 256 envelopes behind loses the oldest, unreported. Envelopes can carry channel PSKs and node positions, and the SDK neither redacts nor persists them, so treat a recording as secret.
+The tap is hot, has no replay, and never slows the engine: a collector more than 256 envelopes behind loses the oldest, unreported. Envelopes can carry channel PSKs and node positions, and the SDK neither redacts nor persists them, so treat a recording as secret. `MeshPacket`, `AdminMessage`, `MeshBeacon`, `Config`, `ModuleConfig`, `Channel`, `ClientNotification`, `DeviceUIConfig` and `DeviceConnectionStatus` each have a `redacted()` extension that clears keys, PSKs, passwords and passkeys before a host logs or persists one. `MeshPacket.redacted()` changes only `ADMIN_APP` and `MESH_BEACON_APP` payloads: a text or position packet comes back as it was, location included. See [security.md](./security.md).
 
 ## Device logs
 
