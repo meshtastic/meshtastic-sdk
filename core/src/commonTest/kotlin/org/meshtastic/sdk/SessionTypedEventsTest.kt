@@ -12,11 +12,13 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import okio.ByteString.Companion.encodeUtf8
+import org.meshtastic.proto.AdminMessage
 import org.meshtastic.proto.Channel
 import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.ClientNotification
@@ -26,6 +28,7 @@ import org.meshtastic.proto.DeviceMetadata
 import org.meshtastic.proto.FromRadio
 import org.meshtastic.proto.LogRecord
 import org.meshtastic.proto.MeshPacket
+import org.meshtastic.proto.ModuleConfig
 import org.meshtastic.proto.MqttClientProxyMessage
 import org.meshtastic.proto.MyNodeInfo
 import org.meshtastic.proto.NodeInfo
@@ -173,6 +176,146 @@ class SessionTypedEventsTest {
     }
 
     @Test
+    fun aLocalReadAnswerReplacesTheValueAnAckedWriteMirrored() = runTest {
+        val storage = InMemoryStorage()
+        val (transport, client, events) = connected(storage = storage)
+        val written = Config.LoRaConfig.Builder().also { wb ->
+            wb.region = Config.LoRaConfig.RegionCode.EU_868
+            wb.use_preset = true
+            wb.spread_factor = 11
+            wb.coding_rate = 9
+        }.build()
+        ackLastAdmin(transport) { client.admin.setConfig(Config.Builder().also { it.lora = written }.build()) }
+        // AdminModule stores an out-of-range coding rate as LORA_CR_DEFAULT and answers a get with what it stores.
+        val stored = written.newBuilder().also { it.coding_rate = 5 }.build()
+
+        val answered = answerLastRead(transport, configAnswer(Config.Builder().also { it.lora = stored }.build())) {
+            client.admin.getConfig(AdminMessage.ConfigType.LORA_CONFIG)
+        }
+
+        assertEquals(stored, assertIs<AdminResult.Success<Config>>(answered).value.lora)
+        assertEquals(stored, client.configBundle.value?.configs?.firstNotNullOfOrNull { it.lora })
+        val changed = events.filterIsInstance<RadioSessionEvent.ConfigChanged>().last()
+        assertEquals(stored, changed.bundle.configs.firstNotNullOf { it.lora })
+        assertEquals(stored, storage.loadConfig()?.configs?.firstNotNullOfOrNull { it.lora })
+        assertTrue(events.none { (it as? RadioSessionEvent.Event)?.event is MeshEvent.ExternalConfigChange })
+        client.disconnect()
+    }
+
+    @Test
+    fun aReadAnswerEqualToAnAckedWriteEmitsNoSecondConfigChanged() = runTest {
+        val (transport, client, events) = connected()
+        val fixed = positionConfig(fixed = true)
+        ackLastAdmin(transport) { client.admin.setConfig(fixed) }
+        val changesAfterWrite = events.count { it is RadioSessionEvent.ConfigChanged }
+
+        answerLastRead(transport, configAnswer(fixed)) {
+            client.admin.getConfig(AdminMessage.ConfigType.POSITION_CONFIG)
+        }
+
+        assertEquals(1, changesAfterWrite)
+        assertEquals(changesAfterWrite, events.count { it is RadioSessionEvent.ConfigChanged })
+        client.disconnect()
+    }
+
+    // Regression: a module config read answer added a second section beside the one the session held.
+    @Test
+    fun aLocalModuleConfigReadAnswerReplacesThatSection() = runTest {
+        val (transport, client, events) = connected()
+        fun mqtt(enabled: Boolean) = ModuleConfig.Builder().also { wb ->
+            wb.mqtt = ModuleConfig.MQTTConfig.Builder().also { it.enabled = enabled }.build()
+        }.build()
+        ackLastAdmin(transport) { client.admin.setModuleConfig(mqtt(enabled = false)) }
+
+        answerLastRead(transport, AdminMessage.Builder().also { it.get_module_config_response = mqtt(true) }.build()) {
+            client.admin.getModuleConfig(AdminMessage.ModuleConfigType.MQTT_CONFIG)
+        }
+
+        assertEquals(listOf(mqtt(true)), client.configBundle.value?.moduleConfigs)
+        val changes = events.filterIsInstance<RadioSessionEvent.ConfigChanged>()
+        assertEquals(2, changes.size)
+        assertEquals(listOf(mqtt(true)), changes.last().bundle.moduleConfigs)
+        client.disconnect()
+    }
+
+    // Regression: a channel read answer updated channels in memory but not in storage.
+    @Test
+    fun aLocalChannelReadReplacesThatChannelAndARepeatChangesNothing() = runTest {
+        val storage = InMemoryStorage()
+        val (transport, client, events) = connected(storage = storage)
+        val renamed = Channel.Builder().also { wb ->
+            wb.role = Channel.Role.PRIMARY
+            wb.settings = ChannelSettings.Builder().also { it.name = "ops" }.build()
+        }.build()
+
+        repeat(2) {
+            answerLastRead(transport, AdminMessage.Builder().also { it.get_channel_response = renamed }.build()) {
+                client.admin.getChannel(ChannelIndex(0))
+            }
+        }
+
+        runCurrent()
+
+        assertEquals(listOf(renamed), client.channels.value)
+        assertEquals(listOf(renamed), events.filterIsInstance<RadioSessionEvent.ChannelsChanged>().single().channels)
+        assertEquals(listOf(renamed), storage.loadChannels())
+        client.disconnect()
+    }
+
+    @Test
+    fun aRemoteNodesReadAnswerLeavesTheSessionsConfigAlone() = runTest {
+        val (transport, client, events) = connected()
+        val before = client.configBundle.value
+        val us = Config.Builder().also { wb ->
+            wb.lora = Config.LoRaConfig.Builder().also { it.region = Config.LoRaConfig.RegionCode.US }.build()
+        }.build()
+
+        val answered = answerLastRead(transport, configAnswer(us), fromNode = PEER) {
+            client.admin.forNode(NodeId(PEER)).getConfig(AdminMessage.ConfigType.LORA_CONFIG)
+        }
+
+        assertEquals(AdminResult.Success(us), answered)
+        assertEquals(before, client.configBundle.value)
+        assertTrue(events.none { it is RadioSessionEvent.ConfigChanged })
+        client.disconnect()
+    }
+
+    @Test
+    fun aLocalReadReturnsWithItsAnswerAlreadyInTheConfigBundle() = runTest {
+        val (transport, client, _) = connected()
+        val us = Config.LoRaConfig.Builder().also { it.region = Config.LoRaConfig.RegionCode.US }.build()
+        val before = transport.outboundPackets().size
+        // Unconfined: the caller resumes inside the engine's handling of the answer, as on a thread pool.
+        val seen = async(UnconfinedTestDispatcher(testScheduler)) {
+            client.admin.getConfig(AdminMessage.ConfigType.LORA_CONFIG)
+            client.configBundle.value?.configs?.firstNotNullOfOrNull { it.lora }
+        }
+        runCurrent()
+        val read = transport.outboundPackets().drop(before).last { it.decoded?.portnum == PortNum.ADMIN_APP }
+        transport.injectAdminResponse(read.id, configAnswer(Config.Builder().also { it.lora = us }.build()))
+        runCurrent()
+
+        assertEquals(us, seen.await())
+        client.disconnect()
+    }
+
+    @Test
+    fun anUncorrelatedLocalAnswerChangesNothing() = runTest {
+        val (transport, client, events) = connected()
+        val before = client.configBundle.value
+        val us = Config.Builder().also { wb ->
+            wb.lora = Config.LoRaConfig.Builder().also { it.region = Config.LoRaConfig.RegionCode.US }.build()
+        }.build()
+
+        transport.injectAdminResponse(requestId = 4242, response = configAnswer(us))
+        runCurrent()
+
+        assertEquals(before, client.configBundle.value)
+        assertTrue(events.none { it is RadioSessionEvent.ConfigChanged })
+        client.disconnect()
+    }
+
+    @Test
     fun aBatchMirrorsItsWritesInTheOrderTheDeviceAppliedThem() = runTest {
         val (transport, client, _) = connected()
 
@@ -207,6 +350,81 @@ class SessionTypedEventsTest {
 
         assertIs<AdminResult.Success<Unit>>(edit.await())
         assertEquals(true, storage.loadConfig()?.configs?.firstNotNullOfOrNull { it.position }?.fixed_position)
+        client.disconnect()
+    }
+
+    // Regression: a batch's commit mirror put back the as-written section that its own read had answered.
+    @Test
+    fun aBatchKeepsItsReadAnswerOverTheEarlierWriteItCoversAndMirrorsTheOthers() = runTest {
+        val storage = InMemoryStorage()
+        val (transport, client, events) = connected(storage = storage)
+        val router = Config.Builder().also { wb ->
+            wb.device = Config.DeviceConfig.Builder().also { it.role = Config.DeviceConfig.Role.ROUTER }.build()
+        }.build()
+        val written = Config.LoRaConfig.Builder().also { wb ->
+            wb.region = Config.LoRaConfig.RegionCode.EU_868
+            wb.coding_rate = 9
+        }.build()
+        // Inside an open edit AdminModule applies the set to RAM and answers a get with the coerced value it stores.
+        val stored = written.newBuilder().also { it.coding_rate = 5 }.build()
+
+        val batch = async {
+            client.admin.batch {
+                setConfig(router)
+                setConfig(Config.Builder().also { it.lora = written }.build())
+                getConfig(AdminMessage.ConfigType.LORA_CONFIG)
+            }
+        }
+        answerBatchRead(transport, configAnswer(Config.Builder().also { it.lora = stored }.build()))
+        assertEquals(stored, batch.await().lora)
+        runCurrent()
+
+        val configs = client.configBundle.value?.configs
+        assertEquals(stored, configs?.firstNotNullOfOrNull { it.lora })
+        assertEquals(Config.DeviceConfig.Role.ROUTER, configs?.firstNotNullOfOrNull { it.device }?.role)
+        val changed = events.filterIsInstance<RadioSessionEvent.ConfigChanged>().last()
+        assertEquals(stored, changed.bundle.configs.firstNotNullOf { it.lora })
+        assertEquals(stored, storage.loadConfig()?.configs?.firstNotNullOfOrNull { it.lora })
+        client.disconnect()
+    }
+
+    // Regression: a batch read that dropped the position write it covered let set_fixed_position set the flag again.
+    @Test
+    fun aBatchReadKeepsTheAnsweredFixedPositionFlagOverAnEarlierSetFixedPosition() = runTest {
+        val (transport, client, _) = connected()
+
+        // AdminModule: set_fixed_position sets the flag, then set_config replaces config.position whole.
+        val batch = async {
+            client.admin.batch {
+                setFixedPosition(HERE)
+                setConfig(positionConfig(fixed = false))
+                getConfig(AdminMessage.ConfigType.POSITION_CONFIG)
+            }
+        }
+        answerBatchRead(transport, configAnswer(positionConfig(fixed = false)))
+        batch.await()
+
+        assertEquals(false, client.configBundle.value?.configs?.firstNotNullOfOrNull { it.position }?.fixed_position)
+        assertEquals(HERE, client.ownNode.value?.position)
+        client.disconnect()
+    }
+
+    // Regression: a batch that only read mirrored its answer again at commit, a second ConfigChanged.
+    @Test
+    fun aBatchThatOnlyReadsAddsNoConfigChangedAtCommit() = runTest {
+        val (transport, client, events) = connected()
+        val mqtt = ModuleConfig.Builder().also { wb ->
+            wb.mqtt = ModuleConfig.MQTTConfig.Builder().also { it.enabled = true }.build()
+        }.build()
+        val before = events.count { it is RadioSessionEvent.ConfigChanged }
+
+        val batch = async { client.admin.batch { getModuleConfig(AdminMessage.ModuleConfigType.MQTT_CONFIG) } }
+        answerBatchRead(transport, AdminMessage.Builder().also { it.get_module_config_response = mqtt }.build())
+        batch.await()
+        runCurrent()
+
+        // The read adds the MQTT section the session lacked; the commit adds nothing.
+        assertEquals(before + 1, events.count { it is RadioSessionEvent.ConfigChanged })
         client.disconnect()
     }
 
@@ -397,6 +615,16 @@ class SessionTypedEventsTest {
         }
     }
 
+    // Acks a batch's begin, answers its one get (the only admin packet that wants a response), then acks its commit.
+    private fun TestScope.answerBatchRead(transport: FakeRadioTransport, answer: AdminMessage) {
+        ackAdminUntilSettled(transport)
+        val read = transport.outboundPackets().last { packet ->
+            packet.decoded?.portnum == PortNum.ADMIN_APP && packet.decoded?.want_response == true
+        }
+        transport.injectAdminResponse(read.id, answer)
+        ackAdminUntilSettled(transport)
+    }
+
     private fun positionConfig(fixed: Boolean) = Config.Builder().also { wb ->
         wb.position = Config.PositionConfig.Builder().also { it.fixed_position = fixed }.build()
     }.build()
@@ -472,6 +700,24 @@ class SessionTypedEventsTest {
         assertIs<AdminResult.Success<Unit>>(result.await())
         runCurrent()
     }
+
+    // Runs [call] and answers its admin get as AdminModule does: from [fromNode], with the get's id as request_id.
+    private suspend fun <T> TestScope.answerLastRead(
+        transport: FakeRadioTransport,
+        answer: AdminMessage,
+        fromNode: Int = LOCAL,
+        call: suspend () -> AdminResult<T>,
+    ): AdminResult<T> {
+        val before = transport.outboundPackets().size
+        val result = async { call() }
+        runCurrent()
+        val read = transport.outboundPackets().drop(before).last { it.decoded?.portnum == PortNum.ADMIN_APP }
+        transport.injectAdminResponse(read.id, answer, fromNode = fromNode)
+        runCurrent()
+        return result.await()
+    }
+
+    private fun configAnswer(config: Config) = AdminMessage.Builder().also { it.get_config_response = config }.build()
 
     private fun FakeRadioTransport.inject(block: (FromRadio.Builder) -> Unit) {
         injectFrame(FromRadio.Builder().also(block).build().toFrame())
