@@ -7,6 +7,7 @@
  */
 package org.meshtastic.sdk
 
+import com.squareup.wire.Message
 import okio.ByteString
 import okio.ByteString.Companion.EMPTY
 import org.meshtastic.proto.AdminMessage
@@ -28,9 +29,12 @@ import org.meshtastic.proto.PortNum
  * raw bytes. Other packets are returned as they are, so text and positions are NOT removed. The credentials cleared are
  * the fields the protos mark `sensitive` (channel PSK, lockdown passphrase, device UI PIN, Wi-Fi PSK, Bluetooth PIN,
  * private key, MQTT password) plus the admin session passkey, admin public keys, the MQTT username and key-verification
- * security numbers, including the notification text that repeats them.
+ * security numbers, including the notification text that repeats them. Every message a redactor rebuilds also loses its
+ * unknown fields, which can hold a credential that newer firmware added.
  *
- * @since 0.3.2
+ * Never send a redacted copy back to the device: writing it would wipe PSKs and admin keys.
+ *
+ * @since 0.4.0
  */
 public fun MeshPacket.redacted(): MeshPacket {
     val data = decoded ?: return this
@@ -45,114 +49,114 @@ public fun MeshPacket.redacted(): MeshPacket {
 
         else -> return this
     }
-    return newBuilder().also { b -> b.decoded = data.newBuilder().also { it.payload = payload }.build() }.build()
+    return rebuild { b -> b.decoded = data.rebuild { it.payload = payload } }
 }
 
-internal fun AdminMessage.redacted(): AdminMessage = newBuilder()
-    .also { b ->
-        b.session_passkey = EMPTY
-        set_config?.let { b.set_config = it.redacted() }
-        get_config_response?.let { b.get_config_response = it.redacted() }
-        set_module_config?.let { b.set_module_config = it.redacted() }
-        get_module_config_response?.let { b.get_module_config_response = it.redacted() }
-        set_channel?.let { b.set_channel = it.redacted() }
-        get_channel_response?.let { b.get_channel_response = it.redacted() }
-        store_ui_config?.let { b.store_ui_config = it.redacted() }
-        get_ui_config_response?.let { b.get_ui_config_response = it.redacted() }
-        get_device_connection_status_response?.let { b.get_device_connection_status_response = it.redacted() }
-        lockdown_auth?.let { b.lockdown_auth = it.newBuilder().also { l -> l.passphrase = EMPTY }.build() }
-        key_verification?.let {
-            b.key_verification = it.newBuilder().also { k -> k.security_number = null }.build()
-        }
-    }
-    .build()
+// Unknown fields survive newBuilder() and the adapter re-encodes them, so every rebuilt message drops them.
+private inline fun <M : Message<M, B>, B : Message.Builder<M, B>> M.rebuild(edit: (B) -> Unit): M =
+    newBuilder().also { b ->
+        b.clearUnknownFields()
+        edit(b)
+    }.build()
+
+/**
+ * As [MeshPacket.redacted] for an admin message, such as one from [MeshPacket.asAdminMessage].
+ *
+ * @since 0.4.0
+ */
+public fun AdminMessage.redacted(): AdminMessage = rebuild { b ->
+    b.session_passkey = EMPTY
+    set_config?.let { b.set_config = it.redacted() }
+    get_config_response?.let { b.get_config_response = it.redacted() }
+    set_module_config?.let { b.set_module_config = it.redacted() }
+    get_module_config_response?.let { b.get_module_config_response = it.redacted() }
+    set_channel?.let { b.set_channel = it.redacted() }
+    get_channel_response?.let { b.get_channel_response = it.redacted() }
+    store_ui_config?.let { b.store_ui_config = it.redacted() }
+    get_ui_config_response?.let { b.get_ui_config_response = it.redacted() }
+    get_device_connection_status_response?.let { b.get_device_connection_status_response = it.redacted() }
+    lockdown_auth?.let { b.lockdown_auth = it.rebuild { l -> l.passphrase = EMPTY } }
+    key_verification?.let { b.key_verification = it.rebuild { k -> k.security_number = null } }
+}
 
 /**
  * As [MeshPacket.redacted] for a configuration section.
  *
- * @since 0.3.2
+ * @since 0.4.0
  */
-public fun Config.redacted(): Config = newBuilder()
-    .also { b ->
-        device_ui?.let { b.device_ui = it.redacted() }
-        network?.let { b.network = it.newBuilder().also { n -> n.wifi_psk = "" }.build() }
-        bluetooth?.let { b.bluetooth = it.newBuilder().also { n -> n.fixed_pin = 0 }.build() }
-        security?.let {
-            b.security =
-                it.newBuilder()
-                    .also { s ->
-                        s.private_key = EMPTY
-                        s.admin_key = emptyList<ByteString>()
-                    }
-                    .build()
+public fun Config.redacted(): Config = rebuild { b ->
+    device_ui?.let { b.device_ui = it.redacted() }
+    network?.let { b.network = it.rebuild { n -> n.wifi_psk = "" } }
+    bluetooth?.let { b.bluetooth = it.rebuild { n -> n.fixed_pin = 0 } }
+    security?.let {
+        b.security = it.rebuild { s ->
+            s.private_key = EMPTY
+            s.admin_key = emptyList<ByteString>()
         }
     }
-    .build()
+}
 
-internal fun DeviceConnectionStatus.redacted(): DeviceConnectionStatus =
-    newBuilder().also { b -> bluetooth?.let { b.bluetooth = it.newBuilder().also { s -> s.pin = 0 }.build() } }.build()
+/**
+ * As [MeshPacket.redacted] for a connection status, such as one from [AdminApi.getDeviceConnectionStatus]: the
+ * Bluetooth PIN is cleared.
+ *
+ * @since 0.4.0
+ */
+public fun DeviceConnectionStatus.redacted(): DeviceConnectionStatus =
+    rebuild { b -> bluetooth?.let { b.bluetooth = it.rebuild { s -> s.pin = 0 } } }
 
 /**
  * As [MeshPacket.redacted] for a module configuration section.
  *
- * @since 0.3.2
+ * @since 0.4.0
  */
-public fun ModuleConfig.redacted(): ModuleConfig = newBuilder()
-    .also { b ->
-        mesh_beacon?.let { beacon ->
-            beacon.broadcast_offer_channel?.let { offer ->
-                b.mesh_beacon =
-                    beacon
-                        .newBuilder()
-                        .also {
-                            it.broadcast_offer_channel = offer.newBuilder().also { s -> s.psk = EMPTY }.build()
-                        }
-                        .build()
-            }
-        }
-        mqtt?.let {
-            b.mqtt =
-                it.newBuilder()
-                    .also { m ->
-                        m.username = ""
-                        m.password = ""
-                    }
-                    .build()
+public fun ModuleConfig.redacted(): ModuleConfig = rebuild { b ->
+    mesh_beacon?.let { beacon ->
+        b.mesh_beacon = beacon.rebuild { m ->
+            beacon.broadcast_offer_channel?.let { m.broadcast_offer_channel = it.rebuild { s -> s.psk = EMPTY } }
         }
     }
-    .build()
+    mqtt?.let {
+        b.mqtt = it.rebuild { m ->
+            m.username = ""
+            m.password = ""
+        }
+    }
+}
 
 /**
  * As [MeshPacket.redacted] for a channel.
  *
- * @since 0.3.2
+ * @since 0.4.0
  */
-public fun Channel.redacted(): Channel = newBuilder()
-    .also { b -> settings?.let { b.settings = it.newBuilder().also { s -> s.psk = EMPTY }.build() } }
-    .build()
+public fun Channel.redacted(): Channel = rebuild { b ->
+    settings?.let { b.settings = it.rebuild { s -> s.psk = EMPTY } }
+}
 
 /**
  * As [MeshPacket.redacted] for a device UI configuration.
  *
- * @since 0.3.2
+ * @since 0.4.0
  */
-public fun DeviceUIConfig.redacted(): DeviceUIConfig = newBuilder().also { it.pin_code = 0 }.build()
+public fun DeviceUIConfig.redacted(): DeviceUIConfig = rebuild { it.pin_code = 0 }
 
-internal fun MeshBeacon.redacted(): MeshBeacon = offer_channel?.let { offer ->
-    newBuilder().also { it.offer_channel = offer.newBuilder().also { s -> s.psk = EMPTY }.build() }.build()
-} ?: this
+/**
+ * As [MeshPacket.redacted] for a mesh beacon, such as one from [MeshPacket.asMeshBeacon].
+ *
+ * @since 0.4.0
+ */
+public fun MeshBeacon.redacted(): MeshBeacon =
+    rebuild { b -> offer_channel?.let { b.offer_channel = it.rebuild { s -> s.psk = EMPTY } } }
 
 /**
  * As [MeshPacket.redacted] for a client notification.
  *
- * @since 0.3.2
+ * @since 0.4.0
  */
-public fun ClientNotification.redacted(): ClientNotification = newBuilder()
-    .also { b ->
-        key_verification_number_inform?.let {
-            b.key_verification_number_inform = it.newBuilder().also { k -> k.security_number = 0 }.build()
-        }
-        // Firmware repeats the security number or verification code in the text.
-        if (key_verification_number_inform != null || key_verification_final != null) b.message = ""
+public fun ClientNotification.redacted(): ClientNotification = rebuild { b ->
+    key_verification_number_inform?.let {
+        b.key_verification_number_inform = it.rebuild { k -> k.security_number = 0 }
     }
-    .build()
+    // Firmware repeats the security number or verification code in the text.
+    if (key_verification_number_inform != null || key_verification_final != null) b.message = ""
+}

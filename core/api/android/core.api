@@ -2149,10 +2149,13 @@ public abstract interface class org/meshtastic/sdk/RadioTransportProvider {
 }
 
 public final class org/meshtastic/sdk/RedactionKt {
+	public static final fun redacted (Lorg/meshtastic/proto/AdminMessage;)Lorg/meshtastic/proto/AdminMessage;
 	public static final fun redacted (Lorg/meshtastic/proto/Channel;)Lorg/meshtastic/proto/Channel;
 	public static final fun redacted (Lorg/meshtastic/proto/ClientNotification;)Lorg/meshtastic/proto/ClientNotification;
 	public static final fun redacted (Lorg/meshtastic/proto/Config;)Lorg/meshtastic/proto/Config;
+	public static final fun redacted (Lorg/meshtastic/proto/DeviceConnectionStatus;)Lorg/meshtastic/proto/DeviceConnectionStatus;
 	public static final fun redacted (Lorg/meshtastic/proto/DeviceUIConfig;)Lorg/meshtastic/proto/DeviceUIConfig;
+	public static final fun redacted (Lorg/meshtastic/proto/MeshBeacon;)Lorg/meshtastic/proto/MeshBeacon;
 	public static final fun redacted (Lorg/meshtastic/proto/MeshPacket;)Lorg/meshtastic/proto/MeshPacket;
 	public static final fun redacted (Lorg/meshtastic/proto/ModuleConfig;)Lorg/meshtastic/proto/ModuleConfig;
 }

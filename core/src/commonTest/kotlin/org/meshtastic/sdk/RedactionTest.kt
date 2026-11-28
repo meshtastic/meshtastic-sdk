@@ -7,6 +7,7 @@
  */
 package org.meshtastic.sdk
 
+import com.squareup.wire.FieldEncoding
 import okio.ByteString
 import okio.ByteString.Companion.encodeUtf8
 import okio.ByteString.Companion.toByteString
@@ -20,8 +21,10 @@ import org.meshtastic.proto.Data
 import org.meshtastic.proto.DeviceConnectionStatus
 import org.meshtastic.proto.DeviceUIConfig
 import org.meshtastic.proto.KeyVerificationAdmin
+import org.meshtastic.proto.KeyVerificationFinal
 import org.meshtastic.proto.KeyVerificationNumberInform
 import org.meshtastic.proto.LockdownAuth
+import org.meshtastic.proto.LogRecord
 import org.meshtastic.proto.MeshBeacon
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.ModuleConfig
@@ -536,5 +539,117 @@ class RedactionTest {
         assertEquals("", redacted.message)
         assertEquals(0, redacted.key_verification_number_inform!!.security_number)
         assertEquals("Peer", redacted.key_verification_number_inform!!.remote_longname)
+    }
+
+    // Regression: a secret field from newer firmware, decoded into unknown fields, re-encoded into the logged payload.
+    @Test
+    fun `unknown fields are dropped from the admin and beacon messages the redactor rebuilds`() {
+        val futureSecret = "future-secret".encodeUtf8()
+        val admin =
+            AdminMessage.Builder()
+                .also { a ->
+                    a.set_config =
+                        Config.Builder()
+                            .also { c ->
+                                c.security =
+                                    Config.SecurityConfig.Builder()
+                                        .also { s ->
+                                            s.public_key = publicKey
+                                            s.addUnknownField(UNKNOWN_TAG, FieldEncoding.LENGTH_DELIMITED, futureSecret)
+                                        }
+                                        .build()
+                            }
+                            .build()
+                    a.addUnknownField(UNKNOWN_TAG, FieldEncoding.LENGTH_DELIMITED, futureSecret)
+                }
+                .build()
+        val beacon =
+            MeshBeacon.Builder()
+                .also { b ->
+                    b.message = "join"
+                    b.addUnknownField(UNKNOWN_TAG, FieldEncoding.LENGTH_DELIMITED, futureSecret)
+                }
+                .build()
+
+        val logged = loggedAdmin(admin)
+        val loggedBeacon = MeshBeacon.ADAPTER.decode(beaconPacket(beacon).redacted().decoded!!.payload)
+
+        assertEquals(ByteString.EMPTY, logged.unknownFields)
+        assertEquals(ByteString.EMPTY, logged.set_config!!.security!!.unknownFields)
+        assertEquals(publicKey, logged.set_config!!.security!!.public_key)
+        assertEquals(ByteString.EMPTY, loggedBeacon.unknownFields)
+        assertEquals("join", loggedBeacon.message)
+    }
+
+    // Regression: the verification code firmware writes into a final-confirmation notification reaches a log.
+    @Test
+    fun `key verification final notification text is cleared while the peer name stays`() {
+        val notification =
+            ClientNotification.Builder()
+                .also { n ->
+                    n.message = "Final confirmation for incoming manual key verification Verification: \nAB3d 9QzX"
+                    n.key_verification_final =
+                        KeyVerificationFinal.Builder().also { k -> k.remote_longname = "Peer" }.build()
+                }
+                .build()
+
+        val redacted = notification.redacted()
+
+        assertEquals("", redacted.message)
+        assertEquals("Peer", redacted.key_verification_final!!.remote_longname)
+    }
+
+    // Regression: a notification unrelated to key verification loses its text in the log.
+    @Test
+    fun `a notification without key verification keeps its message`() {
+        val text = "Invalid MQTT config: proxy_to_client_enabled must be enabled on nodes that do not have a network"
+        val notification =
+            ClientNotification.Builder()
+                .also { n ->
+                    n.message = text
+                    n.level = LogRecord.Level.ERROR
+                }
+                .build()
+
+        assertEquals(text, notification.redacted().message)
+    }
+
+    // Regression: a device UI PIN read back in an admin get_ui_config_response reaches a log.
+    @Test
+    fun `admin get ui config response has its pin cleared in the logged payload`() {
+        val logged =
+            loggedAdmin(
+                AdminMessage.Builder()
+                    .also {
+                        it.get_ui_config_response =
+                            DeviceUIConfig.Builder()
+                                .also { u ->
+                                    u.pin_code = 1357
+                                    u.screen_brightness = 60
+                                }
+                                .build()
+                    }
+                    .build(),
+            )
+
+        assertEquals(0, logged.get_ui_config_response!!.pin_code)
+        assertEquals(60, logged.get_ui_config_response!!.screen_brightness)
+    }
+
+    private fun beaconPacket(beacon: MeshBeacon) = MeshPacket.Builder()
+        .also { p ->
+            p.decoded =
+                Data.Builder()
+                    .also {
+                        it.portnum = PortNum.MESH_BEACON_APP
+                        it.payload = MeshBeacon.ADAPTER.encodeByteString(beacon)
+                    }
+                    .build()
+        }
+        .build()
+
+    private companion object {
+        // Defined by no message the tests build, so it decodes into unknown fields.
+        const val UNKNOWN_TAG = 999
     }
 }
