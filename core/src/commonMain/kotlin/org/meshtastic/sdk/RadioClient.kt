@@ -313,8 +313,8 @@ public class RadioClient internal constructor(
      * The device display as one validated image: a `MONO_VLSB` frame as delivered, or the `RGB565` panel with each
      * partial-update rectangle accepted since the panel last changed size painted onto it. `null` until a frame lands
      * this session and after the session ends. A frame is dropped and the previous image stays when its geometry
-     * contradicts its bytes or the panel, a panel edge exceeds 1024 pixels, a `MONO_VLSB` frame exceeds 65,535 bytes,
-     * or its format is neither of these.
+     * contradicts its bytes or the panel, an `RGB565` panel edge exceeds 1024 pixels, a `MONO_VLSB` frame exceeds 65,535
+     * bytes, or its format is neither of these.
      *
      * Frames arrive only after [AdminApi.setDisplayMirror] or [AdminApi.requestDisplayFrame]. The image and the canvas
      * behind it, up to about 2 MiB each for the largest accepted panel, are kept from the first frame until the session
