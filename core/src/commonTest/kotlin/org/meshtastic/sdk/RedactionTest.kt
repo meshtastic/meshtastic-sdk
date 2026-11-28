@@ -599,6 +599,29 @@ class RedactionTest {
         assertEquals("Peer", redacted.key_verification_final!!.remote_longname)
     }
 
+    // Regression: the verification code kept in key_verification_final's own field reaches a log.
+    @Test
+    fun `key verification final keeps no verification characters`() {
+        val notification =
+            ClientNotification.Builder()
+                .also { n ->
+                    n.key_verification_final =
+                        KeyVerificationFinal.Builder()
+                            .also { k ->
+                                k.remote_longname = "Peer"
+                                k.verification_characters = "AB3d 9QzX"
+                            }
+                            .build()
+                }
+                .build()
+
+        val redacted = notification.redacted()
+
+        assertEquals("", redacted.key_verification_final!!.verification_characters)
+        assertEquals("Peer", redacted.key_verification_final!!.remote_longname)
+        assertEquals("AB3d 9QzX", notification.key_verification_final!!.verification_characters)
+    }
+
     // Regression: a notification unrelated to key verification loses its text in the log.
     @Test
     fun `a notification without key verification keeps its message`() {
