@@ -674,16 +674,28 @@ internal class AdminApiImpl(
 
     private fun localNode(): NodeId = targetNode ?: NodeId(engine.myNodeNumOrNull() ?: 0)
 
-    private inner class AdminBatchScopeImpl(edit: AdminEditImpl) :
+    // The engine already merged each read's answer; earlier writes it covers must not overwrite it at commit.
+    private inner class AdminBatchScopeImpl(private val edit: AdminEditImpl) :
         AdminBatchScope,
         AdminEdit by edit {
         override suspend fun getConfig(type: AdminMessage.ConfigType): Config =
-            this@AdminApiImpl.getConfig(type).getOrThrow()
+            this@AdminApiImpl.getConfig(type).getOrThrow().also { answer ->
+                val key = answer.sectionKey() ?: return@also
+                edit.forgetWrites { it is LocalWrite.Config && it.config.sectionKey() == key }
+            }
 
         override suspend fun getModuleConfig(type: AdminMessage.ModuleConfigType): ModuleConfig =
-            this@AdminApiImpl.getModuleConfig(type).getOrThrow()
+            this@AdminApiImpl.getModuleConfig(type).getOrThrow().also { answer ->
+                val key = answer.sectionKey() ?: return@also
+                edit.forgetWrites { it is LocalWrite.ModuleConfig && it.config.sectionKey() == key }
+            }
 
-        override suspend fun listChannels(): List<Channel> = this@AdminApiImpl.listChannels().getOrThrow()
+        override suspend fun listChannels(): List<Channel> =
+            this@AdminApiImpl.listChannels().getOrThrow().also { read ->
+                // listChannels also reads the first disabled slot after the ones it returns.
+                val lastRead = minOf(read.size, ChannelIndex.MAX_CHANNEL_INDEX)
+                edit.forgetWrites { it is LocalWrite.Channel && it.channel.index <= lastRead }
+            }
     }
 
     private inner class AdminEditImpl(private val generation: Long) : AdminEdit {
@@ -692,6 +704,10 @@ internal class AdminApiImpl(
 
         suspend fun applyLocallyAfterCommit() {
             if (isLocalTarget()) engine.applyLocalWrites(writes, generation)
+        }
+
+        fun forgetWrites(answered: (LocalWrite) -> Boolean) {
+            writes.removeAll(answered)
         }
 
         override suspend fun setConfig(config: Config) {
