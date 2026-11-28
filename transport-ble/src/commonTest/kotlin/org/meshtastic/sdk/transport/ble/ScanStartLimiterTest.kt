@@ -16,11 +16,18 @@ import kotlin.time.TestTimeSource
 
 class ScanStartLimiterTest {
 
-    // Regression: the unguarded scan hung silently on Android's sixth start inside 30 s.
+    // Regression: the unguarded scan hung silently on Android's sixth start inside a rolling 30 s.
     @Test
     fun `the sixth start inside the window is rejected with a transport exception`() = runTest {
-        val limiter = ScanStartLimiter(TestTimeSource())
-        repeat(5) { limiter.reserve() }
+        val time = TestTimeSource()
+        val limiter = ScanStartLimiter(time)
+        // Staggered starts at 0, 10, 20, 25 and 28 s, so at 30 s only the first has left the window.
+        for (gap in listOf(0, 10, 10, 5, 3)) {
+            time += gap.seconds
+            limiter.reserve()
+        }
+        time += 2.seconds
+        limiter.reserve()
         assertFailsWith<MeshtasticException.Transport> { limiter.reserve() }
     }
 
