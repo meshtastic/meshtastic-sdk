@@ -68,6 +68,19 @@ public value class TransportIdentity(public val raw: String) {
 }
 
 /**
+ * A form of this identity that is safe to log and to put in exception text: the transport kind and a
+ * 4-hex digest of [TransportIdentity.raw] (`ble:#1a2b`), never the BLE MAC, host or serial path.
+ *
+ * Apps forward SDK logs and exception messages to crash and analytics backends, so a transport
+ * names its identity this way instead of interpolating [TransportIdentity.raw]. The digest tells two
+ * radios apart in one log; it is not stable across platforms and is not a key.
+ *
+ * @since 0.4.0
+ */
+public fun TransportIdentity.forLog(): String =
+    raw.substringBefore(':') + ":#" + (raw.hashCode() and 0xFFFF).toString(16).padStart(4, '0')
+
+/**
  * Specification of which radio to connect to and how.
  *
  * A [TransportSpec] only derives a [TransportIdentity]; it opens nothing. A host builds the

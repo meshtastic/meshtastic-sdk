@@ -53,6 +53,7 @@ import org.meshtastic.sdk.TransportIdentity
 import org.meshtastic.sdk.TransportSpec
 import org.meshtastic.sdk.TransportState
 import org.meshtastic.sdk.WireFraming
+import org.meshtastic.sdk.forLog
 import org.meshtastic.sdk.transport.ble.internal.AndroidGattStatus
 import org.meshtastic.sdk.transport.ble.internal.DrainCoordinator
 import org.meshtastic.sdk.transport.ble.internal.classifyGattError
@@ -105,7 +106,9 @@ public class BleTransport internal constructor(
 
     internal val peripheral: Peripheral
         get() = resolvedPeripheral.value
-            ?: throw MeshtasticException.Transport("BLE peripheral for ${identity.raw} is not resolved; call connect()")
+            ?: throw MeshtasticException.Transport(
+                "BLE peripheral for ${identity.forLog()} is not resolved; call connect()",
+            )
 
     override val identity: TransportIdentity =
         TransportIdentity.of(TransportSpec.Ble(address))
@@ -332,7 +335,7 @@ public class BleTransport internal constructor(
                 peripheral.disconnect()
             } catch (_: Exception) { /* idempotent */ }
             throw if (current) {
-                MeshtasticException.Transport("BLE connect to ${identity.raw} failed: ${e.message}", e)
+                MeshtasticException.Transport("BLE connect to ${identity.forLog()} failed: ${e.message}", e)
             } else {
                 CancellationException("BleTransport disconnected during connect", e)
             }
@@ -498,13 +501,13 @@ public class BleTransport internal constructor(
             throw e
         } catch (e: GattStatusException) {
             throw MeshtasticException.Transport(
-                "BLE write to ${identity.raw} failed (gattStatus=${e.status}, " +
+                "BLE write to ${identity.forLog()} failed (gattStatus=${e.status}, " +
                     "category=${classifyGattStatus(e.status)}): ${e.message}",
                 e,
             )
         } catch (e: Exception) {
             throw MeshtasticException.Transport(
-                "BLE write to ${identity.raw} failed: ${e.message}",
+                "BLE write to ${identity.forLog()} failed: ${e.message}",
                 e,
             )
         }
@@ -558,7 +561,7 @@ public class BleTransport internal constructor(
         .catch { cause ->
             if (cause is CancellationException || cause is MeshtasticException) throw cause
             throw MeshtasticException.Transport(
-                "BLE log subscription to ${identity.raw} failed: ${cause.message}",
+                "BLE log subscription to ${identity.forLog()} failed: ${cause.message}",
                 cause,
             )
         }
@@ -620,7 +623,7 @@ public class BleTransport internal constructor(
             } catch (e: TimeoutCancellationException) {
                 currentCoroutineContext().ensureActive()
                 throw MeshtasticException.Transport(
-                    "BLE connect to ${identity.raw} did not complete in ${DIRECT_CONNECT_TIMEOUT_MS}ms",
+                    "BLE connect to ${identity.forLog()} did not complete in ${DIRECT_CONNECT_TIMEOUT_MS}ms",
                     e,
                 )
             }
@@ -645,7 +648,7 @@ public class BleTransport internal constructor(
             withTimeout(AUTO_CONNECT_TIMEOUT_MS) { peripheral.connect() }
         } catch (e: TimeoutCancellationException) {
             currentCoroutineContext().ensureActive()
-            throw MeshtasticException.Transport("BLE autoConnect to ${identity.raw} did not complete", e)
+            throw MeshtasticException.Transport("BLE autoConnect to ${identity.forLog()} did not complete", e)
         }
     }
 
@@ -674,7 +677,7 @@ public class BleTransport internal constructor(
         connectWithRetry()
         if (peripheral.services.value.isMissingMeshtasticGatt()) {
             throw MeshtasticException.Transport(
-                "Meshtastic GATT service not found on ${identity.raw} after a GATT cache refresh",
+                "Meshtastic GATT service not found on ${identity.forLog()} after a GATT cache refresh",
             )
         }
     }
