@@ -48,4 +48,17 @@ class JvmSerialPortsTest {
         val names = listOf("ttyACM0", "ttyUSB0", "COM3", "tty.something")
         assertEquals(names, withoutDialInDuplicates(names, isMacOs = false))
     }
+
+    // Regression: byIdPath took the first link the directory listing returned, so a device with
+    // several by-id links (usb-...-if00 and a second name) answered differently from run to run.
+    @Test
+    fun `the lowest by-id link by name wins whatever order the listing returns`() {
+        val unsorted = listOf(
+            "/dev/serial/by-id/usb-Zed_1234-if00",
+            "/dev/serial/by-id/usb-Adafruit_0001-if00",
+            "/dev/serial/by-id/usb-Meshtastic_5678-if00",
+        )
+        assertEquals("/dev/serial/by-id/usb-Adafruit_0001-if00", lowestByIdLink(unsorted))
+        assertEquals("/dev/serial/by-id/usb-Adafruit_0001-if00", lowestByIdLink(unsorted.reversed()))
+    }
 }
