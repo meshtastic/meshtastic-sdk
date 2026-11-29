@@ -80,7 +80,10 @@ class RadioSideCodecTest {
         val payload = ToRadio.ADAPTER.encode(toRadioWithPayload(600))
         assertEquals(true, payload.size > 512)
         val frame = byteArrayOf(
-            0x94.toByte(), 0xC3.toByte(), (payload.size shr 8).toByte(), (payload.size and 0xFF).toByte(),
+            0x94.toByte(),
+            0xC3.toByte(),
+            (payload.size shr 8).toByte(),
+            (payload.size and 0xFF).toByte(),
         ) + payload
         assertEquals(toRadioWithPayload(600), ToRadio.ADAPTER.decode(payload))
         val e = assertFailsWith<MeshtasticException.Protocol> { WireCodec.decodeToRadioFrame(frame) }
