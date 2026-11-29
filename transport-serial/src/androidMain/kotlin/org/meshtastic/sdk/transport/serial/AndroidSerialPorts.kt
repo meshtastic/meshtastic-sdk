@@ -16,6 +16,7 @@ import org.meshtastic.sdk.MeshtasticException
 import org.meshtastic.sdk.RadioTransport
 import org.meshtastic.sdk.TransportIdentity
 import org.meshtastic.sdk.TransportSpec
+import org.meshtastic.sdk.forLog
 import org.meshtastic.sdk.transport.serial.internal.JSerialCommTransport
 import com.fazecast.jSerialComm.SerialPort as JSerialPort
 
@@ -91,13 +92,13 @@ public object AndroidSerialPorts {
         openTransport(portName, baudRate, onTextLine)
 
     private fun openTransport(portName: String, baudRate: Int, onTextLine: ((String) -> Unit)?): RadioTransport {
+        val identity = TransportIdentity.of(TransportSpec.SerialAndroid(portName))
         val port = runCatching { JSerialPort.getCommPort(portName) }.getOrElse { e ->
             throw MeshtasticException.Transport(
-                "Serial port `$portName` not found (missing USB permission?)",
+                "Serial port ${identity.forLog()} not found (missing USB permission?)",
                 e,
             )
         }
-        val identity = TransportIdentity.of(TransportSpec.SerialAndroid(portName))
         return JSerialCommTransport(port, identity, baudRate, onTextLine = onTextLine)
     }
 

@@ -18,6 +18,7 @@ import org.meshtastic.sdk.MeshtasticException
 import org.meshtastic.sdk.RadioTransport
 import org.meshtastic.sdk.TransportIdentity
 import org.meshtastic.sdk.TransportSpec
+import org.meshtastic.sdk.forLog
 import org.meshtastic.sdk.transport.serial.internal.UsbSerialForAndroidTransport
 
 /**
@@ -108,14 +109,15 @@ public object AndroidUsbSerialPorts {
         onTextLine: ((String) -> Unit)?,
     ): RadioTransport {
         val manager = context.usbManager()
+        val identity = TransportIdentity.of(TransportSpec.SerialAndroid(device.deviceName))
         val driver = prober.probeDevice(device) ?: throw MeshtasticException.Transport(
-            "No usb-serial driver for ${device.deviceName} " +
+            "No usb-serial driver for ${identity.forLog()} " +
                 "(VID ${device.vendorId.hex()} PID ${device.productId.hex()})",
         )
         val openPort: () -> UsbSerialPort = {
             val port = driver.ports.first()
             val connection = manager.openDevice(device) ?: throw MeshtasticException.Transport(
-                "USB permission not granted for ${device.deviceName}",
+                "USB permission not granted for ${identity.forLog()}",
             )
             try {
                 port.open(connection)
@@ -127,7 +129,7 @@ public object AndroidUsbSerialPorts {
         }
         return UsbSerialForAndroidTransport(
             openPort = openPort,
-            identity = TransportIdentity.of(TransportSpec.SerialAndroid(device.deviceName)),
+            identity = identity,
             baudRate = baudRate,
             logger = logger,
             onTextLine = onTextLine,

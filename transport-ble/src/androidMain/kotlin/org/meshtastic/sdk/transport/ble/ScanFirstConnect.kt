@@ -20,6 +20,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import org.meshtastic.sdk.MeshtasticException
+import org.meshtastic.sdk.TransportIdentity
+import org.meshtastic.sdk.TransportSpec
+import org.meshtastic.sdk.forLog
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -64,7 +67,8 @@ internal suspend fun <A : Any> locateRadio(
     }
     if (bonded) return LocatedRadio.BondedHandle
     throw MeshtasticException.Transport(
-        "No BLE advertisement from $address in $attempts scans of $ADDRESS_SCAN_WINDOW; " +
+        "No BLE advertisement from ${TransportIdentity.of(TransportSpec.Ble(address)).forLog()} " +
+            "in $attempts scans of $ADDRESS_SCAN_WINDOW; " +
             "the radio is out of range, off or not advertising",
         lastFailure,
     )

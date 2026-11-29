@@ -37,6 +37,7 @@ import org.meshtastic.sdk.TransportIdentity
 import org.meshtastic.sdk.TransportSpec
 import org.meshtastic.sdk.TransportState
 import org.meshtastic.sdk.WireFraming
+import org.meshtastic.sdk.forLog
 
 /** TCP transport for the Meshtastic PhoneAPI. */
 public class TcpTransport(private val host: String, private val port: Int = 4403) : RadioTransport {
@@ -80,7 +81,7 @@ public class TcpTransport(private val host: String, private val port: Int = 4403
             readChannel = null
             writeChannel = null
             selectorManager = null
-            throw MeshtasticException.Transport("TCP connect to $host:$port failed: ${e.message}", e)
+            throw MeshtasticException.Transport("TCP connect to ${identity.forLog()} failed: ${e.message}", e)
         }
     }
 

@@ -99,6 +99,7 @@ import org.meshtastic.sdk.WireCodec
 import org.meshtastic.sdk.WireFraming
 import org.meshtastic.sdk.debug
 import org.meshtastic.sdk.error
+import org.meshtastic.sdk.forLog
 import org.meshtastic.sdk.info
 import org.meshtastic.sdk.transport
 import org.meshtastic.sdk.verbose
@@ -4775,10 +4776,6 @@ internal class MeshEngine(
     private class SessionPasskeyEntry(val bytes: ByteArray, val refreshedAt: Instant, val generation: Int)
 
     /** A mid-handshake packet with the instant it arrived. */
-    // Apps forward SDK logs to crash and analytics backends: name the transport kind, never the MAC or host.
-    private fun TransportIdentity.forLog(): String =
-        raw.substringBefore(':') + ":#" + (raw.hashCode() and 0xFFFF).toString(16).padStart(4, '0')
-
     private sealed interface HeldItem {
         class Packet(val packet: MeshPacket, val receivedAt: Instant) : HeldItem
 
