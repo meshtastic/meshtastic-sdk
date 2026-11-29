@@ -2845,6 +2845,11 @@ public final class org/meshtastic/sdk/TransportIdentity$Companion {
 	public final fun of-Y9dhDys (Lorg/meshtastic/sdk/TransportSpec;)Ljava/lang/String;
 }
 
+public final class org/meshtastic/sdk/TransportKt {
+	public static final fun forLog (Lorg/meshtastic/sdk/TransportIdentity;)Ljava/lang/String;
+	public static final fun forLog-h1NPwVU (Ljava/lang/String;)Ljava/lang/String;
+}
+
 public abstract interface class org/meshtastic/sdk/TransportSpec {
 	public fun getIdentity-4ZdAOzE ()Ljava/lang/String;
 }
