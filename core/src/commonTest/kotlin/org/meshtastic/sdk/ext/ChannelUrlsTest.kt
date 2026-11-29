@@ -104,7 +104,7 @@ class ChannelUrlsTest {
         val padded = settings("x", 0xaa, 0xbb).effectivePsk()
         assertEquals(0xaa, padded[0].toInt() and 0xff)
         assertEquals(0xbb, padded[1].toInt() and 0xff)
-        assertTrue(padded.drop(2).all { it.toInt() == 0 })
+        assertTrue(padded.toByteArray().drop(2).all { it.toInt() == 0 })
         // 'x' 0x78 ^ 0xaa ^ 0xbb (0xaa^0xbb=0x11) = 0x69; zero padding adds nothing to the XOR
         assertEquals(0x69, settings("x", 0xaa, 0xbb).hash())
     }

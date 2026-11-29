@@ -628,30 +628,35 @@ message ChannelSettings {
 
 ### PSK shorthand
 
-The `psk` bytes field is interpreted by length:
+Firmware expands the stored `psk` into the key it uses (`firmware:src/mesh/Channels.cpp`, `Channels::getKey`). The channel hash and the cipher both use the expanded key. The SDK mirrors it as `ChannelSettings.effectivePsk()`.
 
-| `psk.size` | Meaning |
+| `psk.size` | Expanded key |
 |---|---|
-| **0** | No encryption: the bytes on the wire are the plaintext. |
-| **1**, value `0x00` | No encryption (alternative encoding). |
-| **1**, value `0x01` | **Default channel key**: `{0xd4, 0xf1, 0xbb, 0x3a, 0x20, 0x29, 0x07, 0x59, 0xf0, 0xbc, 0xff, 0xab, 0xcf, 0x4e, 0x69, 0x01}` (16 bytes; AES-128). This is the well-known LongFast/MediumFast default. Index `1` is also a no-op offset over itself (see next row). |
-| **1**, value `pskIndex` (`0x02..`) | "Simple" preset: same as default key but with the **last byte replaced by `defaultPsk[15] + (pskIndex - 1)`** (`firmware:src/mesh/Channels.cpp` lines 228–242). So `[0x02]` → last byte `0x02`, `[0x03]` → `0x03`, …, `[0x0A]` → `0x0A`. Firmware imposes no upper bound (the offset is `uint8_t` and wraps), but the reference clients expose this as `simple1`..`simple9` mapped to pskIndex `2`..`10`, a UI convention rather than a wire requirement. |
+| **0** | No key, no encryption: the bytes on the wire are the plaintext. A SECONDARY channel with an empty psk borrows the primary channel's key. |
+| **1**, value `0x00` | No key (alternative encoding of no encryption). |
+| **1**, value `pskIndex` (`0x01..0xFF`) | The 16-byte default key `{0xd4, 0xf1, 0xbb, 0x3a, 0x20, 0x29, 0x07, 0x59, 0xf0, 0xbc, 0xff, 0xab, 0xcf, 0x4e, 0x69, 0x01}` with its last byte raised by `pskIndex - 1` (`uint8_t`, wraps). `[0x01]` is the default key itself, `[0x02]` ends in `0x02`, `[0x03]` in `0x03`. The reference clients expose `simple1`..`simple9` as pskIndex `2`..`10`, a UI convention rather than a wire requirement. |
+| **2..15** | Zero-padded to 16 bytes (AES-128). |
 | **16** | AES-128 key, used as-is. |
+| **17..31** | Zero-padded to 32 bytes (AES-256). |
 | **32** | AES-256 key, used as-is. |
-| Other lengths | Invalid; must be rejected. |
 
 ### Channel hash (used by device to filter incoming packets)
 
-The 8-bit channel hash is computed as:
+The 8-bit channel hash is computed over the expanded key, not the stored `psk`:
 
 ```
-hash := xorBytes(channel.name.utf8) ^ xorBytes(channel.psk)
+hash := xorBytes(name.utf8) ^ xorBytes(expandedKey)
+hash ^= 0xAE   if settings.use_aead
 where xorBytes(bytes) := bytes.fold(0) { acc, b -> acc ^ b }
 ```
 
-This hash is stored in `MeshPacket.channel` for outbound packets so receivers can quickly skip packets they cannot decrypt. The SDK must compute and provide this hash when constructing outbound packets.
+An empty `name` is replaced by firmware with the LoRa modem preset's display name (for example `LongFast`) or `Custom`. `ChannelSettings.hash()` hashes the name as stored, so a caller with an empty name sets it first.
 
-> Source: `firmware:src/mesh/Channels.cpp:27-51` (`generateHash` and `xorHash`).
+Example: name `LongFast` XORs to `0x0A`, the default key XORs to `0x02`, so `psk = [0x01]` gives `0x0A ^ 0x02 = 0x08`; with `use_aead` it is `0x08 ^ 0xAE = 0xA6`.
+
+This hash is stored in `MeshPacket.channel` for outbound packets so receivers can quickly skip packets they cannot decrypt. The SDK provides it through `ChannelSettings.hash()`.
+
+> Source: `firmware:src/mesh/Channels.cpp` (`Channels::hashFor` and `xorHash`; key expansion in `Channels::getKey`).
 
 ### Encryption: AES-CTR
 

@@ -7,6 +7,7 @@
  */
 package org.meshtastic.sdk
 
+import okio.ByteString
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.proto.Channel
 import org.meshtastic.proto.ChannelSet
@@ -78,25 +79,27 @@ private const val AEAD_HASH_MARKER: Int = 0xAE
  * channel context, so resolving it is the caller's job: pass the primary's settings instead.
  * @since 0.4.0
  */
-public fun ChannelSettings.effectivePsk(): ByteArray {
+public fun ChannelSettings.effectivePsk(): ByteString {
     val raw = psk.toByteArray()
     return when {
-        raw.isEmpty() -> raw
+        raw.isEmpty() -> ByteString.EMPTY
 
         raw.size == 1 -> {
             val index = raw[0].toInt() and 0xff
             if (index == 0) {
-                ByteArray(0)
+                ByteString.EMPTY
             } else {
-                FirmwareDefaultPsk.copyOf().also { it[it.lastIndex] = (it[it.lastIndex] + (index - 1)).toByte() }
+                FirmwareDefaultPsk.copyOf()
+                    .also { it[it.lastIndex] = (it[it.lastIndex] + (index - 1)).toByte() }
+                    .toByteString()
             }
         }
 
-        raw.size < 16 -> raw.copyOf(16)
+        raw.size < 16 -> raw.copyOf(16).toByteString()
 
-        raw.size in 17..31 -> raw.copyOf(32)
+        raw.size in 17..31 -> raw.copyOf(32).toByteString()
 
-        else -> raw
+        else -> psk
     }
 }
 
@@ -112,7 +115,7 @@ public fun ChannelSettings.effectivePsk(): ByteArray {
 public fun ChannelSettings.hash(): Int {
     var code = 0
     for (b in name.encodeToByteArray()) code = code xor (b.toInt() and 0xff)
-    for (b in effectivePsk()) code = code xor (b.toInt() and 0xff)
+    for (b in effectivePsk().toByteArray()) code = code xor (b.toInt() and 0xff)
     if (use_aead) code = code xor AEAD_HASH_MARKER
     return code and 0xff
 }
