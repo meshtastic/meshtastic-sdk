@@ -43,7 +43,10 @@ class RadioSideCodecTest {
     @Test
     fun fromRadioSurvivesRadioEncodeThenClientDecode() {
         val message = fromRadioWithId(7)
-        assertEquals(listOf(message), WireCodec.FrameDecoder().feedBytes(WireCodec.encodeFromRadio(message).toByteArray()))
+        assertEquals(
+            listOf(message),
+            WireCodec.FrameDecoder().feedBytes(WireCodec.encodeFromRadio(message).toByteArray()),
+        )
     }
 
     // protocol.md §2: FromRadio{id = 7} is the 2 protobuf bytes 0x08 0x07, so the frame is
@@ -147,6 +150,8 @@ class RadioSideCodecTest {
             WireCodec.decodeToRadioFrame((header + first).copyOf(header.size + first.size - 1).toByteString())
         }
         assertEquals(true, truncated.message.orEmpty().contains("carries"), truncated.message)
-        assertFailsWith<MeshtasticException.Protocol> { WireCodec.decodeToRadioFrame(byteArrayOf(0x94.toByte()).toByteString()) }
+        assertFailsWith<MeshtasticException.Protocol> {
+            WireCodec.decodeToRadioFrame(byteArrayOf(0x94.toByte()).toByteString())
+        }
     }
 }

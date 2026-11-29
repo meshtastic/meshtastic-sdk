@@ -2912,8 +2912,8 @@ final object org.meshtastic.sdk/SharedContactUrl { // org.meshtastic.sdk/SharedC
 
 final object org.meshtastic.sdk/WireCodec { // org.meshtastic.sdk/WireCodec|null[0]
     final fun decodeFromRadio(kotlin/ByteArray): org.meshtastic.proto/FromRadio // org.meshtastic.sdk/WireCodec.decodeFromRadio|decodeFromRadio(kotlin.ByteArray){}[0]
-    final fun decodeToRadioFrame(kotlin/ByteArray): org.meshtastic.proto/ToRadio // org.meshtastic.sdk/WireCodec.decodeToRadioFrame|decodeToRadioFrame(kotlin.ByteArray){}[0]
-    final fun encodeFromRadio(org.meshtastic.proto/FromRadio): kotlin/ByteArray // org.meshtastic.sdk/WireCodec.encodeFromRadio|encodeFromRadio(org.meshtastic.proto.FromRadio){}[0]
+    final fun decodeToRadioFrame(okio/ByteString): org.meshtastic.proto/ToRadio // org.meshtastic.sdk/WireCodec.decodeToRadioFrame|decodeToRadioFrame(okio.ByteString){}[0]
+    final fun encodeFromRadio(org.meshtastic.proto/FromRadio): okio/ByteString // org.meshtastic.sdk/WireCodec.encodeFromRadio|encodeFromRadio(org.meshtastic.proto.FromRadio){}[0]
     final fun encodeToRadio(org.meshtastic.proto/ToRadio): kotlin/ByteArray // org.meshtastic.sdk/WireCodec.encodeToRadio|encodeToRadio(org.meshtastic.proto.ToRadio){}[0]
 
     final class FrameDecoder { // org.meshtastic.sdk/WireCodec.FrameDecoder|null[0]
