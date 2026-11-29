@@ -31,6 +31,7 @@ import org.meshtastic.sdk.RadioTransport
 import org.meshtastic.sdk.TransportIdentity
 import org.meshtastic.sdk.TransportState
 import org.meshtastic.sdk.WireFraming
+import org.meshtastic.sdk.forLog
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -78,7 +79,7 @@ internal class JSerialCommTransport(
             throw e
         }
         _state.value = TransportState.Connecting
-        logger.log(LogLevel.DEBUG, TAG, "Connecting to ${port.systemPortName} at $baudRate baud", null)
+        logger.log(LogLevel.DEBUG, TAG, "Connecting to ${identity.forLog()} at $baudRate baud", null)
         try {
             port.baudRate = baudRate
             port.numDataBits = DATA_BITS_8
@@ -94,7 +95,7 @@ internal class JSerialCommTransport(
 
             if (!port.openPort()) {
                 throw MeshtasticException.Transport(
-                    "Serial open failed for ${port.systemPortName}",
+                    "Serial open failed for ${identity.forLog()}",
                 )
             }
 
@@ -114,7 +115,7 @@ internal class JSerialCommTransport(
             readerScope = scope
             _state.value = TransportState.Connected
             readerJob = scope.launch { runReader() }
-            logger.log(LogLevel.INFO, TAG, "Connected to ${port.systemPortName}", null)
+            logger.log(LogLevel.INFO, TAG, "Connected to ${identity.forLog()}", null)
         } catch (e: MeshtasticException) {
             _state.value = TransportState.Error(e, recoverable = true)
             cleanup()
@@ -127,7 +128,7 @@ internal class JSerialCommTransport(
     }
 
     override suspend fun disconnect() {
-        logger.log(LogLevel.DEBUG, TAG, "Disconnecting from ${port.systemPortName}", null)
+        logger.log(LogLevel.DEBUG, TAG, "Disconnecting from ${identity.forLog()}", null)
         _state.value = TransportState.Disconnected
         cleanup()
     }

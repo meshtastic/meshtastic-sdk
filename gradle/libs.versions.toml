@@ -3,7 +3,7 @@
 [versions]
 # --- Kotlin & build ---
 kotlin                      = "2.4.21"
-agp                         = "9.5.2"
+agp                         = "9.5.3"
 javaVersion                 = "21"               # toolchain
 jvmTarget                   = "17"               # published bytecode and JDK API level
 androidMinSdk               = "26"

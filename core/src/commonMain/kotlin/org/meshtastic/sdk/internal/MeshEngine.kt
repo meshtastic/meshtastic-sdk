@@ -66,6 +66,7 @@ import org.meshtastic.sdk.CongestionMetrics
 import org.meshtastic.sdk.ConnectionState
 import org.meshtastic.sdk.DeviceStorage
 import org.meshtastic.sdk.DeviceVersion
+import org.meshtastic.sdk.DisplayImage
 import org.meshtastic.sdk.DisplayMirrorFrame
 import org.meshtastic.sdk.DroppedFlow
 import org.meshtastic.sdk.ExternalChangeKind
@@ -98,6 +99,7 @@ import org.meshtastic.sdk.WireCodec
 import org.meshtastic.sdk.WireFraming
 import org.meshtastic.sdk.debug
 import org.meshtastic.sdk.error
+import org.meshtastic.sdk.forLog
 import org.meshtastic.sdk.info
 import org.meshtastic.sdk.transport
 import org.meshtastic.sdk.verbose
@@ -144,6 +146,9 @@ internal class MeshEngine(
      * Cleared on cleanup so a stale bundle never leaks into a new session.
      */
     val configBundleState = MutableStateFlow<ConfigBundle?>(null)
+
+    /** The device's file manifest from the active session's handshake, empty before Ready and after the session ends. */
+    val fileManifestState = MutableStateFlow<List<FileInfo>>(emptyList())
 
     /**
      * Channel list for the active session, seeded from the handshake or from storage on
@@ -206,8 +211,12 @@ internal class MeshEngine(
     /** Latest complete display palette for the session, `null` until the device sends one. */
     val displayPalette = MutableStateFlow<DisplayPalette?>(null)
 
+    /** Latest validated display image for the session, `null` until a frame lands and after the session ends. */
+    val displayImage = MutableStateFlow<DisplayImage?>(null)
+
     private val displayFrameReassembler = DisplayFrameReassembler()
     private val displayPaletteReassembler = DisplayPaletteReassembler()
+    private val displayCompositor = DisplayCompositor()
 
     /** Every decoded inbound envelope, unfiltered. Lossy by design so a slow tap never stalls the engine. */
     val rawFromRadio = MutableSharedFlow<FromRadio>(
@@ -1011,6 +1020,7 @@ internal class MeshEngine(
         staleNumberWrite = null
         regionWrite = null
         configBundleState.value = null
+        fileManifestState.value = emptyList()
         channelsState.value = null
 
         dispatcher.cancelAll(AdminResult.NodeUnreachable)
@@ -2135,6 +2145,7 @@ internal class MeshEngine(
                 // below must not gate visibility (real-device storage latency loses that
                 // race; caught by MeshtasticBleConformanceTest).
                 meshState.configBundle?.let { configBundleState.value = it }
+                fileManifestState.value = pendingFiles.values.toList()
                 if (pendingChannels.isNotEmpty()) {
                     channelsState.value = pendingChannels.toList()
                 }
@@ -2840,9 +2851,10 @@ internal class MeshEngine(
         mergeLivePacketIntoNodeDb(packet, decoded)
         emitPacketOrLog(packet)
         if (correlatedAdminResponse) {
-            // Install the key before completing the RPC, so its caller can immediately use the session.
+            // Before completing the RPC: its caller resumes with the key installed and the answer applied.
             latchSessionPasskey(packet.from.takeIf { it != 0 } ?: myNodeNum, adminMsg, receivedAt)
             adminReplyTargets.remove(decoded.request_id)
+            mergeLocalReadAnswer(packet, adminMsg)
         }
         val connectionStatus = adminMsg?.get_device_connection_status_response
         if (connectionStatus != null && (packet.from == 0 || packet.from == myNodeNum)) {
@@ -3020,8 +3032,17 @@ internal class MeshEngine(
         when (val outcome = displayFrameReassembler.accept(chunk)) {
             DisplayFrameReassembler.Outcome.Incomplete -> Unit
 
-            is DisplayFrameReassembler.Outcome.Complete ->
+            is DisplayFrameReassembler.Outcome.Complete -> {
                 displayFrames.tryEmit(SessionScoped(sessionCounter.value, outcome.frame))
+                val image = displayCompositor.accept(outcome.frame)
+                if (image != null) {
+                    displayImage.value = image
+                } else {
+                    logger.warn(TAG) {
+                        "Dropped display frame ${outcome.frame.frameId}: invalid geometry, size or format"
+                    }
+                }
+            }
 
             is DisplayFrameReassembler.Outcome.Dropped ->
                 logger.warn(TAG) { "Dropped display frame chunk: ${outcome.reason}" }
@@ -3031,7 +3052,9 @@ internal class MeshEngine(
     private fun resetDisplayMirror() {
         displayFrameReassembler.reset()
         displayPaletteReassembler.reset()
+        displayCompositor.reset()
         displayPalette.value = null
+        displayImage.value = null
     }
 
     private fun warnUnhandledVariant(variant: String, stage: HandshakeStage) {
@@ -3275,6 +3298,26 @@ internal class MeshEngine(
         }
     }
 
+    // AdminModule answers a get from the phone with what it stores, which can differ from what an acked write sent.
+    // An answer equal to the session's copy, such as the read-back of that write, changes and emits nothing.
+    private fun mergeLocalReadAnswer(packet: MeshPacket, adminMsg: AdminMessage) {
+        if (packet.from != 0 && packet.from != myNodeNum) return
+        adminMsg.get_channel_response?.let { channel ->
+            if (channelsState.value?.getOrNull(channel.index) != channel) updateChannelAndPersist(channel)
+            return
+        }
+        val current = configBundleState.value ?: return
+        val configs =
+            adminMsg.get_config_response?.let { mergeConfigs(current.configs, listOf(it)) } ?: current.configs
+        val moduleConfigs =
+            adminMsg.get_module_config_response?.let { mergeModuleConfigs(current.moduleConfigs, listOf(it)) }
+                ?: current.moduleConfigs
+        if (configs == current.configs && moduleConfigs == current.moduleConfigs) return
+        val updated = current.copy(configs = configs, moduleConfigs = moduleConfigs)
+        commitConfigBundle(updated)
+        configSaves?.trySend(updated)
+    }
+
     /**
      * rate-limited (≤ once per minute) ProtocolWarning for encrypted MeshPackets that
      * skip ACK correlation. Avoids log spam on encrypted-only meshes while still surfacing
@@ -3457,6 +3500,7 @@ internal class MeshEngine(
         clearSessionPasskeys()
         dispatcher.cancelAll(AdminResult.NodeUnreachable)
         configBundleState.value = null
+        fileManifestState.value = emptyList()
         lastMqttConnected = null
         clearPendingHandshake()
         for ((_, job) in ackTimeoutJobs) job.cancel()
@@ -4732,10 +4776,6 @@ internal class MeshEngine(
     private class SessionPasskeyEntry(val bytes: ByteArray, val refreshedAt: Instant, val generation: Int)
 
     /** A mid-handshake packet with the instant it arrived. */
-    // Apps forward SDK logs to crash and analytics backends: name the transport kind, never the MAC or host.
-    private fun TransportIdentity.forLog(): String =
-        raw.substringBefore(':') + ":#" + (raw.hashCode() and 0xFFFF).toString(16).padStart(4, '0')
-
     private sealed interface HeldItem {
         class Packet(val packet: MeshPacket, val receivedAt: Instant) : HeldItem
 

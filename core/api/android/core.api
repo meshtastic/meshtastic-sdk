@@ -344,8 +344,9 @@ public final class org/meshtastic/sdk/ChannelUrl {
 public final class org/meshtastic/sdk/ChannelUrlsKt {
 	public static final fun channelNameHashDjb2 (Ljava/lang/String;)I
 	public static final fun default (Lorg/meshtastic/proto/Channel$Companion;)Lorg/meshtastic/proto/Channel;
+	public static final fun effectivePsk (Lorg/meshtastic/proto/ChannelSettings;)Lokio/ByteString;
 	public static final fun getDefaultPsk ()[B
-	public static final fun hash (Lorg/meshtastic/proto/ChannelSettings$Companion;Ljava/lang/String;[B)I
+	public static final fun hash (Lorg/meshtastic/proto/ChannelSettings;)I
 	public static final fun toUrl (Lorg/meshtastic/proto/ChannelSet;)Ljava/lang/String;
 }
 
@@ -620,6 +621,27 @@ public final class org/meshtastic/sdk/DeviceVersion : java/lang/Comparable {
 public final class org/meshtastic/sdk/DeviceVersion$Companion {
 	public final fun getABS_MIN_SUPPORTED ()Lorg/meshtastic/sdk/DeviceVersion;
 	public final fun getMIN_SUPPORTED ()Lorg/meshtastic/sdk/DeviceVersion;
+}
+
+public final class org/meshtastic/sdk/DisplayImage {
+	public fun <init> (IILorg/meshtastic/proto/DisplayFrame$Format;IILokio/ByteString;)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()Lorg/meshtastic/proto/DisplayFrame$Format;
+	public final fun component4 ()I
+	public final fun component5 ()I
+	public final fun component6 ()Lokio/ByteString;
+	public final fun copy (IILorg/meshtastic/proto/DisplayFrame$Format;IILokio/ByteString;)Lorg/meshtastic/sdk/DisplayImage;
+	public static synthetic fun copy$default (Lorg/meshtastic/sdk/DisplayImage;IILorg/meshtastic/proto/DisplayFrame$Format;IILokio/ByteString;ILjava/lang/Object;)Lorg/meshtastic/sdk/DisplayImage;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFormat ()Lorg/meshtastic/proto/DisplayFrame$Format;
+	public final fun getFrameId ()I
+	public final fun getHeight ()I
+	public final fun getPaletteSignature ()I
+	public final fun getPixels ()Lokio/ByteString;
+	public final fun getWidth ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class org/meshtastic/sdk/DisplayMirrorFrame {
@@ -1873,8 +1895,10 @@ public final class org/meshtastic/sdk/RadioClient {
 	public final fun getConnection ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getDeviceLogs ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getDisplayFrames ()Lkotlinx/coroutines/flow/Flow;
+	public final fun getDisplayImage ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getDisplayPalette ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getEvents ()Lkotlinx/coroutines/flow/Flow;
+	public final fun getFileManifest ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getFiles ()Lorg/meshtastic/sdk/FileTransferApi;
 	public final fun getFromRadio ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getMqttProxy ()Lorg/meshtastic/sdk/MqttProxyApi;
@@ -2146,6 +2170,18 @@ public final class org/meshtastic/sdk/RadioTransport$DefaultImpls {
 
 public abstract interface class org/meshtastic/sdk/RadioTransportProvider {
 	public abstract fun open (ILorg/meshtastic/sdk/MeshtasticException;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class org/meshtastic/sdk/RedactionKt {
+	public static final fun redacted (Lorg/meshtastic/proto/AdminMessage;)Lorg/meshtastic/proto/AdminMessage;
+	public static final fun redacted (Lorg/meshtastic/proto/Channel;)Lorg/meshtastic/proto/Channel;
+	public static final fun redacted (Lorg/meshtastic/proto/ClientNotification;)Lorg/meshtastic/proto/ClientNotification;
+	public static final fun redacted (Lorg/meshtastic/proto/Config;)Lorg/meshtastic/proto/Config;
+	public static final fun redacted (Lorg/meshtastic/proto/DeviceConnectionStatus;)Lorg/meshtastic/proto/DeviceConnectionStatus;
+	public static final fun redacted (Lorg/meshtastic/proto/DeviceUIConfig;)Lorg/meshtastic/proto/DeviceUIConfig;
+	public static final fun redacted (Lorg/meshtastic/proto/MeshBeacon;)Lorg/meshtastic/proto/MeshBeacon;
+	public static final fun redacted (Lorg/meshtastic/proto/MeshPacket;)Lorg/meshtastic/proto/MeshPacket;
+	public static final fun redacted (Lorg/meshtastic/proto/ModuleConfig;)Lorg/meshtastic/proto/ModuleConfig;
 }
 
 public abstract interface class org/meshtastic/sdk/RemoteShellApi {
@@ -2808,6 +2844,11 @@ public final class org/meshtastic/sdk/TransportIdentity {
 public final class org/meshtastic/sdk/TransportIdentity$Companion {
 	public final fun of (Lorg/meshtastic/sdk/TransportSpec;)Lorg/meshtastic/sdk/TransportIdentity;
 	public final fun of-Y9dhDys (Lorg/meshtastic/sdk/TransportSpec;)Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/TransportKt {
+	public static final fun forLog (Lorg/meshtastic/sdk/TransportIdentity;)Ljava/lang/String;
+	public static final fun forLog-h1NPwVU (Ljava/lang/String;)Ljava/lang/String;
 }
 
 public abstract interface class org/meshtastic/sdk/TransportSpec {

@@ -674,16 +674,23 @@ internal class AdminApiImpl(
 
     private fun localNode(): NodeId = targetNode ?: NodeId(engine.myNodeNumOrNull() ?: 0)
 
-    private inner class AdminBatchScopeImpl(edit: AdminEditImpl) :
+    private inner class AdminBatchScopeImpl(private val edit: AdminEditImpl) :
         AdminBatchScope,
         AdminEdit by edit {
         override suspend fun getConfig(type: AdminMessage.ConfigType): Config =
-            this@AdminApiImpl.getConfig(type).getOrThrow()
+            this@AdminApiImpl.getConfig(type).getOrThrow().also { answer ->
+                edit.recordRead(listOf(LocalWrite.Config(answer)))
+            }
 
         override suspend fun getModuleConfig(type: AdminMessage.ModuleConfigType): ModuleConfig =
-            this@AdminApiImpl.getModuleConfig(type).getOrThrow()
+            this@AdminApiImpl.getModuleConfig(type).getOrThrow().also { answer ->
+                edit.recordRead(listOf(LocalWrite.ModuleConfig(answer)))
+            }
 
-        override suspend fun listChannels(): List<Channel> = this@AdminApiImpl.listChannels().getOrThrow()
+        override suspend fun listChannels(): List<Channel> =
+            this@AdminApiImpl.listChannels().getOrThrow().also { read ->
+                edit.recordRead(read.map { LocalWrite.Channel(it) })
+            }
     }
 
     private inner class AdminEditImpl(private val generation: Long) : AdminEdit {
@@ -692,6 +699,12 @@ internal class AdminApiImpl(
 
         suspend fun applyLocallyAfterCommit() {
             if (isLocalTarget()) engine.applyLocalWrites(writes, generation)
+        }
+
+        // A read's answer is the device's state after the block's earlier writes, so it mirrors after them.
+        // With no earlier write there is nothing to mirror: the engine applied the answer when it arrived.
+        fun recordRead(answers: List<LocalWrite>) {
+            if (writes.isNotEmpty()) writes += answers
         }
 
         override suspend fun setConfig(config: Config) {

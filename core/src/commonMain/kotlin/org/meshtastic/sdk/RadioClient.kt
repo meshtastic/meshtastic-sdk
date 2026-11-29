@@ -21,10 +21,15 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.launch
 import okio.ByteString.Companion.toByteString
+import org.meshtastic.proto.Channel
+import org.meshtastic.proto.ClientNotification
+import org.meshtastic.proto.Config
+import org.meshtastic.proto.DeviceUIConfig
 import org.meshtastic.proto.FromRadio
 import org.meshtastic.proto.LockdownAuth
 import org.meshtastic.proto.LogRecord
 import org.meshtastic.proto.MeshPacket
+import org.meshtastic.proto.ModuleConfig
 import org.meshtastic.proto.NodeInfo
 import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.ToRadio
@@ -130,14 +135,26 @@ public class RadioClient internal constructor(
     public val configBundle: StateFlow<ConfigBundle?> = engine.configBundleState.asStateFlow()
 
     /**
+     * The device's file manifest from this session's config download, one [FileInfo][org.meshtastic.proto.FileInfo]
+     * per file in the order the device sent them, a repeated `file_name` kept once. Empty before [ConnectionState.Connected]
+     * and after the session ends, so a stale manifest never leaks into a new session. Set once per handshake; firmware
+     * sends no `FileInfo` after it. Each received `FileInfo`, a repeated one included, is also reported as a
+     * [MeshEvent.FileInfoReceived], which a session stream delivers after Ready.
+     *
+     * @since 0.4.0
+     */
+    public val fileManifest: StateFlow<List<org.meshtastic.proto.FileInfo>> = engine.fileManifestState.asStateFlow()
+
+    /**
      * Channel list for the active session.
      *
      * Seeded during the handshake from the device's channel payload; falls back to the
      * persisted storage snapshot on reconnect if the device does not re-send channels.
      * `null` until [ConnectionState.Connected] is reached.
      *
-     * Updated in-memory (and persisted) when [AdminApi.setChannel] succeeds. Call
-     * [AdminApi.listChannels] to force a full device re-read (8 RPCs).
+     * Updated in-memory (and persisted) when [AdminApi.setChannel] succeeds and when the
+     * connected node answers [AdminApi.getChannel]. Call [AdminApi.listChannels] to force a
+     * device re-read (up to 8 RPCs).
      */
     public val channels: StateFlow<List<org.meshtastic.proto.Channel>?> = engine.channelsState.asStateFlow()
 
@@ -212,8 +229,9 @@ public class RadioClient internal constructor(
      *
      * Hot, no replay, and lossy: a collector that falls more than 256 packets behind loses the oldest, so
      * the engine never waits on it. Emission means the packet was queued for the transport, not that the
-     * radio accepted it. Admin packets carry session passkeys and the SDK does not redact them; lockdown
-     * credentials never appear.
+     * radio accepted it. Admin packets carry session passkeys and the SDK does not redact them; pass a
+     * logged packet through [MeshPacket.redacted] first. Lockdown commands sent through [AdminApi.lockdown] never
+     * appear; a packet the caller builds and sends with `lockdown_auth` appears as written.
      *
      * Each item is a [SessionScoped] carrying the id of its session (same numbering as [sessionEvents]).
      *
@@ -259,7 +277,9 @@ public class RadioClient internal constructor(
      *
      * Hot, no replay, and lossy: a collector that falls more than 256 envelopes behind loses the
      * oldest, so the engine is never stalled by a slow tap. Envelopes can carry channel PSKs and
-     * node positions; the SDK does not redact or persist them.
+     * node positions; the SDK does not persist them, and [Config.redacted], [ModuleConfig.redacted],
+     * [Channel.redacted], [DeviceUIConfig.redacted], [ClientNotification.redacted] and
+     * [MeshPacket.redacted] clear the credentials before a host logs one.
      *
      * @since 0.3.0
      */
@@ -308,6 +328,22 @@ public class RadioClient internal constructor(
      */
     public val displayPalette: StateFlow<org.meshtastic.proto.DisplayPalette?> =
         engine.displayPalette.asStateFlow()
+
+    /**
+     * The device display as one validated image: a `MONO_VLSB` frame as delivered, or the `RGB565` panel with each
+     * partial-update rectangle accepted since the panel last changed size painted onto it. `null` until a frame lands
+     * this session and after the session ends. A frame is dropped and the previous image stays when its geometry
+     * contradicts its bytes or the panel, an `RGB565` panel edge exceeds 1024 pixels, a `MONO_VLSB` frame exceeds 65,535
+     * bytes, or its format is neither of these.
+     *
+     * Frames arrive only after [AdminApi.setDisplayMirror] or [AdminApi.requestDisplayFrame]. The image and the canvas
+     * behind it, up to about 2 MiB each for the largest accepted panel, are kept from the first frame until the session
+     * ends, including after the host turns mirroring off. It carries no session id; it is cleared when the session ends,
+     * as [displayPalette] is. Use [displayFrames] for the raw, ordered frames.
+     *
+     * @since 0.4.0
+     */
+    public val displayImage: StateFlow<DisplayImage?> = engine.displayImage.asStateFlow()
 
     // ── On-demand query ─────────────────────────────────────────────────────
 

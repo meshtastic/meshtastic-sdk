@@ -18,7 +18,7 @@ val client = RadioClient.Builder()
 
 Without a `LogSink` the SDK is silent: a library that handles keys doesn't write to stderr by default.
 
-Apps forward these lines to crash and analytics backends, so outside protocol logging they carry no payload content and no transport address: the connect line names the transport kind and a 4-hex digest of its identity (`ble:#1a2b`), never the BLE MAC or TCP host.
+Apps forward these lines to crash and analytics backends, so outside protocol logging they carry no payload content and no transport address: the connect line names the transport kind and a 4-hex digest of its identity (`ble:#1a2b`), never the BLE MAC or TCP host. The same holds for the text an SDK transport writes into its exception messages, which the engine logs at `WARN`: a transport names its identity with `TransportIdentity.forLog()`. A platform exception's own message, appended as the cause, is outside that guarantee and can still name an address.
 
 ### Levels
 
@@ -66,7 +66,7 @@ A custom `PayloadRedactor` overrides `describe(FromRadio)` and `describe(ToRadio
 
 `RadioClient.fromRadio: Flow<FromRadio>` carries every decoded inbound envelope, unfiltered and unredacted: handshake frames, config, channels, log records, and packets. Use it for recorders and protocol analyzers that need more than `packets`.
 
-The tap is hot, has no replay, and never slows the engine: a collector more than 256 envelopes behind loses the oldest, unreported. Envelopes can carry channel PSKs and node positions, and the SDK neither redacts nor persists them, so treat a recording as secret.
+The tap is hot, has no replay, and never slows the engine: a collector more than 256 envelopes behind loses the oldest, unreported. Envelopes can carry channel PSKs and node positions, and the SDK neither redacts nor persists them, so treat a recording as secret. `MeshPacket`, `AdminMessage`, `MeshBeacon`, `Config`, `ModuleConfig`, `Channel`, `ClientNotification`, `DeviceUIConfig` and `DeviceConnectionStatus` each have a `redacted()` extension that clears keys, PSKs, passwords and passkeys before a host logs or persists one. `MeshPacket.redacted()` changes only `ADMIN_APP` and `MESH_BEACON_APP` payloads: a text or position packet comes back as it was, location included. See [security.md](./security.md).
 
 ## Device logs
 

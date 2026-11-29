@@ -32,7 +32,7 @@ import kotlin.uuid.Uuid
  * empty payload (queue drained, which satisfies the warmup read), [observe] never emits except `logradio`, which replays [logNotifications].
  * [connectBehavior] runs first on every connect (1-based call number) so a test can stall or
  * fail one; [servicesAfterConnect] is what discovery reports for that call. [events] records the
- * order of connect and disconnect calls. Members [BleTransport] never touches throw
+ * order of connect and disconnect calls; [writeFailure] makes every characteristic write throw it. Members [BleTransport] never touches throw
  * [UnsupportedOperationException].
  */
 // ExperimentalUuidApi: on iOS targets Kable's `Identifier` is kotlin.uuid.Uuid (experimental);
@@ -43,6 +43,7 @@ internal class FakeBlePeripheral(
     private val servicesAfterConnect: (call: Int) -> List<DiscoveredService>? = { null },
     val events: MutableList<String> = mutableListOf(),
     private val logNotifications: Flow<ByteArray> = emptyFlow(),
+    private val writeFailure: Throwable? = null,
 ) : Peripheral {
 
     private val stateFlow = MutableStateFlow<State>(State.Disconnected())
@@ -95,7 +96,9 @@ internal class FakeBlePeripheral(
 
     override suspend fun read(characteristic: Characteristic): ByteArray = ByteArray(0)
 
-    override suspend fun write(characteristic: Characteristic, data: ByteArray, writeType: WriteType) = Unit
+    override suspend fun write(characteristic: Characteristic, data: ByteArray, writeType: WriteType) {
+        writeFailure?.let { throw it }
+    }
 
     override suspend fun read(descriptor: Descriptor): ByteArray =
         throw UnsupportedOperationException("not used by BleTransport")

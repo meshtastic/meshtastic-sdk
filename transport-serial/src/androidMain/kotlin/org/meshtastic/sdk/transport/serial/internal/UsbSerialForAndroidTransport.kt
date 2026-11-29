@@ -33,6 +33,7 @@ import org.meshtastic.sdk.RadioTransport
 import org.meshtastic.sdk.TransportIdentity
 import org.meshtastic.sdk.TransportState
 import org.meshtastic.sdk.WireFraming
+import org.meshtastic.sdk.forLog
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.CoroutineContext
@@ -99,7 +100,7 @@ internal class UsbSerialForAndroidTransport(
             readerScope = scope
             _state.value = TransportState.Connected
             readerJob = scope.launch { runReader(opened) }
-            logger.log(LogLevel.INFO, TAG, "Connected to ${identity.raw} at $baudRate baud", null)
+            logger.log(LogLevel.INFO, TAG, "Connected to ${identity.forLog()} at $baudRate baud", null)
         } catch (e: CancellationException) {
             _state.value = TransportState.Disconnected
             withContext(NonCancellable) { cleanup() }
