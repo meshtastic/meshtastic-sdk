@@ -33,8 +33,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- BLE and serial transports no longer put the radio address or serial path in exception messages or logs,
+- BLE and serial transports no longer put the radio address or serial path in their own exception text or logs,
   which apps forward to crash backends. They name the transport kind and a short digest, as the connect log does.
+  A platform cause appended to the message is unchanged.
 - A config, module config or channel read answered by the connected node updates `configBundle`
   or `channels`, in memory and in storage, and emits `ConfigChanged` or `ChannelsChanged` when it
   changes them. A value the firmware adjusted on a write no longer stays as written until the next
