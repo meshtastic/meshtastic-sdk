@@ -72,12 +72,19 @@ class RadioSideCodecTest {
         assertEquals(message, WireCodec.decodeToRadioFrame(frame))
     }
 
-    // protocol.md §2: any frame declaring more than 512 payload bytes is discarded. Regression:
-    // the radio side skipping the length check and accepting an oversize frame.
+    // protocol.md §2: any frame declaring more than 512 payload bytes is discarded. The payload
+    // here is a valid ToRadio whose declared length is its real size, so only the limit rejects it.
+    // Regression: the radio side skipping the length check and accepting an oversize frame.
     @Test
-    fun decodeToRadioFrameRejectsDeclaredLengthOver512() {
-        val frame = byteArrayOf(0x94.toByte(), 0xC3.toByte(), 0x02, 0x01) + ByteArray(513)
-        assertFailsWith<MeshtasticException.Protocol> { WireCodec.decodeToRadioFrame(frame) }
+    fun decodeToRadioFrameRejectsAValidToRadioOver512Bytes() {
+        val payload = ToRadio.ADAPTER.encode(toRadioWithPayload(600))
+        assertEquals(true, payload.size > 512)
+        val frame = byteArrayOf(
+            0x94.toByte(), 0xC3.toByte(), (payload.size shr 8).toByte(), (payload.size and 0xFF).toByte(),
+        ) + payload
+        assertEquals(toRadioWithPayload(600), ToRadio.ADAPTER.decode(payload))
+        val e = assertFailsWith<MeshtasticException.Protocol> { WireCodec.decodeToRadioFrame(frame) }
+        assertEquals(true, e.message.orEmpty().contains("max"), e.message)
     }
 
     // The client side rejects the same frame (resync), so both directions agree it is bad.
@@ -116,12 +123,27 @@ class RadioSideCodecTest {
         assertEquals(emptyList(), WireCodec.FrameDecoder().feedBytes(badFirst))
     }
 
-    // Regression: a truncated frame, or one with trailing bytes, decoded as if complete.
+    // protocol.md §2: LEN counts the payload bytes that follow the header. The frame below declares
+    // the first ToRadio's length but carries a second valid one after it, so the carried bytes
+    // still decode; only the length check rejects it. Regression: trailing bytes ignored.
     @Test
     fun decodeToRadioFrameRejectsALengthThatDisagreesWithTheBytes() {
-        val good = WireCodec.encodeToRadio(ToRadio.Builder().also { it.want_config_id = 1 }.build())
-        assertFailsWith<MeshtasticException.Protocol> { WireCodec.decodeToRadioFrame(good.copyOf(good.size - 1)) }
-        assertFailsWith<MeshtasticException.Protocol> { WireCodec.decodeToRadioFrame(good + 0x00) }
+        val first = ToRadio.ADAPTER.encode(ToRadio.Builder().also { it.want_config_id = 1 }.build())
+        val second = ToRadio.ADAPTER.encode(ToRadio.Builder().also { it.want_config_id = 2 }.build())
+        val header = byteArrayOf(0x94.toByte(), 0xC3.toByte(), 0x00, first.size.toByte())
+        assertEquals(
+            2,
+            ToRadio.ADAPTER.decode(first + second).want_config_id,
+        )
+        val trailing = assertFailsWith<MeshtasticException.Protocol> {
+            WireCodec.decodeToRadioFrame(header + first + second)
+        }
+        assertEquals(true, trailing.message.orEmpty().contains("carries"), trailing.message)
+
+        val truncated = assertFailsWith<MeshtasticException.Protocol> {
+            WireCodec.decodeToRadioFrame((header + first).copyOf(header.size + first.size - 1))
+        }
+        assertEquals(true, truncated.message.orEmpty().contains("carries"), truncated.message)
         assertFailsWith<MeshtasticException.Protocol> { WireCodec.decodeToRadioFrame(byteArrayOf(0x94.toByte())) }
     }
 }
