@@ -344,8 +344,9 @@ public final class org/meshtastic/sdk/ChannelUrl {
 public final class org/meshtastic/sdk/ChannelUrlsKt {
 	public static final fun channelNameHashDjb2 (Ljava/lang/String;)I
 	public static final fun default (Lorg/meshtastic/proto/Channel$Companion;)Lorg/meshtastic/proto/Channel;
+	public static final fun effectivePsk (Lorg/meshtastic/proto/ChannelSettings;)[B
 	public static final fun getDefaultPsk ()[B
-	public static final fun hash (Lorg/meshtastic/proto/ChannelSettings$Companion;Ljava/lang/String;[B)I
+	public static final fun hash (Lorg/meshtastic/proto/ChannelSettings;)I
 	public static final fun toUrl (Lorg/meshtastic/proto/ChannelSet;)Ljava/lang/String;
 }
 

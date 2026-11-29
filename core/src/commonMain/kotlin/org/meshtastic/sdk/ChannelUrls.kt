@@ -60,7 +60,7 @@ private val FirmwareDefaultPsk: ByteArray = byteArrayOf(
     0xf0.toByte(), 0xbc.toByte(), 0xff.toByte(), 0xab.toByte(), 0xcf.toByte(), 0x4e, 0x69, 0x01,
 )
 
-private const val AeadHashMarker: Int = 0xAE
+private const val AEAD_HASH_MARKER: Int = 0xAE
 
 /**
  * Returns the key firmware actually encrypts with, expanded from the stored [ChannelSettings.psk]
@@ -82,6 +82,7 @@ public fun ChannelSettings.effectivePsk(): ByteArray {
     val raw = psk.toByteArray()
     return when {
         raw.isEmpty() -> raw
+
         raw.size == 1 -> {
             val index = raw[0].toInt() and 0xff
             if (index == 0) {
@@ -90,8 +91,11 @@ public fun ChannelSettings.effectivePsk(): ByteArray {
                 FirmwareDefaultPsk.copyOf().also { it[it.lastIndex] = (it[it.lastIndex] + (index - 1)).toByte() }
             }
         }
+
         raw.size < 16 -> raw.copyOf(16)
+
         raw.size in 17..31 -> raw.copyOf(32)
+
         else -> raw
     }
 }
@@ -109,7 +113,7 @@ public fun ChannelSettings.hash(): Int {
     var code = 0
     for (b in name.encodeToByteArray()) code = code xor (b.toInt() and 0xff)
     for (b in effectivePsk()) code = code xor (b.toInt() and 0xff)
-    if (use_aead) code = code xor AeadHashMarker
+    if (use_aead) code = code xor AEAD_HASH_MARKER
     return code and 0xff
 }
 
