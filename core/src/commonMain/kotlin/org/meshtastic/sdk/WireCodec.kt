@@ -8,6 +8,8 @@
 package org.meshtastic.sdk
 
 import okio.Buffer
+import okio.ByteString
+import okio.ByteString.Companion.toByteString
 import org.meshtastic.proto.FromRadio
 import org.meshtastic.proto.ToRadio
 
@@ -31,9 +33,9 @@ import org.meshtastic.proto.ToRadio
  * @since 0.1.0
  */
 public object WireCodec {
-    private const val START1: Byte = 0x94.toByte()
-    private const val START2: Byte = 0xC3.toByte()
-    private const val MAX_FRAME_SIZE: Int = 512
+    private const val START1: Byte = WireFraming.MAGIC_0
+    private const val START2: Byte = WireFraming.MAGIC_1
+    private const val MAX_FRAME_SIZE: Int = WireFraming.MAX_PAYLOAD_SIZE
 
     /**
      * Encode a `ToRadio` into a framed byte array ready for transmission.
@@ -63,13 +65,7 @@ public object WireCodec {
             )
         }
 
-        return ByteArray(4 + payload.size).apply {
-            this[0] = START1
-            this[1] = START2
-            this[2] = (payload.size shr 8).toByte()
-            this[3] = (payload.size and 0xFF).toByte()
-            payload.copyInto(this, destinationOffset = 4)
-        }
+        return frame(payload)
     }
 
     /**
@@ -85,6 +81,79 @@ public object WireCodec {
         FromRadio.ADAPTER.decode(payload)
     } catch (e: Exception) {
         throw MeshtasticException.Protocol("Failed to decode FromRadio: ${e.message}")
+    }
+
+    /**
+     * Radio side: encode a `FromRadio` into a framed [ByteString], as a device (or a mock or replay
+     * radio) would write it to a stream transport. The mirror of [encodeToRadio], with the same
+     * 4-byte header and 512-byte payload limit.
+     *
+     * @param message the device-to-client envelope
+     * @return the framed payload (includes 4-byte header)
+     * @throws MeshtasticException.Protocol if the serialized envelope exceeds 512 bytes, or if
+     *   serialization fails.
+     * @since 0.5.0
+     */
+    public fun encodeFromRadio(message: FromRadio): ByteString {
+        val payload = try {
+            FromRadio.ADAPTER.encode(message)
+        } catch (e: Exception) {
+            throw MeshtasticException.Protocol("Failed to encode FromRadio: ${e.message}")
+        }
+
+        if (payload.size > MAX_FRAME_SIZE) {
+            throw MeshtasticException.Protocol(
+                "FromRadio envelope too large for wire: ${payload.size} bytes (max $MAX_FRAME_SIZE)",
+            )
+        }
+
+        return frame(payload).toByteString()
+    }
+
+    /**
+     * Radio side: decode the `ToRadio` a client wrote as one complete frame (the bytes of a
+     * [Frame], or of one [encodeToRadio] result). The mirror of the client-side [FrameDecoder].
+     *
+     * Unlike [FrameDecoder], which resynchronizes past bad input, this takes exactly one frame and
+     * rejects anything that is not one.
+     *
+     * @param frame the 4-byte header followed by the protobuf payload, and nothing else
+     * @return the decoded envelope
+     * @throws MeshtasticException.Protocol if [frame] is shorter than the header, does not start
+     *   with the two sync bytes, declares a payload over 512 bytes, declares a length that differs
+     *   from the bytes that follow the header, or does not decode as a `ToRadio`.
+     * @since 0.5.0
+     */
+    public fun decodeToRadioFrame(frame: ByteString): ToRadio {
+        frameProblem(frame)?.let { throw MeshtasticException.Protocol(it) }
+        return try {
+            ToRadio.ADAPTER.decode(frame.substring(WireFraming.HEADER_SIZE))
+        } catch (e: Exception) {
+            throw MeshtasticException.Protocol("Failed to decode ToRadio: ${e.message}")
+        }
+    }
+
+    /** Why [frame] is not exactly one well-formed frame, or null when it is. */
+    private fun frameProblem(frame: ByteString): String? {
+        if (frame.size < WireFraming.HEADER_SIZE) {
+            return "Frame shorter than the ${WireFraming.HEADER_SIZE}-byte header: ${frame.size}"
+        }
+        val length = ((frame[2].toInt() and 0xFF) shl 8) or (frame[3].toInt() and 0xFF)
+        val carried = frame.size - WireFraming.HEADER_SIZE
+        return when {
+            frame[0] != START1 || frame[1] != START2 -> "Frame does not start with the 0x94 0xC3 sync bytes"
+            length > MAX_FRAME_SIZE -> "Frame declares $length payload bytes (max $MAX_FRAME_SIZE)"
+            length != carried -> "Frame declares $length payload bytes but carries $carried"
+            else -> null
+        }
+    }
+
+    private fun frame(payload: ByteArray): ByteArray = ByteArray(WireFraming.HEADER_SIZE + payload.size).apply {
+        this[0] = START1
+        this[1] = START2
+        this[2] = (payload.size shr 8).toByte()
+        this[3] = (payload.size and 0xFF).toByte()
+        payload.copyInto(this, destinationOffset = WireFraming.HEADER_SIZE)
     }
 
     /**

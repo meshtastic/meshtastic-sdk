@@ -80,17 +80,19 @@ public object JvmSerialPorts {
      * The stable `/dev/serial/by-id/...` path for [portName], or `null` when there is none (any
      * non-Linux host, or a port the kernel gives no by-id entry). `ttyACM*` numbers change across
      * replugs and reboots; the by-id name embeds the device serial and does not, so a bench that
-     * addresses radios by it never opens the wrong one.
+     * addresses radios by it never opens the wrong one. When several links point at the device, the
+     * lowest by name wins, so the answer does not depend on directory order.
      */
     public fun byIdPath(portName: String): String? = runCatching {
         val byId = Path.of(BY_ID_DIR)
         if (!Files.isDirectory(byId)) return@runCatching null
         val device = Path.of(if (portName.startsWith("/")) portName else "/dev/$portName").toRealPath()
         Files.list(byId).use { entries ->
-            entries.filter { runCatching { it.toRealPath() == device }.getOrDefault(false) }
+            val links = entries.iterator().asSequence()
+                .filter { runCatching { it.toRealPath() == device }.getOrDefault(false) }
                 .map { it.toString() }
-                .findFirst()
-                .orElse(null)
+                .toList()
+            lowestByIdLink(links)
         }
     }.getOrNull()
 
@@ -104,3 +106,6 @@ public object JvmSerialPorts {
 /** [names] without the macOS `tty.*` siblings of the `cu.*` call-out ports; any other host keeps every port. */
 internal fun withoutDialInDuplicates(names: List<String>, isMacOs: Boolean): List<String> =
     if (isMacOs) names.filterNot { it.startsWith("tty.") } else names
+
+/** The lexicographically lowest of [links], or `null` when there are none; a directory listing's order is not stable. */
+internal fun lowestByIdLink(links: List<String>): String? = links.minOrNull()
