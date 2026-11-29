@@ -8,6 +8,45 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-29
+
+### Breaking
+
+- `ChannelSettings.Companion.hash(name, psk)` is removed. It XORed the raw psk bytes, so it was
+  wrong for the 1-byte default key aliases and AEAD channels. Use `ChannelSettings.hash()`, which
+  hashes the firmware-expanded key and folds in the `use_aead` marker.
+
+### Added
+
+- `ChannelSettings.effectivePsk()` returns the key firmware encrypts with (short-index
+  expansion, zero padding), and `ChannelSettings.hash()` is the firmware channel hash over the
+  name, that key and the AEAD marker. A secondary channel with an empty PSK gets an empty key here,
+  where firmware borrows the primary's, so pass the primary's settings for it.
+- `RadioClient.displayImage` holds the device display as one validated `DisplayImage`, with RGB565
+  partial-update rectangles composited onto the panel.
+- `RadioClient.fileManifest` holds the device's file manifest from the handshake, cleared when the session ends.
+- `redacted()` on `MeshPacket`, `AdminMessage`, `MeshBeacon`, `Config`, `ModuleConfig`, `Channel`,
+  `ClientNotification`, `DeviceUIConfig` and `DeviceConnectionStatus` returns a copy with passwords, PSKs (beacon
+  offers included), PINs, private keys, the admin session passkey, key-verification numbers and codes, and unknown
+  fields cleared.
+- `TransportIdentity.forLog()` is new: the transport kind and a 4-hex digest of the identity, safe for logs
+  and exception text.
+
+### Fixed
+
+- BLE and serial transports no longer put the radio address or serial path in their own exception text or logs,
+  which apps forward to crash backends. They name the transport kind and a short digest, as the connect log does.
+  A platform cause appended to the message is unchanged.
+- A config, module config or channel read answered by the connected node updates `configBundle`
+  or `channels`, in memory and in storage, and emits `ConfigChanged` or `ChannelsChanged` when it
+  changes them. A value the firmware adjusted on a write no longer stays as written until the next
+  handshake, and `listChannels()` now refreshes `channels`.
+- `JvmSerialPorts.list()` now omits the `tty.*` duplicates of `cu.*` serial ports on macOS, as documented;
+  the filter had tested for a `/dev/` prefix the port names do not carry.
+- TCP connect failures, a BLE radio not heard in its scan windows and serial open failures no longer put
+  the host, BLE address or serial path in the SDK's own exception text; they name the transport kind and a
+  short digest. A platform cause appended to the message is unchanged.
+
 ## [0.3.1] - 2026-11-27
 
 ### Fixed
