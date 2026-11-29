@@ -7,6 +7,7 @@
  */
 package org.meshtastic.sdk
 
+import okio.ByteString
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.proto.Channel
 import org.meshtastic.proto.ChannelSet
@@ -55,16 +56,67 @@ public fun Channel.Companion.default(): Channel = Channel.Builder().also { wb ->
     wb.role = Channel.Role.PRIMARY
 }.build()
 
+private val FirmwareDefaultPsk: ByteArray = byteArrayOf(
+    0xd4.toByte(), 0xf1.toByte(), 0xbb.toByte(), 0x3a, 0x20, 0x29, 0x07, 0x59,
+    0xf0.toByte(), 0xbc.toByte(), 0xff.toByte(), 0xab.toByte(), 0xcf.toByte(), 0x4e, 0x69, 0x01,
+)
+
+private const val AEAD_HASH_MARKER: Int = 0xAE
+
 /**
- * Computes the firmware-compatible 8-bit channel hash for [name] and [psk].
+ * Returns the key firmware actually encrypts with, expanded from the stored [ChannelSettings.psk]
+ * the way `Channels::getKey` does.
  *
- * Mirrors the logic in `Channels::generateHash`.
- * @since 0.1.0
+ * - empty psk: empty (no key)
+ * - 1 byte `0`: empty (encryption off)
+ * - 1 byte `N` (1..255): the 16-byte firmware default key with its last byte raised by `N - 1`
+ * - 2..15 bytes: zero-padded to 16
+ * - 16 bytes: unchanged
+ * - 17..31 bytes: zero-padded to 32
+ * - 32 or more bytes: unchanged
+ *
+ * A SECONDARY channel with an empty psk borrows the primary channel's key in firmware. That needs
+ * channel context, so resolving it is the caller's job: pass the primary's settings instead.
+ * @since 0.4.0
  */
-public fun ChannelSettings.Companion.hash(name: String, psk: ByteArray): Int {
+public fun ChannelSettings.effectivePsk(): ByteString {
+    val raw = psk.toByteArray()
+    return when {
+        raw.isEmpty() -> ByteString.EMPTY
+
+        raw.size == 1 -> {
+            val index = raw[0].toInt() and 0xff
+            if (index == 0) {
+                ByteString.EMPTY
+            } else {
+                FirmwareDefaultPsk.copyOf()
+                    .also { it[it.lastIndex] = (it[it.lastIndex] + (index - 1)).toByte() }
+                    .toByteString()
+            }
+        }
+
+        raw.size < 16 -> raw.copyOf(16).toByteString()
+
+        raw.size in 17..31 -> raw.copyOf(32).toByteString()
+
+        else -> psk
+    }
+}
+
+/**
+ * Computes the firmware 8-bit channel hash (`Channels::hashFor`): XOR of the name bytes, the
+ * [effectivePsk] bytes, and `0xAE` when [ChannelSettings.use_aead] is set.
+ *
+ * An empty [ChannelSettings.name] is hashed as empty. Firmware substitutes the LoRa modem preset's
+ * display name (for example `LongFast`) or `Custom` there, which needs the LoRa config, so the
+ * caller must set the name first (`settings.newBuilder().apply { name = "LongFast" }.build()`).
+ * @since 0.4.0
+ */
+public fun ChannelSettings.hash(): Int {
     var code = 0
     for (b in name.encodeToByteArray()) code = code xor (b.toInt() and 0xff)
-    for (b in psk) code = code xor (b.toInt() and 0xff)
+    for (b in effectivePsk().toByteArray()) code = code xor (b.toInt() and 0xff)
+    if (use_aead) code = code xor AEAD_HASH_MARKER
     return code and 0xff
 }
 
