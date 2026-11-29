@@ -77,8 +77,8 @@ public value class TransportIdentity(public val raw: String) {
  *
  * @since 0.4.0
  */
-public fun TransportIdentity.forLog(): String =
-    raw.substringBefore(':') + ":#" + (raw.hashCode() and 0xFFFF).toString(16).padStart(4, '0')
+public fun TransportIdentity.forLog(): String = (if (':' in raw) raw.substringBefore(':') else "unknown") + ":#" +
+    (raw.hashCode() and 0xFFFF).toString(16).padStart(4, '0')
 
 /**
  * Specification of which radio to connect to and how.
