@@ -127,6 +127,8 @@ emit 0x94, 0xC3, (payload.size >> 8) & 0xFF, payload.size & 0xFF, ...payload
 
 A payload over 512 bytes is rejected with a programmer error, never split.
 
+A mock or replay radio uses the mirror calls: `WireCodec.encodeFromRadio` frames a `FromRadio`, and `WireCodec.decodeToRadioFrame` reads one complete client frame, throwing `MeshtasticException.Protocol` on bad sync bytes, a declared length over 512, or a length that disagrees with the bytes.
+
 ---
 
 ## 3. BLE GATT framing

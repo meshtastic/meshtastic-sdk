@@ -10,7 +10,7 @@ package org.meshtastic.sdk.testing
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.proto.FromRadio
 import org.meshtastic.sdk.Frame
-import org.meshtastic.sdk.WireFraming
+import org.meshtastic.sdk.WireCodec
 
 /**
  * Encode a device-side [FromRadio] envelope into a wire [Frame] (4-byte STREAM_API header +
@@ -22,14 +22,4 @@ import org.meshtastic.sdk.WireFraming
  *
  * @since 0.2.0
  */
-public fun FromRadio.toFrame(): Frame {
-    val proto = FromRadio.ADAPTER.encode(this)
-    val bytes = ByteArray(WireFraming.HEADER_SIZE + proto.size).apply {
-        this[0] = WireFraming.MAGIC_0
-        this[1] = WireFraming.MAGIC_1
-        this[2] = (proto.size shr 8).toByte()
-        this[3] = (proto.size and 0xFF).toByte()
-        proto.copyInto(this, destinationOffset = WireFraming.HEADER_SIZE)
-    }
-    return Frame(bytes.toByteString())
-}
+public fun FromRadio.toFrame(): Frame = Frame(WireCodec.encodeFromRadio(this).toByteString())
