@@ -472,6 +472,34 @@ sealed interface <#A: out kotlin/Any?> org.meshtastic.sdk/FileTransferResult { /
     }
 }
 
+sealed interface <#A: out kotlin/Any?> org.meshtastic.sdk/MeshtasticUrlResult { // org.meshtastic.sdk/MeshtasticUrlResult|null[0]
+    final class <#A1: out kotlin/Any?> Success : org.meshtastic.sdk/MeshtasticUrlResult<#A1> { // org.meshtastic.sdk/MeshtasticUrlResult.Success|null[0]
+        constructor <init>(#A1) // org.meshtastic.sdk/MeshtasticUrlResult.Success.<init>|<init>(1:0){}[0]
+
+        final val value // org.meshtastic.sdk/MeshtasticUrlResult.Success.value|{}value[0]
+            final fun <get-value>(): #A1 // org.meshtastic.sdk/MeshtasticUrlResult.Success.value.<get-value>|<get-value>(){}[0]
+
+        final fun component1(): #A1 // org.meshtastic.sdk/MeshtasticUrlResult.Success.component1|component1(){}[0]
+        final fun copy(#A1 = ...): org.meshtastic.sdk/MeshtasticUrlResult.Success<#A1> // org.meshtastic.sdk/MeshtasticUrlResult.Success.copy|copy(1:0){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/MeshtasticUrlResult.Success.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk/MeshtasticUrlResult.Success.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk/MeshtasticUrlResult.Success.toString|toString(){}[0]
+    }
+
+    final class Failure : org.meshtastic.sdk/MeshtasticUrlResult<kotlin/Nothing> { // org.meshtastic.sdk/MeshtasticUrlResult.Failure|null[0]
+        constructor <init>(org.meshtastic.sdk/MeshtasticUrlFailure) // org.meshtastic.sdk/MeshtasticUrlResult.Failure.<init>|<init>(org.meshtastic.sdk.MeshtasticUrlFailure){}[0]
+
+        final val reason // org.meshtastic.sdk/MeshtasticUrlResult.Failure.reason|{}reason[0]
+            final fun <get-reason>(): org.meshtastic.sdk/MeshtasticUrlFailure // org.meshtastic.sdk/MeshtasticUrlResult.Failure.reason.<get-reason>|<get-reason>(){}[0]
+
+        final fun component1(): org.meshtastic.sdk/MeshtasticUrlFailure // org.meshtastic.sdk/MeshtasticUrlResult.Failure.component1|component1(){}[0]
+        final fun copy(org.meshtastic.sdk/MeshtasticUrlFailure = ...): org.meshtastic.sdk/MeshtasticUrlResult.Failure // org.meshtastic.sdk/MeshtasticUrlResult.Failure.copy|copy(org.meshtastic.sdk.MeshtasticUrlFailure){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/MeshtasticUrlResult.Failure.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk/MeshtasticUrlResult.Failure.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk/MeshtasticUrlResult.Failure.toString|toString(){}[0]
+    }
+}
+
 sealed interface org.meshtastic.sdk/AdminSessionStatus { // org.meshtastic.sdk/AdminSessionStatus|null[0]
     final class Active : org.meshtastic.sdk/AdminSessionStatus { // org.meshtastic.sdk/AdminSessionStatus.Active|null[0]
         constructor <init>(kotlin.time/Instant, kotlin.time/Instant) // org.meshtastic.sdk/AdminSessionStatus.Active.<init>|<init>(kotlin.time.Instant;kotlin.time.Instant){}[0]
@@ -1009,6 +1037,58 @@ sealed interface org.meshtastic.sdk/MeshEvent { // org.meshtastic.sdk/MeshEvent|
         final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/MeshEvent.MqttConnected.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // org.meshtastic.sdk/MeshEvent.MqttConnected.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // org.meshtastic.sdk/MeshEvent.MqttConnected.toString|toString(){}[0]
+    }
+}
+
+sealed interface org.meshtastic.sdk/MeshtasticUrlFailure { // org.meshtastic.sdk/MeshtasticUrlFailure|null[0]
+    final class InvalidProto : org.meshtastic.sdk/MeshtasticUrlFailure { // org.meshtastic.sdk/MeshtasticUrlFailure.InvalidProto|null[0]
+        constructor <init>(kotlin/String?) // org.meshtastic.sdk/MeshtasticUrlFailure.InvalidProto.<init>|<init>(kotlin.String?){}[0]
+
+        final val reason // org.meshtastic.sdk/MeshtasticUrlFailure.InvalidProto.reason|{}reason[0]
+            final fun <get-reason>(): kotlin/String? // org.meshtastic.sdk/MeshtasticUrlFailure.InvalidProto.reason.<get-reason>|<get-reason>(){}[0]
+
+        final fun component1(): kotlin/String? // org.meshtastic.sdk/MeshtasticUrlFailure.InvalidProto.component1|component1(){}[0]
+        final fun copy(kotlin/String? = ...): org.meshtastic.sdk/MeshtasticUrlFailure.InvalidProto // org.meshtastic.sdk/MeshtasticUrlFailure.InvalidProto.copy|copy(kotlin.String?){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/MeshtasticUrlFailure.InvalidProto.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk/MeshtasticUrlFailure.InvalidProto.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk/MeshtasticUrlFailure.InvalidProto.toString|toString(){}[0]
+    }
+
+    final class Other : org.meshtastic.sdk/MeshtasticUrlFailure { // org.meshtastic.sdk/MeshtasticUrlFailure.Other|null[0]
+        constructor <init>(kotlin/String) // org.meshtastic.sdk/MeshtasticUrlFailure.Other.<init>|<init>(kotlin.String){}[0]
+
+        final val message // org.meshtastic.sdk/MeshtasticUrlFailure.Other.message|{}message[0]
+            final fun <get-message>(): kotlin/String // org.meshtastic.sdk/MeshtasticUrlFailure.Other.message.<get-message>|<get-message>(){}[0]
+
+        final fun component1(): kotlin/String // org.meshtastic.sdk/MeshtasticUrlFailure.Other.component1|component1(){}[0]
+        final fun copy(kotlin/String = ...): org.meshtastic.sdk/MeshtasticUrlFailure.Other // org.meshtastic.sdk/MeshtasticUrlFailure.Other.copy|copy(kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/MeshtasticUrlFailure.Other.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk/MeshtasticUrlFailure.Other.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk/MeshtasticUrlFailure.Other.toString|toString(){}[0]
+    }
+
+    final object InvalidBase64 : org.meshtastic.sdk/MeshtasticUrlFailure { // org.meshtastic.sdk/MeshtasticUrlFailure.InvalidBase64|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/MeshtasticUrlFailure.InvalidBase64.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk/MeshtasticUrlFailure.InvalidBase64.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk/MeshtasticUrlFailure.InvalidBase64.toString|toString(){}[0]
+    }
+
+    final object MissingPayload : org.meshtastic.sdk/MeshtasticUrlFailure { // org.meshtastic.sdk/MeshtasticUrlFailure.MissingPayload|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/MeshtasticUrlFailure.MissingPayload.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk/MeshtasticUrlFailure.MissingPayload.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk/MeshtasticUrlFailure.MissingPayload.toString|toString(){}[0]
+    }
+
+    final object WrongHost : org.meshtastic.sdk/MeshtasticUrlFailure { // org.meshtastic.sdk/MeshtasticUrlFailure.WrongHost|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/MeshtasticUrlFailure.WrongHost.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk/MeshtasticUrlFailure.WrongHost.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk/MeshtasticUrlFailure.WrongHost.toString|toString(){}[0]
+    }
+
+    final object WrongPath : org.meshtastic.sdk/MeshtasticUrlFailure { // org.meshtastic.sdk/MeshtasticUrlFailure.WrongPath|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/MeshtasticUrlFailure.WrongPath.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk/MeshtasticUrlFailure.WrongPath.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk/MeshtasticUrlFailure.WrongPath.toString|toString(){}[0]
     }
 }
 
@@ -2887,6 +2967,11 @@ final object org.meshtastic.sdk/LoRaFrequency { // org.meshtastic.sdk/LoRaFreque
     final fun plan(org.meshtastic.proto/Config.LoRaConfig, kotlin/String): org.meshtastic.sdk/LoRaFrequencyPlan // org.meshtastic.sdk/LoRaFrequency.plan|plan(org.meshtastic.proto.Config.LoRaConfig;kotlin.String){}[0]
     final fun resolveSlot(org.meshtastic.sdk/LoRaRegionInfo, kotlin/Int, kotlin/String, kotlin/Int = ...): kotlin/Int? // org.meshtastic.sdk/LoRaFrequency.resolveSlot|resolveSlot(org.meshtastic.sdk.LoRaRegionInfo;kotlin.Int;kotlin.String;kotlin.Int){}[0]
     final fun slotWidthMHz(org.meshtastic.sdk/LoRaRegionInfo, kotlin/Float): kotlin/Float // org.meshtastic.sdk/LoRaFrequency.slotWidthMHz|slotWidthMHz(org.meshtastic.sdk.LoRaRegionInfo;kotlin.Float){}[0]
+}
+
+final object org.meshtastic.sdk/MeshtasticUrl { // org.meshtastic.sdk/MeshtasticUrl|null[0]
+    final fun parseChannelSet(kotlin/String): org.meshtastic.sdk/MeshtasticUrlResult<org.meshtastic.proto/ChannelSet> // org.meshtastic.sdk/MeshtasticUrl.parseChannelSet|parseChannelSet(kotlin.String){}[0]
+    final fun parseSharedContact(kotlin/String): org.meshtastic.sdk/MeshtasticUrlResult<org.meshtastic.proto/SharedContact> // org.meshtastic.sdk/MeshtasticUrl.parseSharedContact|parseSharedContact(kotlin.String){}[0]
 }
 
 final object org.meshtastic.sdk/PositionUtils { // org.meshtastic.sdk/PositionUtils|null[0]

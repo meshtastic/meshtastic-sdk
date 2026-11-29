@@ -1466,6 +1466,90 @@ public class org/meshtastic/sdk/MeshtasticException$Transport : org/meshtastic/s
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
 
+public final class org/meshtastic/sdk/MeshtasticUrl {
+	public static final field INSTANCE Lorg/meshtastic/sdk/MeshtasticUrl;
+	public final fun parseChannelSet (Ljava/lang/String;)Lorg/meshtastic/sdk/MeshtasticUrlResult;
+	public final fun parseSharedContact (Ljava/lang/String;)Lorg/meshtastic/sdk/MeshtasticUrlResult;
+}
+
+public abstract interface class org/meshtastic/sdk/MeshtasticUrlFailure {
+}
+
+public final class org/meshtastic/sdk/MeshtasticUrlFailure$InvalidBase64 : org/meshtastic/sdk/MeshtasticUrlFailure {
+	public static final field INSTANCE Lorg/meshtastic/sdk/MeshtasticUrlFailure$InvalidBase64;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/MeshtasticUrlFailure$InvalidProto : org/meshtastic/sdk/MeshtasticUrlFailure {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lorg/meshtastic/sdk/MeshtasticUrlFailure$InvalidProto;
+	public static synthetic fun copy$default (Lorg/meshtastic/sdk/MeshtasticUrlFailure$InvalidProto;Ljava/lang/String;ILjava/lang/Object;)Lorg/meshtastic/sdk/MeshtasticUrlFailure$InvalidProto;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReason ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/MeshtasticUrlFailure$MissingPayload : org/meshtastic/sdk/MeshtasticUrlFailure {
+	public static final field INSTANCE Lorg/meshtastic/sdk/MeshtasticUrlFailure$MissingPayload;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/MeshtasticUrlFailure$Other : org/meshtastic/sdk/MeshtasticUrlFailure {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lorg/meshtastic/sdk/MeshtasticUrlFailure$Other;
+	public static synthetic fun copy$default (Lorg/meshtastic/sdk/MeshtasticUrlFailure$Other;Ljava/lang/String;ILjava/lang/Object;)Lorg/meshtastic/sdk/MeshtasticUrlFailure$Other;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMessage ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/MeshtasticUrlFailure$WrongHost : org/meshtastic/sdk/MeshtasticUrlFailure {
+	public static final field INSTANCE Lorg/meshtastic/sdk/MeshtasticUrlFailure$WrongHost;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/MeshtasticUrlFailure$WrongPath : org/meshtastic/sdk/MeshtasticUrlFailure {
+	public static final field INSTANCE Lorg/meshtastic/sdk/MeshtasticUrlFailure$WrongPath;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class org/meshtastic/sdk/MeshtasticUrlResult {
+}
+
+public final class org/meshtastic/sdk/MeshtasticUrlResult$Failure : org/meshtastic/sdk/MeshtasticUrlResult {
+	public fun <init> (Lorg/meshtastic/sdk/MeshtasticUrlFailure;)V
+	public final fun component1 ()Lorg/meshtastic/sdk/MeshtasticUrlFailure;
+	public final fun copy (Lorg/meshtastic/sdk/MeshtasticUrlFailure;)Lorg/meshtastic/sdk/MeshtasticUrlResult$Failure;
+	public static synthetic fun copy$default (Lorg/meshtastic/sdk/MeshtasticUrlResult$Failure;Lorg/meshtastic/sdk/MeshtasticUrlFailure;ILjava/lang/Object;)Lorg/meshtastic/sdk/MeshtasticUrlResult$Failure;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReason ()Lorg/meshtastic/sdk/MeshtasticUrlFailure;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/MeshtasticUrlResult$Success : org/meshtastic/sdk/MeshtasticUrlResult {
+	public fun <init> (Ljava/lang/Object;)V
+	public final fun component1 ()Ljava/lang/Object;
+	public final fun copy (Ljava/lang/Object;)Lorg/meshtastic/sdk/MeshtasticUrlResult$Success;
+	public static synthetic fun copy$default (Lorg/meshtastic/sdk/MeshtasticUrlResult$Success;Ljava/lang/Object;ILjava/lang/Object;)Lorg/meshtastic/sdk/MeshtasticUrlResult$Success;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()Ljava/lang/Object;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class org/meshtastic/sdk/MessageHandle {
 	public synthetic fun <init> (ILkotlinx/coroutines/flow/MutableStateFlow;Lkotlin/jvm/functions/Function1;Lorg/meshtastic/proto/MeshPacket;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/internal/BoxingConstructorMarker;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun <init> (Lorg/meshtastic/sdk/MessageId;Lkotlinx/coroutines/flow/MutableStateFlow;Lkotlin/jvm/functions/Function1;Lorg/meshtastic/proto/MeshPacket;Lkotlin/jvm/functions/Function1;)V
