@@ -3006,7 +3006,7 @@ final fun (org.meshtastic.proto/AdminMessage).org.meshtastic.sdk/redacted(): org
 final fun (org.meshtastic.proto/Channel).org.meshtastic.sdk/redacted(): org.meshtastic.proto/Channel // org.meshtastic.sdk/redacted|redacted@org.meshtastic.proto.Channel(){}[0]
 final fun (org.meshtastic.proto/Channel.Companion).org.meshtastic.sdk/default(): org.meshtastic.proto/Channel // org.meshtastic.sdk/default|default@org.meshtastic.proto.Channel.Companion(){}[0]
 final fun (org.meshtastic.proto/ChannelSet).org.meshtastic.sdk/toUrl(): kotlin/String // org.meshtastic.sdk/toUrl|toUrl@org.meshtastic.proto.ChannelSet(){}[0]
-final fun (org.meshtastic.proto/ChannelSettings).org.meshtastic.sdk/effectivePsk(): kotlin/ByteArray // org.meshtastic.sdk/effectivePsk|effectivePsk@org.meshtastic.proto.ChannelSettings(){}[0]
+final fun (org.meshtastic.proto/ChannelSettings).org.meshtastic.sdk/effectivePsk(): okio/ByteString // org.meshtastic.sdk/effectivePsk|effectivePsk@org.meshtastic.proto.ChannelSettings(){}[0]
 final fun (org.meshtastic.proto/ChannelSettings).org.meshtastic.sdk/hash(): kotlin/Int // org.meshtastic.sdk/hash|hash@org.meshtastic.proto.ChannelSettings(){}[0]
 final fun (org.meshtastic.proto/ClientNotification).org.meshtastic.sdk/redacted(): org.meshtastic.proto/ClientNotification // org.meshtastic.sdk/redacted|redacted@org.meshtastic.proto.ClientNotification(){}[0]
 final fun (org.meshtastic.proto/Config).org.meshtastic.sdk/redacted(): org.meshtastic.proto/Config // org.meshtastic.sdk/redacted|redacted@org.meshtastic.proto.Config(){}[0]
