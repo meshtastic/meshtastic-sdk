@@ -117,7 +117,7 @@ private class UrlParts(val host: String, val segments: List<String>, val query: 
 private fun splitUrl(url: String): UrlParts {
     val trimmed = url.trim()
     val hashIdx = trimmed.indexOf('#')
-    val fragment = if (hashIdx < 0) "" else trimmed.substring(hashIdx + 1)
+    val fragment = if (hashIdx < 0) "" else percentDecode(trimmed.substring(hashIdx + 1))
     val beforeFragment = if (hashIdx < 0) trimmed else trimmed.substring(0, hashIdx)
     val queryIdx = beforeFragment.indexOf('?')
     val query = if (queryIdx < 0) "" else beforeFragment.substring(queryIdx + 1)
@@ -133,7 +133,7 @@ private fun splitUrl(url: String): UrlParts {
     val authority = if (pathIdx < 0) afterScheme else afterScheme.substring(0, pathIdx)
     val path = if (pathIdx < 0) "" else afterScheme.substring(pathIdx)
     val host = authority.substringAfterLast('@').substringBefore(':').lowercase()
-    return UrlParts(host, path.split('/').filter { it.isNotEmpty() }, query, fragment)
+    return UrlParts(host, path.split('/').filter { it.isNotEmpty() }.map(::percentDecode), query, fragment)
 }
 
 private fun <T> decodePayload(payload: String, decode: (ByteArray) -> T): MeshtasticUrlResult<T> {
@@ -157,6 +157,35 @@ private fun queryAdd(query: String): Boolean {
     val value = query.split('&')
         .firstOrNull { it.substringBefore('=') == "add" }
         ?.substringAfter('=', "")
+        ?.let(::percentDecode)
         ?.lowercase() ?: return false
     return value != "false" && value != "0"
 }
+
+/** `%XX` decoding as UTF-8, leaving `+` and malformed escapes as written, as `Uri` does for fragments and path segments. */
+private fun percentDecode(s: String): String {
+    if ('%' !in s) return s
+    val out = StringBuilder()
+    val pending = ArrayList<Byte>()
+    fun flush() {
+        if (pending.isNotEmpty()) out.append(pending.toByteArray().decodeToString())
+        pending.clear()
+    }
+    var i = 0
+    while (i < s.length) {
+        val hi = if (s[i] == '%') hexVal(s, i + 1) else -1
+        val lo = if (hi >= 0) hexVal(s, i + 2) else -1
+        if (lo >= 0) {
+            pending.add(((hi shl 4) or lo).toByte())
+            i += 3
+        } else {
+            flush()
+            out.append(s[i])
+            i++
+        }
+    }
+    flush()
+    return out.toString()
+}
+
+private fun hexVal(s: String, idx: Int): Int = if (idx < s.length) s[idx].digitToIntOrNull(16) ?: -1 else -1

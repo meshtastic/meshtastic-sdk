@@ -104,6 +104,26 @@ class MeshtasticUrlTest {
         assertNotNull(channel("https://meshtastic.org/e/?add=false#$PAYLOAD").lora_config)
     }
 
+    // android.net.Uri semantics the app relies on: the fragment is percent-decoded, `+` stays literal
+    @Test fun percentEncodedFragmentIsDecoded() {
+        assertReplace(channel("https://meshtastic.org/e/#CgMSAQESBggBQANIAQ%3D%3D"))
+        assertNull(channel("https://meshtastic.org/e/#$PAYLOAD%3Fadd%3Dtrue").lora_config)
+    }
+
+    // Path segments are percent-decoded after splitting on a literal slash
+    @Test fun percentEncodedPathSegmentsAreDecoded() {
+        assertReplace(channel("https://meshtastic.org/%65/#$PAYLOAD"))
+        assertEquals(MeshtasticUrlFailure.WrongPath, channelFailure("https://meshtastic.org/x%2Fe/#$PAYLOAD"))
+        val url = SharedContactUrl.encode(SharedContact.Builder().also { it.node_num = 1 }.build())
+        assertTrue(MeshtasticUrl.parseSharedContact(url.replace("/v/", "/%76/")) is MeshtasticUrlResult.Success)
+    }
+
+    // The selected add value is percent-decoded before the false/0 comparison
+    @Test fun percentEncodedAddQueryValueIsDecoded() {
+        assertNotNull(channel("https://meshtastic.org/e/?add=%30#$PAYLOAD").lora_config)
+        assertNull(channel("https://meshtastic.org/e/?add=%74rue#$PAYLOAD").lora_config)
+    }
+
     // ChannelSetUrlTest: all supported channel counts preserve settings for replace and add
     @Test fun allChannelCountsPreserveSettingsForReplaceAndAdd() {
         for (count in 1..8) {
