@@ -45,8 +45,8 @@ public sealed interface MeshtasticUrlFailure {
     /** The fragment payload is not base64 (standard or URL-safe alphabet, padding optional). */
     public data object InvalidBase64 : MeshtasticUrlFailure
 
-    /** The payload decoded to bytes that are not the expected protobuf message. */
-    public data object InvalidProto : MeshtasticUrlFailure
+    /** The payload decoded to bytes that are not the expected protobuf message; [reason] is the decoder's message. */
+    public data class InvalidProto(val reason: String?) : MeshtasticUrlFailure
 
     /** A reason this SDK version does not name; [message] is for logs only. */
     public data class Other(val message: String) : MeshtasticUrlFailure
@@ -140,11 +140,10 @@ private fun <T> decodePayload(payload: String, decode: (ByteArray) -> T): Meshta
     if (payload.isBlank()) return MeshtasticUrlResult.Failure(MeshtasticUrlFailure.MissingPayload)
     val bytes = payload.replace('-', '+').replace('_', '/').decodeBase64()
         ?: return MeshtasticUrlResult.Failure(MeshtasticUrlFailure.InvalidBase64)
-    return try {
-        MeshtasticUrlResult.Success(decode(bytes.toByteArray()))
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-        MeshtasticUrlResult.Failure(MeshtasticUrlFailure.InvalidProto)
-    }
+    return runCatching { decode(bytes.toByteArray()) }.fold(
+        onSuccess = { MeshtasticUrlResult.Success(it) },
+        onFailure = { MeshtasticUrlResult.Failure(MeshtasticUrlFailure.InvalidProto(it.message)) },
+    )
 }
 
 /** The first `add` parameter of the legacy fragment query, or null when it names none. */

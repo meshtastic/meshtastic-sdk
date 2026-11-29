@@ -15,6 +15,7 @@ import org.meshtastic.proto.SharedContact
 import org.meshtastic.proto.User
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -69,7 +70,11 @@ class MeshtasticUrlTest {
 
     // ChannelSetUrlTest: a link without a channel set is rejected
     @Test fun emptyOrMissingFragmentIsRejected() {
-        for (url in listOf("https://meshtastic.org/e/", "https://meshtastic.org/e/#", "https://meshtastic.org/e/#?add=true")) {
+        for (url in listOf(
+            "https://meshtastic.org/e/",
+            "https://meshtastic.org/e/#",
+            "https://meshtastic.org/e/#?add=true",
+        )) {
             assertEquals(MeshtasticUrlFailure.MissingPayload, channelFailure(url), url)
         }
     }
@@ -78,7 +83,7 @@ class MeshtasticUrlTest {
     @Test fun badPayloadIsRejected() {
         assertEquals(MeshtasticUrlFailure.InvalidBase64, channelFailure("https://meshtastic.org/e/#!!!!"))
         // 0x0A 0xFF: field 1 claims 255 bytes and none follow
-        assertEquals(MeshtasticUrlFailure.InvalidProto, channelFailure("https://meshtastic.org/e/#Cv8="))
+        assertIs<MeshtasticUrlFailure.InvalidProto>(channelFailure("https://meshtastic.org/e/#Cv8="))
     }
 
     // ChannelSetUrlTest: add parameter in the fragment, in the query, and beside other parameters
@@ -116,11 +121,18 @@ class MeshtasticUrlTest {
     // SharedContactTest (androidDeviceTest)
     @Test fun sharedContactRoundTripsOnWwwAndLongPath() {
         val original = SharedContact.Builder().also { wb ->
-            wb.user = User.Builder().also { wb -> wb.long_name = "Suzume"; wb.short_name = "SZ" }.build()
+            wb.user = User.Builder().also { wb ->
+                wb.long_name = "Suzume"
+                wb.short_name = "SZ"
+            }.build()
             wb.node_num = 12345
         }.build()
         val url = SharedContactUrl.encode(original)
-        for (variant in listOf(url, url.replace("meshtastic.org", "www.meshtastic.org"), url.replace("/v/", "/contact/v/"))) {
+        for (variant in listOf(
+            url,
+            url.replace("meshtastic.org", "www.meshtastic.org"),
+            url.replace("/v/", "/contact/v/"),
+        )) {
             val parsed = (MeshtasticUrl.parseSharedContact(variant) as MeshtasticUrlResult.Success).value
             assertEquals(original, parsed, variant)
         }
@@ -133,7 +145,7 @@ class MeshtasticUrlTest {
         assertEquals(MeshtasticUrlFailure.MissingPayload, contactFailure("https://meshtastic.org/v/"))
         assertEquals(MeshtasticUrlFailure.InvalidBase64, contactFailure("https://meshtastic.org/v/#InvalidBase64!!!!"))
         // tag 0 is invalid protobuf
-        assertEquals(MeshtasticUrlFailure.InvalidProto, contactFailure("https://meshtastic.org/v/#AA=="))
+        assertIs<MeshtasticUrlFailure.InvalidProto>(contactFailure("https://meshtastic.org/v/#AA=="))
     }
 
     @Test fun existingLenientParseIsUnchanged() {
