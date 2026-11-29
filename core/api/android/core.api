@@ -1483,8 +1483,12 @@ public final class org/meshtastic/sdk/MeshtasticUrlFailure$InvalidBase64 : org/m
 }
 
 public final class org/meshtastic/sdk/MeshtasticUrlFailure$InvalidProto : org/meshtastic/sdk/MeshtasticUrlFailure {
-	public static final field INSTANCE Lorg/meshtastic/sdk/MeshtasticUrlFailure$InvalidProto;
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lorg/meshtastic/sdk/MeshtasticUrlFailure$InvalidProto;
+	public static synthetic fun copy$default (Lorg/meshtastic/sdk/MeshtasticUrlFailure$InvalidProto;Ljava/lang/String;ILjava/lang/Object;)Lorg/meshtastic/sdk/MeshtasticUrlFailure$InvalidProto;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReason ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
