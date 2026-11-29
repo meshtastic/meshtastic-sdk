@@ -64,7 +64,10 @@ class RadioSideCodecTest {
         val payload = ToRadio.ADAPTER.encode(message)
         assertEquals(true, payload.size > 255)
         val frame = byteArrayOf(
-            0x94.toByte(), 0xC3.toByte(), (payload.size shr 8).toByte(), (payload.size and 0xFF).toByte(),
+            0x94.toByte(),
+            0xC3.toByte(),
+            (payload.size shr 8).toByte(),
+            (payload.size and 0xFF).toByte(),
         ) + payload
         assertEquals(message, WireCodec.decodeToRadioFrame(frame))
     }

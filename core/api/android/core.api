@@ -3041,6 +3041,8 @@ public final class org/meshtastic/sdk/WaypointsKt {
 public final class org/meshtastic/sdk/WireCodec {
 	public static final field INSTANCE Lorg/meshtastic/sdk/WireCodec;
 	public final fun decodeFromRadio ([B)Lorg/meshtastic/proto/FromRadio;
+	public final fun decodeToRadioFrame ([B)Lorg/meshtastic/proto/ToRadio;
+	public final fun encodeFromRadio (Lorg/meshtastic/proto/FromRadio;)[B
 	public final fun encodeToRadio (Lorg/meshtastic/proto/ToRadio;)[B
 }
 

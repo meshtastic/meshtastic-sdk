@@ -123,27 +123,26 @@ public object WireCodec {
      * @since 0.5.0
      */
     public fun decodeToRadioFrame(frame: ByteArray): ToRadio {
-        if (frame.size < WireFraming.HEADER_SIZE) {
-            throw MeshtasticException.Protocol(
-                "Frame shorter than the ${WireFraming.HEADER_SIZE}-byte header: ${frame.size}",
-            )
-        }
-        if (frame[0] != START1 || frame[1] != START2) {
-            throw MeshtasticException.Protocol("Frame does not start with the 0x94 0xC3 sync bytes")
-        }
-        val length = ((frame[2].toInt() and 0xFF) shl 8) or (frame[3].toInt() and 0xFF)
-        if (length > MAX_FRAME_SIZE) {
-            throw MeshtasticException.Protocol("Frame declares $length payload bytes (max $MAX_FRAME_SIZE)")
-        }
-        if (length != frame.size - WireFraming.HEADER_SIZE) {
-            throw MeshtasticException.Protocol(
-                "Frame declares $length payload bytes but carries ${frame.size - WireFraming.HEADER_SIZE}",
-            )
-        }
+        frameProblem(frame)?.let { throw MeshtasticException.Protocol(it) }
         return try {
             ToRadio.ADAPTER.decode(frame.copyOfRange(WireFraming.HEADER_SIZE, frame.size))
         } catch (e: Exception) {
             throw MeshtasticException.Protocol("Failed to decode ToRadio: ${e.message}")
+        }
+    }
+
+    /** Why [frame] is not exactly one well-formed frame, or null when it is. */
+    private fun frameProblem(frame: ByteArray): String? {
+        if (frame.size < WireFraming.HEADER_SIZE) {
+            return "Frame shorter than the ${WireFraming.HEADER_SIZE}-byte header: ${frame.size}"
+        }
+        val length = ((frame[2].toInt() and 0xFF) shl 8) or (frame[3].toInt() and 0xFF)
+        val carried = frame.size - WireFraming.HEADER_SIZE
+        return when {
+            frame[0] != START1 || frame[1] != START2 -> "Frame does not start with the 0x94 0xC3 sync bytes"
+            length > MAX_FRAME_SIZE -> "Frame declares $length payload bytes (max $MAX_FRAME_SIZE)"
+            length != carried -> "Frame declares $length payload bytes but carries $carried"
+            else -> null
         }
     }
 
