@@ -36,14 +36,14 @@ class RadioSideCodecTest {
     @Test
     fun toRadioSurvivesClientEncodeThenRadioDecode() {
         val message = ToRadio.Builder().also { it.want_config_id = 69420 }.build()
-        assertEquals(message, WireCodec.decodeToRadioFrame(WireCodec.encodeToRadio(message)))
+        assertEquals(message, WireCodec.decodeToRadioFrame(WireCodec.encodeToRadio(message).toByteString()))
     }
 
     // Regression: a radio frame the client decoder cannot read back to the same FromRadio.
     @Test
     fun fromRadioSurvivesRadioEncodeThenClientDecode() {
         val message = fromRadioWithId(7)
-        assertEquals(listOf(message), WireCodec.FrameDecoder().feedBytes(WireCodec.encodeFromRadio(message)))
+        assertEquals(listOf(message), WireCodec.FrameDecoder().feedBytes(WireCodec.encodeFromRadio(message).toByteArray()))
     }
 
     // protocol.md §2: FromRadio{id = 7} is the 2 protobuf bytes 0x08 0x07, so the frame is
@@ -52,7 +52,7 @@ class RadioSideCodecTest {
     fun encodeFromRadioWritesTheSpecHeader() {
         assertContentEquals(
             byteArrayOf(0x94.toByte(), 0xC3.toByte(), 0x00, 0x02, 0x08, 0x07),
-            WireCodec.encodeFromRadio(fromRadioWithId(7)),
+            WireCodec.encodeFromRadio(fromRadioWithId(7)).toByteArray(),
         )
     }
 
@@ -69,7 +69,7 @@ class RadioSideCodecTest {
             (payload.size shr 8).toByte(),
             (payload.size and 0xFF).toByte(),
         ) + payload
-        assertEquals(message, WireCodec.decodeToRadioFrame(frame))
+        assertEquals(message, WireCodec.decodeToRadioFrame(frame.toByteString()))
     }
 
     // protocol.md §2: any frame declaring more than 512 payload bytes is discarded. The payload
@@ -86,7 +86,7 @@ class RadioSideCodecTest {
             (payload.size and 0xFF).toByte(),
         ) + payload
         assertEquals(toRadioWithPayload(600), ToRadio.ADAPTER.decode(payload))
-        val e = assertFailsWith<MeshtasticException.Protocol> { WireCodec.decodeToRadioFrame(frame) }
+        val e = assertFailsWith<MeshtasticException.Protocol> { WireCodec.decodeToRadioFrame(frame.toByteString()) }
         assertEquals(true, e.message.orEmpty().contains("max"), e.message)
     }
 
@@ -121,8 +121,8 @@ class RadioSideCodecTest {
         val good = WireCodec.encodeToRadio(ToRadio.Builder().also { it.want_config_id = 1 }.build())
         val badFirst = good.copyOf().also { it[0] = 0x00 }
         val badSecond = good.copyOf().also { it[1] = 0x00 }
-        assertFailsWith<MeshtasticException.Protocol> { WireCodec.decodeToRadioFrame(badFirst) }
-        assertFailsWith<MeshtasticException.Protocol> { WireCodec.decodeToRadioFrame(badSecond) }
+        assertFailsWith<MeshtasticException.Protocol> { WireCodec.decodeToRadioFrame(badFirst.toByteString()) }
+        assertFailsWith<MeshtasticException.Protocol> { WireCodec.decodeToRadioFrame(badSecond.toByteString()) }
         assertEquals(emptyList(), WireCodec.FrameDecoder().feedBytes(badFirst))
     }
 
@@ -139,14 +139,14 @@ class RadioSideCodecTest {
             ToRadio.ADAPTER.decode(first + second).want_config_id,
         )
         val trailing = assertFailsWith<MeshtasticException.Protocol> {
-            WireCodec.decodeToRadioFrame(header + first + second)
+            WireCodec.decodeToRadioFrame((header + first + second).toByteString())
         }
         assertEquals(true, trailing.message.orEmpty().contains("carries"), trailing.message)
 
         val truncated = assertFailsWith<MeshtasticException.Protocol> {
-            WireCodec.decodeToRadioFrame((header + first).copyOf(header.size + first.size - 1))
+            WireCodec.decodeToRadioFrame((header + first).copyOf(header.size + first.size - 1).toByteString())
         }
         assertEquals(true, truncated.message.orEmpty().contains("carries"), truncated.message)
-        assertFailsWith<MeshtasticException.Protocol> { WireCodec.decodeToRadioFrame(byteArrayOf(0x94.toByte())) }
+        assertFailsWith<MeshtasticException.Protocol> { WireCodec.decodeToRadioFrame(byteArrayOf(0x94.toByte()).toByteString()) }
     }
 }

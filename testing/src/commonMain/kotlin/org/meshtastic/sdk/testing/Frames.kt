@@ -7,7 +7,6 @@
  */
 package org.meshtastic.sdk.testing
 
-import okio.ByteString.Companion.toByteString
 import org.meshtastic.proto.FromRadio
 import org.meshtastic.sdk.Frame
 import org.meshtastic.sdk.WireCodec
@@ -22,4 +21,4 @@ import org.meshtastic.sdk.WireCodec
  *
  * @since 0.2.0
  */
-public fun FromRadio.toFrame(): Frame = Frame(WireCodec.encodeFromRadio(this).toByteString())
+public fun FromRadio.toFrame(): Frame = Frame(WireCodec.encodeFromRadio(this))

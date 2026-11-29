@@ -8,6 +8,8 @@
 package org.meshtastic.sdk
 
 import okio.Buffer
+import okio.ByteString
+import okio.ByteString.Companion.toByteString
 import org.meshtastic.proto.FromRadio
 import org.meshtastic.proto.ToRadio
 
@@ -82,7 +84,7 @@ public object WireCodec {
     }
 
     /**
-     * Radio side: encode a `FromRadio` into a framed byte array, as a device (or a mock or replay
+     * Radio side: encode a `FromRadio` into a framed [ByteString], as a device (or a mock or replay
      * radio) would write it to a stream transport. The mirror of [encodeToRadio], with the same
      * 4-byte header and 512-byte payload limit.
      *
@@ -92,7 +94,7 @@ public object WireCodec {
      *   serialization fails.
      * @since 0.5.0
      */
-    public fun encodeFromRadio(message: FromRadio): ByteArray {
+    public fun encodeFromRadio(message: FromRadio): ByteString {
         val payload = try {
             FromRadio.ADAPTER.encode(message)
         } catch (e: Exception) {
@@ -105,7 +107,7 @@ public object WireCodec {
             )
         }
 
-        return frame(payload)
+        return frame(payload).toByteString()
     }
 
     /**
@@ -122,17 +124,17 @@ public object WireCodec {
      *   from the bytes that follow the header, or does not decode as a `ToRadio`.
      * @since 0.5.0
      */
-    public fun decodeToRadioFrame(frame: ByteArray): ToRadio {
+    public fun decodeToRadioFrame(frame: ByteString): ToRadio {
         frameProblem(frame)?.let { throw MeshtasticException.Protocol(it) }
         return try {
-            ToRadio.ADAPTER.decode(frame.copyOfRange(WireFraming.HEADER_SIZE, frame.size))
+            ToRadio.ADAPTER.decode(frame.substring(WireFraming.HEADER_SIZE))
         } catch (e: Exception) {
             throw MeshtasticException.Protocol("Failed to decode ToRadio: ${e.message}")
         }
     }
 
     /** Why [frame] is not exactly one well-formed frame, or null when it is. */
-    private fun frameProblem(frame: ByteArray): String? {
+    private fun frameProblem(frame: ByteString): String? {
         if (frame.size < WireFraming.HEADER_SIZE) {
             return "Frame shorter than the ${WireFraming.HEADER_SIZE}-byte header: ${frame.size}"
         }
