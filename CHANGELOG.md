@@ -20,7 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `ChannelSettings.effectivePsk()` returns the key firmware encrypts with (short-index
   expansion, zero padding), and `ChannelSettings.hash()` is the firmware channel hash over the
-  name, that key and the AEAD marker.
+  name, that key and the AEAD marker. A secondary channel with an empty PSK gets an empty key here,
+  where firmware borrows the primary's, so pass the primary's settings for it.
 - `RadioClient.displayImage` holds the device display as one validated `DisplayImage`, with RGB565
   partial-update rectangles composited onto the panel.
 - `RadioClient.fileManifest` holds the device's file manifest from the handshake, cleared when the session ends.
