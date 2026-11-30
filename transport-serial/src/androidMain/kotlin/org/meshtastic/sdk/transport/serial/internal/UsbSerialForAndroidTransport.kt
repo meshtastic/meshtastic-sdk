@@ -112,7 +112,7 @@ internal class UsbSerialForAndroidTransport(
         } catch (e: Exception) {
             _state.value = TransportState.Error(e, recoverable = true)
             cleanup()
-            throw MeshtasticException.Transport("USB serial connect failed: ${e.message}", e)
+            throw MeshtasticException.Transport("USB serial connect failed: ${e::class.simpleName}", e)
         }
     }
 
@@ -129,7 +129,7 @@ internal class UsbSerialForAndroidTransport(
         try {
             withContext(ioDispatcher) { out.write(frame.bytes.toByteArray(), WRITE_TIMEOUT_MS) }
         } catch (e: IOException) {
-            throw MeshtasticException.Transport("USB serial send failed: ${e.message}", e)
+            throw MeshtasticException.Transport("USB serial send failed: ${e::class.simpleName}", e)
         }
     }
 

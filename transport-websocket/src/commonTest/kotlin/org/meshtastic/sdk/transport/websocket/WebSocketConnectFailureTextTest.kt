@@ -12,7 +12,10 @@ import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** docs/observability.md: a transport's exception text names the kind and digest, never the host or port. */
+/**
+ * docs/observability.md: a transport's exception text names the kind and digest, never the host or port.
+ * A platform message can name the host, so the text carries only the cause's type.
+ */
 class WebSocketConnectFailureTextTest {
 
     private fun describe(url: String, error: Throwable): String =
@@ -40,12 +43,22 @@ class WebSocketConnectFailureTextTest {
     }
 
     @Test
-    fun unreachableNodeNamesTheDigest() {
-        val message = describe("ws://$HOST:$PORT", IllegalStateException("Connection refused"))
-        // Only the transport's own text: the platform cause that follows may carry an address.
-        val own = message.substringBefore(": ")
-        assertTrue(own.startsWith("could not reach ws:#"), own)
-        assertNoAddress(own)
+    fun unreachableNodeNamesTheDigestAndCauseTypeOnly() {
+        val message = describe("ws://$HOST:$PORT", IllegalStateException("Failed to connect to $HOST/$PORT"))
+        assertTrue(message.startsWith("could not reach ws:#"), message)
+        assertTrue("IllegalStateException" in message, message)
+        assertNoAddress(message)
+    }
+
+    @Test
+    fun dropWithoutCloseFrameNamesTheCauseTypeOnly() {
+        val (message, _) = WebSocketTransport.describeSessionEnd(
+            code = null,
+            text = null,
+            dropped = IllegalStateException("Connection reset by $HOST:$PORT"),
+        )
+        assertTrue("IllegalStateException" in message, message)
+        assertFalse(HOST in message || PORT in message, "message leaks the address: $message")
     }
 
     private companion object {
