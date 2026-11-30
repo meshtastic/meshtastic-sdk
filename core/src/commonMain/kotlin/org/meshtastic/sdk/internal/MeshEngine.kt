@@ -3599,12 +3599,12 @@ internal class MeshEngine(
         sessionReceive?.end()
         frameReaderJob?.cancel()
         val cap = autoReconnectConfig.maxAttempts
-        val retryAfter = (cause as? RetryAfterHint)?.retryAfter
+        val retryAfter = retryAfterHint(cause)
         // A sleep gets attempts outside the cap until its wake bound plus a grace has passed.
         val freeAttempt = inSleepWindow()
         when {
-            // A refused attempt counts toward no cap and keeps its backoff step; reconnect attempts number from 1.
-            retryAfter != null -> if (reconnectAttempt + sleepAttempts == 0) reconnectAttempt = 1
+            // A refused attempt counts toward no cap and keeps its backoff step.
+            retryAfter != null -> Unit
 
             freeAttempt -> sleepAttempts += 1
 
@@ -3619,9 +3619,10 @@ internal class MeshEngine(
         autoReconnectInProgress = true
         resetSessionState()
 
-        val attempt = reconnectAttempt + sleepAttempts
+        // Reconnect attempts number from 1, also after a refused first connect, which counts as none.
+        val attempt = (reconnectAttempt + sleepAttempts).coerceAtLeast(1)
         val backoff = maxOf(computeBackoff(attempt), retryAfter ?: Duration.ZERO)
-        publishState(sleeping ?: ConnectionState.Reconnecting(cause, reconnectAttempt, clock.now() + backoff))
+        publishState(sleeping ?: ConnectionState.Reconnecting(cause, shownAttempt(), clock.now() + backoff))
         logger.info(TAG, cause) {
             "Auto-reconnect attempt $attempt scheduled in ${backoff.inWholeMilliseconds} ms"
         }
@@ -3639,7 +3640,7 @@ internal class MeshEngine(
         val scope = engineScope ?: return
         pendingTick = null
         reconnectJob = null
-        if (sleeping == null) publishState(ConnectionState.Reconnecting(msg.cause, reconnectAttempt))
+        if (sleeping == null) publishState(ConnectionState.Reconnecting(msg.cause, shownAttempt()))
         val previous = transport
         val previousReader = frameReaderJob
         val token = ++attemptToken
@@ -3735,6 +3736,17 @@ internal class MeshEngine(
     // Only a session that stayed up for stableAfter ends the failure streak.
     private fun resetFailureStreak() {
         reconnectAttempt = 0
+    }
+
+    private fun shownAttempt(): Int = reconnectAttempt.coerceAtLeast(1)
+
+    /** A positive [RetryAfterHint] on [cause] or what it wraps, clamped; null means an ordinary, counted failure. */
+    private fun retryAfterHint(cause: Throwable): Duration? {
+        val hint = generateSequence(cause) { it.cause }
+            .take(MAX_CAUSE_DEPTH)
+            .firstNotNullOfOrNull { it as? RetryAfterHint }
+        val retryAfter = hint?.retryAfter?.takeIf { it > Duration.ZERO } ?: return null
+        return minOf(retryAfter, maxOf(autoReconnectConfig.maxBackoff, RETRY_AFTER_CAP))
     }
 
     private fun computeBackoff(attempt: Int): kotlin.time.Duration {
@@ -4679,6 +4691,12 @@ internal class MeshEngine(
         private const val REQUEST_GENERATION_CAP = 64
         private const val MAX_PACED_SENDS = 128
         private val PACED_QUEUE_TIMEOUT = 5.seconds
+
+        // The longest a RetryAfterHint can hold a reconnect when maxBackoff is shorter.
+        private val RETRY_AFTER_CAP = 60.seconds
+
+        // Bounds the walk down a failure's cause chain, which nothing stops from looping.
+        private const val MAX_CAUSE_DEPTH = 8
         private const val PROTOCOL_TAG = "Protocol"
 
         // Handshake nonces (protocol.md §6).

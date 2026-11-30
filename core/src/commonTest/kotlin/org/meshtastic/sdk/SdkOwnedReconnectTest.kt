@@ -9,7 +9,9 @@ package org.meshtastic.sdk
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,10 +32,12 @@ import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.ToRadio
 import org.meshtastic.proto.User
 import org.meshtastic.sdk.testing.FakeRadioTransport
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -473,6 +477,97 @@ class SdkOwnedReconnectTest {
         assertTrue(edit.isCompleted, "the edit ended")
         assertIs<AdminResult.NodeUnreachable>(edit.await())
         assertEquals(sentBefore, admin().size, "the old edit wrote to the new link")
+    }
+
+    @Test
+    fun aWriteAckedBeforeADropIsNotMirroredWhileReconnecting() = runTest {
+        val link = ScriptLink("a", mutableListOf(), { currentTime })
+        val client = buildClient(link, config())
+        client.connect()
+        assertNotNull(client.ownNode.value)
+
+        // The caller resumes only when drained, so the link can drop between the ack and that resume.
+        val caller = HeldDispatcher()
+        val save = async(caller) { client.admin.setOwner(User.Builder().also { it.long_name = "Stale" }.build()) }
+        caller.drain()
+        drain()
+        link.ack(link.sent.mapNotNull { it.packet }.last { it.decoded?.portnum == PortNum.ADMIN_APP }.id)
+        drain()
+
+        link.drop()
+        runCurrent()
+        caller.drain()
+        drain()
+        caller.drain()
+
+        assertTrue(save.isCompleted, "the write settled")
+        assertIs<ConnectionState.Reconnecting>(client.connection.value)
+        assertNotNull(client.ownNode.value, "the node map outlives the session")
+        assertNotEquals("Stale", client.ownNode.value?.user?.long_name, "the dropped link's write was mirrored")
+    }
+
+    @Test
+    fun aRefusedFirstConnectCountsTowardNoAttemptCap() = runTest {
+        val link = ScriptLink("a", mutableListOf(), { currentTime })
+        link.connectError = Refused(10.seconds)
+        val client = buildClient(link, config(maxAttempts = 1))
+        val connecting = backgroundScope.async { client.connect() }
+        drain()
+        assertReconnecting(client, attempt = 1, retryInMs = 10_000)
+
+        link.connectError = null
+        link.failNextConnects = 1
+        advanceTimeBy(10_000L)
+        drain()
+        assertReconnecting(client, attempt = 1, retryInMs = 1_000)
+
+        advanceTimeBy(1_000L)
+        settle()
+        connecting.await()
+        assertEquals(ConnectionState.Connected, client.connection.value)
+    }
+
+    @Test
+    fun aZeroRetryAfterIsAnOrdinaryCountedFailure() = runTest {
+        val link = ScriptLink("a", mutableListOf(), { currentTime })
+        val client = buildClient(link, config(maxAttempts = 1))
+        client.connect()
+
+        link.connectError = Refused(Duration.ZERO)
+        link.drop()
+        runCurrent()
+        advanceTimeBy(1_000L)
+        drain()
+        assertIs<ConnectionState.Failed>(client.connection.value)
+    }
+
+    @Test
+    fun anUnboundedRetryAfterWaitsAtMostTheLongerOfMaxBackoffAndAMinute() = runTest {
+        val link = ScriptLink("a", mutableListOf(), { currentTime })
+        link.connectError = Refused(Duration.INFINITE)
+        val client = buildClient(link, config(maxBackoff = 30.seconds))
+        backgroundScope.async { client.connect() }
+        drain()
+        assertReconnecting(client, attempt = 1, retryInMs = 60_000)
+    }
+
+    @Test
+    fun aHintTheEngineWrapsStillHoldsTheReconnect() = runTest {
+        val link = ScriptLink("a", mutableListOf(), { currentTime })
+        var opens = 0
+        val client = buildClient(
+            link,
+            config(),
+            provider = { _, _ ->
+                if (opens++ == 0) throw PlainRefused(10.seconds)
+                link
+            },
+        )
+        backgroundScope.async { client.connect() }
+        drain()
+        val state = assertIs<ConnectionState.Reconnecting>(client.connection.value)
+        assertIs<PlainRefused>(state.cause.cause, "the engine wrapped the provider's failure")
+        assertReconnecting(client, attempt = 1, retryInMs = 10_000)
     }
 
     @Test
@@ -929,6 +1024,23 @@ class SdkOwnedReconnectTest {
     private class Refused(override val retryAfter: Duration) :
         MeshtasticException.Transport("refused"),
         RetryAfterHint
+
+    /** A refusal that is not a [MeshtasticException], so the engine wraps it. */
+    private class PlainRefused(override val retryAfter: Duration) :
+        RuntimeException("refused"),
+        RetryAfterHint
+
+    private class HeldDispatcher : CoroutineDispatcher() {
+        private val queue = ArrayDeque<Runnable>()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            queue.addLast(block)
+        }
+
+        fun drain() {
+            while (queue.isNotEmpty()) queue.removeFirst().run()
+        }
+    }
 
     private companion object {
         const val SMALL_QUEUE = 4

@@ -484,8 +484,7 @@ internal class AdminApiImpl(
     }
 
     override suspend fun <T> editSettings(block: suspend AdminEdit.() -> T): AdminResult<T> = withEditLock(::editLock) {
-        val generation = engine.connectionGeneration()
-        val begin = beginEditSettings()
+        val (begin, generation) = beginEditSettings()
         if (begin !is AdminResult.Success) return@withEditLock begin.cast()
         val edit = AdminEditImpl(generation)
         val payload = try {
@@ -508,8 +507,8 @@ internal class AdminApiImpl(
     }
 
     override suspend fun <T> batch(block: suspend AdminBatchScope.() -> T): T = withEditLock(::editLock) {
-        val generation = engine.connectionGeneration()
-        beginEditSettings().getOrThrow()
+        val (begin, generation) = beginEditSettings()
+        begin.getOrThrow()
         val edit = AdminEditImpl(generation)
         val payload = try {
             AdminBatchScopeImpl(edit).block()
@@ -628,12 +627,18 @@ internal class AdminApiImpl(
         return AdminResult.Success(Unit)
     }
 
-    private suspend fun beginEditSettings(): AdminResult<Unit> = retryOnSessionExpiry {
-        submitAdminAck(
-            AdminMessage.Builder().also { wb ->
-                wb.begin_edit_settings = true
-            }.build(),
-        )
+    /** The begin's result and the generation of the link the last try went out on, a reseed's retry included. */
+    private suspend fun beginEditSettings(): Pair<AdminResult<Unit>, Long> {
+        var generation = engine.connectionGeneration()
+        val result = retryOnSessionExpiry {
+            generation = engine.connectionGeneration()
+            submitAdminAck(
+                AdminMessage.Builder().also { wb ->
+                    wb.begin_edit_settings = true
+                }.build(),
+            )
+        }
+        return result to generation
     }
 
     private suspend fun commitEditSettings(): AdminResult<Unit> = retryOnSessionExpiry {
