@@ -14,8 +14,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `BleScanQuota` models Android's silent BLE scan quota (a scan is refused once 5 have stopped
   within 30 seconds): `withScan(scan)` runs a scan against it and `retryAfter()` says when the next
-  one is admitted. A scan Android would silence fails at once with the new
-  `BleScanQuotaExceededException`, a `MeshtasticException.Transport` carrying `retryAfter`.
+  one is admitted. A scan the model refuses fails at once with the new
+  `BleScanQuotaExceededException`, a `MeshtasticException.Transport` carrying `retryAfter`. The
+  model counts this process's scans only, so after a crash, restart or reinstall Android can still
+  silence a scan it admits.
 - `LocalConfig.toConfigSections()`, `LocalModuleConfig.toModuleConfigSections()`,
   `List<Config>.toLocalConfig()` and `List<ModuleConfig>.toLocalModuleConfig()` are public, for
   converting between a `DeviceProfile`'s config shape and the per-section admin writes.
@@ -30,7 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - On Android, `BleScanner.scan()` and the address scan in `BleTransport(address)` count against
-  `BleScanQuota`. A scan Android would silence now fails with `BleScanQuotaExceededException`
+  `BleScanQuota`. A scan the quota model refuses now fails with `BleScanQuotaExceededException`
   instead of waiting with no results, and a connect by address skips the scan for a bonded radio
   and fails at once for an unbonded one, rather than reporting it out of range.
 
