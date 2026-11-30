@@ -148,10 +148,14 @@ public object AndroidUsbSerialPorts {
         baudRate: Int = DEFAULT_BAUD,
         logger: LogSink = LogSink.Silent,
     ): RadioTransport {
-        val device = context.usbManager().deviceList[deviceName]
-            ?: throw MeshtasticException.Transport("USB device `$deviceName` is not attached")
+        val device = attachedDevice(context.usbManager().deviceList, deviceName)
         return open(context, device, baudRate, logger)
     }
+
+    internal fun attachedDevice(devices: Map<String, UsbDevice>, deviceName: String): UsbDevice =
+        devices[deviceName] ?: throw MeshtasticException.Transport(
+            "USB device ${TransportIdentity.of(TransportSpec.SerialAndroid(deviceName)).forLog()} is not attached",
+        )
 
     private fun Context.usbManager(): UsbManager = getSystemService(Context.USB_SERVICE) as UsbManager
 

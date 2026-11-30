@@ -44,6 +44,7 @@ import org.meshtastic.sdk.RadioTransport
 import org.meshtastic.sdk.TransportIdentity
 import org.meshtastic.sdk.TransportState
 import org.meshtastic.sdk.WireFraming
+import org.meshtastic.sdk.forLog
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.jvm.JvmOverloads
@@ -164,7 +165,7 @@ public class WebSocketTransport @JvmOverloads constructor(url: String, private v
             throw MeshtasticException.Transport("WebSocket connect was interrupted by disconnect()")
         } catch (e: Exception) {
             val failure = WebSocketTransportException(
-                describeConnectFailure(endpoint, e),
+                describeConnectFailure(endpoint, identity, e),
                 httpStatus = refusedUpgradeStatus(e),
                 cause = e,
             )
@@ -441,10 +442,10 @@ public class WebSocketTransport @JvmOverloads constructor(url: String, private v
             .take(8)
             .joinToString(" | ") { "${it::class.simpleName}: ${it.message}" }
 
-        fun describeConnectFailure(endpoint: WebSocketEndpoint, error: Throwable): String {
+        fun describeConnectFailure(endpoint: WebSocketEndpoint, identity: TransportIdentity, error: Throwable): String {
             val lower = failureChainText(error).lowercase()
             val status = refusedUpgradeStatus(error)
-            val target = "${endpoint.host}:${endpoint.port}"
+            val target = identity.forLog()
             return when {
                 status != null ->
                     "WebSocket upgrade refused by $target with HTTP $status; " +

@@ -11,6 +11,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withTimeoutOrNull
 import org.meshtastic.sdk.MeshtasticException
+import org.meshtastic.sdk.TransportIdentity
+import org.meshtastic.sdk.TransportSpec
+import org.meshtastic.sdk.forLog
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -94,10 +97,11 @@ internal suspend fun findAdvertisedRadio(
     radios.firstOrNull { desktopBleAddressMatches(target, it.address) }
 } ?: throw MeshtasticException.Transport(
     buildString {
-        append("No Meshtastic radio advertising as ").append(target).append(" within ").append(timeout)
+        append("No Meshtastic radio advertising as ").append(TransportIdentity.of(TransportSpec.Ble(target)).forLog())
+        append(" within ").append(timeout)
         if (os == DesktopBleOs.MacOs && macDigits(target) != null) {
-            append("; macOS identifies BLE peripherals by CoreBluetooth UUID, not MAC, so pass the address ")
-            append("BleScanner.scan() reports")
+            append("; the address is a MAC, but macOS identifies BLE peripherals by CoreBluetooth UUID, ")
+            append("so pass the address BleScanner.scan() reports")
         }
     },
 )
