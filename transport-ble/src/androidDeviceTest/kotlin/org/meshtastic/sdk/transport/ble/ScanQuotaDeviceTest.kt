@@ -38,6 +38,8 @@ class ScanQuotaDeviceTest {
     @Test
     fun androidSilencesTheScanTheModelRefusesAndAdmitsOneAfterRetryAfter() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        // An earlier process's scans are not in the model and could silence discovery into a false skip.
+        delay(ANDROID_SCAN_QUOTA_WINDOW + SETTLE)
         val radio = advertisingBondedRadio(context)
         assumeTrue("No bonded Meshtastic radio advertising in range - skipping", radio != null)
         val address = checkNotNull(radio).address

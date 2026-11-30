@@ -733,6 +733,9 @@ internal class MeshEngine(
         val admission = CompletableDeferred<Boolean>()
         val dispatch = CompletableDeferred<Boolean>()
         val generation = readySendGeneration.value
+        // Read after the ready link: a session ending in between makes the pair stale, and the actor then drops the
+        // send for its old ready link, so a send never reaches a link under another link's connection generation.
+        val connection = connectionGeneration.value
         val submission = EngineMessage.PacedSend(packet, id, generation, state, admission, dispatch, receipt, written)
         when {
             generation == null -> completeNotDispatched(submission, SendFailure.Disconnected)
@@ -746,7 +749,7 @@ internal class MeshEngine(
             packet,
             resend,
         )
-        return PacedMessageHandle(message, admission, dispatch, receipt)
+        return PacedMessageHandle(message, admission, dispatch, receipt, connection)
     }
 
     private fun reservePacedSend(): Boolean {
@@ -3621,7 +3624,10 @@ internal class MeshEngine(
 
         // Reconnect attempts number from 1, also after a refused first connect, which counts as none.
         val attempt = (reconnectAttempt + sleepAttempts).coerceAtLeast(1)
-        val backoff = maxOf(computeBackoff(attempt), retryAfter ?: Duration.ZERO)
+        val backoff = computeBackoff(attempt).let { ordinary ->
+            // The cap holds the whole hinted wait, jitter included; ordinary failures keep theirs.
+            if (retryAfter == null) ordinary else minOf(maxOf(ordinary, retryAfter), retryAfterCap())
+        }
         publishState(sleeping ?: ConnectionState.Reconnecting(cause, shownAttempt(), clock.now() + backoff))
         logger.info(TAG, cause) {
             "Auto-reconnect attempt $attempt scheduled in ${backoff.inWholeMilliseconds} ms"
@@ -3740,14 +3746,14 @@ internal class MeshEngine(
 
     private fun shownAttempt(): Int = reconnectAttempt.coerceAtLeast(1)
 
-    /** A positive [RetryAfterHint] on [cause] or what it wraps, clamped; null means an ordinary, counted failure. */
-    private fun retryAfterHint(cause: Throwable): Duration? {
-        val hint = generateSequence(cause) { it.cause }
-            .take(MAX_CAUSE_DEPTH)
-            .firstNotNullOfOrNull { it as? RetryAfterHint }
-        val retryAfter = hint?.retryAfter?.takeIf { it > Duration.ZERO } ?: return null
-        return minOf(retryAfter, maxOf(autoReconnectConfig.maxBackoff, RETRY_AFTER_CAP))
-    }
+    /** A positive [RetryAfterHint] on [cause] or what it wraps; null means an ordinary, counted failure. */
+    private fun retryAfterHint(cause: Throwable): Duration? = generateSequence(cause) { it.cause }
+        .take(MAX_CAUSE_DEPTH)
+        .firstNotNullOfOrNull { it as? RetryAfterHint }
+        ?.retryAfter
+        ?.takeIf { it > Duration.ZERO }
+
+    private fun retryAfterCap(): Duration = maxOf(autoReconnectConfig.maxBackoff, RETRY_AFTER_CAP)
 
     private fun computeBackoff(attempt: Int): kotlin.time.Duration {
         val base = autoReconnectConfig.initialBackoff.inWholeMilliseconds.toDouble() *

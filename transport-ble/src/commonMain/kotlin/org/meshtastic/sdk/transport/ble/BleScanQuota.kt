@@ -56,6 +56,9 @@ public object BleScanQuota {
     /**
      * Time until a scan start is admitted; [Duration.ZERO] when one is admitted now.
      *
+     * It counts this process's scans only: a scan another process of the same app UID ran, or one
+     * from before a restart, can still get the next scan silenced.
+     *
      * @since 0.6.0
      */
     public fun retryAfter(): Duration = platformScanQuota.retryAfter()

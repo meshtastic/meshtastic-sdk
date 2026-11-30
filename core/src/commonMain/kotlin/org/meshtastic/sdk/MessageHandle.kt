@@ -121,6 +121,8 @@ public class PacedMessageHandle internal constructor(
     private val admission: Deferred<Boolean>,
     private val dispatch: Deferred<Boolean>,
     private val queueReceipt: Deferred<QueueReceipt>,
+    /** The engine's connection generation of the link this send was bound to at enqueue. */
+    internal val connectionGeneration: Long,
 ) {
     /** Waits for the SDK to reserve this packet ID in the current session. */
     public suspend fun awaitAdmission(): Boolean = admission.await()

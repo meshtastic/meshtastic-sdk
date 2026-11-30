@@ -543,12 +543,42 @@ class SdkOwnedReconnectTest {
 
     @Test
     fun anUnboundedRetryAfterWaitsAtMostTheLongerOfMaxBackoffAndAMinute() = runTest {
+        for ((maxBackoff, capMs) in listOf(30.seconds to 60_000L, 120.seconds to 120_000L)) {
+            val link = ScriptLink("a", mutableListOf(), { currentTime })
+            link.connectError = Refused(Duration.INFINITE)
+            val client = buildClient(link, config(maxBackoff = maxBackoff))
+            backgroundScope.async { client.connect() }
+            drain()
+            assertReconnecting(client, attempt = 1, retryInMs = capMs)
+        }
+    }
+
+    @Test
+    fun jitterNeverTakesAHintedWaitPastTheCap() = runTest {
         val link = ScriptLink("a", mutableListOf(), { currentTime })
-        link.connectError = Refused(Duration.INFINITE)
-        val client = buildClient(link, config(maxBackoff = 30.seconds))
+        link.connectError = Refused(120.seconds)
+        val client = buildClient(link, config(initialBackoff = 60.seconds, maxBackoff = 60.seconds, jitter = 0.2))
         backgroundScope.async { client.connect() }
         drain()
-        assertReconnecting(client, attempt = 1, retryInMs = 60_000)
+        // Jitter is random: a wait past the cap needs it positive, so 20 waits miss that one in a million.
+        repeat(20) {
+            assertReconnecting(client, attempt = 1, retryInMs = 60_000)
+            assertTrue(client.retryNow())
+            drain()
+        }
+    }
+
+    @Test
+    fun aHintNestedThreeCausesDeepStillHoldsTheReconnect() = runTest {
+        val link = ScriptLink("a", mutableListOf(), { currentTime })
+        link.connectError = MeshtasticException.Transport(
+            "outer",
+            MeshtasticException.Transport("middle", MeshtasticException.Transport("inner", Refused(10.seconds))),
+        )
+        val client = buildClient(link, config())
+        backgroundScope.async { client.connect() }
+        drain()
+        assertReconnecting(client, attempt = 1, retryInMs = 10_000)
     }
 
     @Test
@@ -896,12 +926,13 @@ class SdkOwnedReconnectTest {
         maxAttempts: Int? = null,
         stableAfter: Duration = Duration.ZERO,
         maxHandshakeRecoveries: Int? = null,
+        jitter: Double = 0.0,
     ) = AutoReconnectConfig(
         enabled = true,
         initialBackoff = initialBackoff,
         maxBackoff = maxBackoff,
         maxAttempts = maxAttempts,
-        jitter = 0.0,
+        jitter = jitter,
         stableAfter = stableAfter,
         maxHandshakeRecoveries = maxHandshakeRecoveries,
     )
