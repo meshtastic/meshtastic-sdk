@@ -335,7 +335,9 @@ public class BleTransport internal constructor(
                 peripheral.disconnect()
             } catch (_: Exception) { /* idempotent */ }
             throw if (current) {
-                MeshtasticException.Transport("BLE connect to ${identity.forLog()} failed: ${e.message}", e)
+                // Unwrapped, so the caller can read retryAfter.
+                e as? BleScanQuotaExceededException
+                    ?: MeshtasticException.Transport("BLE connect to ${identity.forLog()} failed: ${e.message}", e)
             } else {
                 CancellationException("BleTransport disconnected during connect", e)
             }

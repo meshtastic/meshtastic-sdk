@@ -42,15 +42,18 @@ internal val ADDRESS_SCAN_RETRY_DELAY: Duration = 1.seconds
  * apart, then fails as out of range.
  *
  * [scanOnce] returns the first advertisement from [address]; a window that times out, completes
- * empty or fails counts as a miss. One window for a bonded radio keeps each reconnect to a single
- * Android scanner registration, clear of `SCAN_FAILED_SCANNING_TOO_FREQUENTLY`.
+ * empty or fails counts as a miss. Each window runs inside [quota]. A window the quota refuses is
+ * not a miss: a bonded radio goes straight to its bonded handle, and an unbonded one fails with
+ * the refusal, since Android would have silenced the scan.
  *
+ * @throws BleScanQuotaExceededException when an unbonded radio's next window is refused.
  * @throws MeshtasticException.Transport when an unbonded radio is not heard in any window; the last
  *   scan failure, if any, is the cause.
  */
 internal suspend fun <A : Any> locateRadio(
     address: String,
     bonded: Boolean,
+    quota: ScanQuota,
     scanOnce: suspend () -> A?,
 ): LocatedRadio<A> {
     val attempts = if (bonded) 1 else UNBONDED_SCAN_ATTEMPTS
@@ -58,8 +61,12 @@ internal suspend fun <A : Any> locateRadio(
     repeat(attempts) { attempt ->
         if (attempt > 0) delay(ADDRESS_SCAN_RETRY_DELAY)
         try {
-            withTimeoutOrNull(ADDRESS_SCAN_WINDOW) { scanOnce() }?.let { return LocatedRadio.Advertised(it) }
+            withTimeoutOrNull(ADDRESS_SCAN_WINDOW) { quota.withScan { scanOnce() } }
+                ?.let { return LocatedRadio.Advertised(it) }
         } catch (e: CancellationException) {
+            throw e
+        } catch (e: BleScanQuotaExceededException) {
+            if (bonded) return LocatedRadio.BondedHandle
             throw e
         } catch (e: Exception) {
             lastFailure = e
@@ -84,10 +91,11 @@ internal fun <A : Any> createScanFirstBleTransport(
     resilience: BleResilience,
     builderAction: PeripheralBuilder.() -> Unit,
     isBonded: () -> Boolean,
+    quota: ScanQuota,
     scanOnce: suspend () -> A?,
     createPeripheral: (LocatedRadio<A>, PeripheralBuilder.() -> Unit) -> Peripheral,
 ): BleTransport = createDeferredBleTransport(address, builderAction, resilience, resolveOnEveryConnect = true) {
-    createPeripheral(locateRadio(address, isBonded(), scanOnce), it)
+    createPeripheral(locateRadio(address, isBonded(), quota, scanOnce), it)
 }
 
 /** The scan-first transport over Kable's scanner and the host's bond list. */
@@ -100,6 +108,7 @@ internal fun createAndroidScanFirstBleTransport(
     resilience = resilience,
     builderAction = builderAction,
     isBonded = { isBondedOnHost(address) },
+    quota = platformScanQuota,
     scanOnce = { scanForAddress(address) },
 ) { located, configure ->
     when (located) {
@@ -127,7 +136,7 @@ private fun isBondedOnHost(address: String): Boolean {
 }
 
 /** The first advertisement from [address], from a scan Android filters on the address natively. */
-private suspend fun scanForAddress(address: String): PlatformAdvertisement {
+internal suspend fun scanForAddress(address: String): PlatformAdvertisement {
     // Android's ScanFilter rejects a MAC that is not upper case.
     val mac = address.uppercase()
     return Scanner { filters { match { this.address = mac } } }

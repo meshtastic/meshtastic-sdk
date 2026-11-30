@@ -10,7 +10,7 @@ Payload types named without a package (`MeshPacket`, `NodeInfo`, `Config`, `User
 |---|---|---|
 | `org.meshtastic.sdk` | JVM, Android, iOS, JS, Wasm | `RadioClient` and its `Builder`; the sub-APIs (`AdminApi`, `TelemetryApi`, `RoutingApi`, `StoreForwardApi`, `FileTransferApi`, `RemoteShellApi`, `MqttProxyApi`); send, event, and result types; ID value classes; the `RadioTransport` and `StorageProvider` contracts; `TransportSpec`, `TransportIdentity`, `TransportTarget`; `InMemoryStorageProvider`; payload and provenance accessors; LoRa region math; `WireCodec` and `WireFraming` |
 | `org.meshtastic.sdk.transport.tcp` | JVM, Android, iOS | `TcpTransport`; mDNS discovery: `TcpDiscovery`, `TcpDiscoveryEvent`, `DiscoveredTcpRadio`, `JvmTcpDiscovery`, `AndroidTcpDiscovery`, `IosTcpDiscovery` |
-| `org.meshtastic.sdk.transport.ble` | JVM, Android, iOS, JS, Wasm | `BleTransport` (with `deviceLogs()`), `BleScanner`, `DiscoveredRadio`, `BleConstants`, `BleResilience`, `bleAdvertisementMatches`; on Android, `BondedBleDevice` and `bondedBleDevices(context)`; on JS and Wasm, `requestBleTransport()` |
+| `org.meshtastic.sdk.transport.ble` | JVM, Android, iOS, JS, Wasm | `BleTransport` (with `deviceLogs()`), `BleScanner`, `BleScanQuota`, `DiscoveredRadio`, `BleConstants`, `BleResilience`, `bleAdvertisementMatches`; on Android, `BondedBleDevice` and `bondedBleDevices(context)`; on JS and Wasm, `requestBleTransport()` |
 | `org.meshtastic.sdk.transport.serial` | JVM, Android | `JvmSerialPorts`, `AndroidSerialPorts` (jSerialComm), `AndroidUsbSerialPorts` (usb-serial-for-android), `SerialPortInfo`, `SerialPortTransport`, `SerialFrameAssembler`, `MESHTASTIC_USB_VENDOR_IDS`, `isLikelyMeshtastic()` |
 | `org.meshtastic.sdk.transport.websocket` | JVM, Android, iOS, JS, Wasm | `WebSocketTransport` |
 | `org.meshtastic.sdk.storage.sqldelight` | JVM, Android, iOS | `SqlDelightStorageProvider`; `AndroidContextHolder` on Android |
@@ -452,7 +452,8 @@ public sealed interface TransportTarget {
 
 | Helper | Module | Does |
 |---|---|---|
-| `BleScanner.scan(): Flow<DiscoveredRadio>` | `transport-ble` | Scans for the Meshtastic service UUID. The host holds the Bluetooth permissions. |
+| `BleScanner.scan(): Flow<DiscoveredRadio>` | `transport-ble` | Scans for the Meshtastic service UUID. The host holds the Bluetooth permissions. Counts against `BleScanQuota`. |
+| `BleScanQuota.withScan(scan)`, `BleScanQuota.retryAfter()` | `transport-ble` | Android's silent scan quota (5 stopped scans in 30 s), shared by the SDK's scans and any the host wraps. A scan Android would silence fails with `BleScanQuotaExceededException(retryAfter)` before it starts. Always admits off Android. |
 | `bleAdvertisementMatches(needle, name, peripheralName, identifier)` | `transport-ble` | Case-insensitive substring match; a MAC needle also matches a BlueZ object path such as `/org/bluez/hci0/dev_34_B7_DA_62_18_C5`. An empty needle matches everything. |
 | `bondedBleDevices(context): List<BondedBleDevice>` | `transport-ble`, Android | The host's bonded devices, without scanning; every bonded device, not only radios. Needs `BLUETOOTH_CONNECT` on API 31+. |
 | `JvmSerialPorts.findMeshtastic(): List<SerialPortInfo>` | `transport-serial`, JVM | Ports whose USB vendor ID is in `MESHTASTIC_USB_VENDOR_IDS`. |

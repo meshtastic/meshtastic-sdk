@@ -33,6 +33,20 @@ public final class org/meshtastic/sdk/transport/ble/BleScanMatchKt {
 	public static final fun bleAdvertisementMatches (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z
 }
 
+public final class org/meshtastic/sdk/transport/ble/BleScanQuota {
+	public static final field INSTANCE Lorg/meshtastic/sdk/transport/ble/BleScanQuota;
+	public final fun retryAfter ()Lkotlin/time/Duration;
+	public final fun retryAfter-UwyO8pc ()J
+	public final fun withScan (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class org/meshtastic/sdk/transport/ble/BleScanQuotaExceededException : org/meshtastic/sdk/MeshtasticException$Transport {
+	public synthetic fun <init> (JLkotlin/jvm/internal/BoxingConstructorMarker;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lkotlin/time/Duration;)V
+	public final fun getRetryAfter ()Lkotlin/time/Duration;
+	public final fun getRetryAfter-UwyO8pc ()J
+}
+
 public final class org/meshtastic/sdk/transport/ble/BleScanner {
 	public static final field INSTANCE Lorg/meshtastic/sdk/transport/ble/BleScanner;
 	public final fun scan ()Lkotlinx/coroutines/flow/Flow;
