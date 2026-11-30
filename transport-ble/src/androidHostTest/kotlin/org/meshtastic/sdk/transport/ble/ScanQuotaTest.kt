@@ -26,7 +26,7 @@ import kotlin.time.Duration.Companion.seconds
 // Expected values are AOSP's rule (packages/modules/Bluetooth, le_scan/AppScanStats.java): a scan
 // joins the last scan_quota_count (5) scans when it stops, evicting index 0, and carries its start
 // time; registerScanner refuses while that list is full and index 0 started under
-// scan_quota_window_millis (30 s) ago.
+// scan_quota_window_millis (30 s) ago. The model adds SCAN_START_MARGIN (1 s), so starts are held 31 s.
 @OptIn(ExperimentalCoroutinesApi::class) // testScheduler.timeSource, runCurrent
 class ScanQuotaTest {
 
@@ -37,8 +37,8 @@ class ScanQuotaTest {
 
         repeat(5) { quota.withScan { delay(1.seconds) } }
 
-        // Starts at 0..4 s, now 5 s: the scan started at 0 s leaves the window at 30 s.
-        assertEquals(25.seconds, quota.retryAfter())
+        // Starts at 0..4 s, now 5 s: the scan started at 0 s leaves the 31 s window at 31 s.
+        assertEquals(26.seconds, quota.retryAfter())
         assertFailsWith<BleScanQuotaExceededException> { quota.withScan {} }
     }
 
@@ -55,7 +55,7 @@ class ScanQuotaTest {
 
         release.complete(Unit)
         running.join()
-        assertEquals(30.seconds, quota.retryAfter())
+        assertEquals(31.seconds, quota.retryAfter())
     }
 
     // Regression: ordering by start, or recording at start, lets the four old scans age the list out.
@@ -70,8 +70,8 @@ class ScanQuotaTest {
         (long + short).joinAll()
 
         // Stop order: the short scan (started 20 s) first, then the four started at 0 s. Index 0 is
-        // the short scan, so at 35 s the next start waits until 50 s.
-        assertEquals(15.seconds, quota.retryAfter())
+        // the short scan, so at 35 s the next start waits until 51 s.
+        assertEquals(16.seconds, quota.retryAfter())
         assertFailsWith<BleScanQuotaExceededException> { quota.withScan {} }
     }
 
@@ -85,9 +85,9 @@ class ScanQuotaTest {
 
         val refused = assertFailsWith<BleScanQuotaExceededException> { quota.withScan { ran = true } }
 
-        assertEquals(20.seconds, refused.retryAfter)
+        assertEquals(21.seconds, refused.retryAfter)
         assertEquals(false, ran)
-        delay(20.seconds)
+        delay(21.seconds)
         // A recorded refusal (started 10 s) would be index 0 after four more scans and refuse the fifth.
         repeat(5) { quota.withScan {} }
     }
@@ -112,7 +112,7 @@ class ScanQuotaTest {
 
         // A scan that failed once running is still the fifth stopped scan.
         assertFailsWith<NoSuchElementException> { quota.withScan { throw NoSuchElementException("scan ended") } }
-        assertEquals(30.seconds, quota.retryAfter())
+        assertEquals(31.seconds, quota.retryAfter())
     }
 
     // Regression: a scan cancelled by a timeout or its collector was never recorded.
@@ -128,6 +128,6 @@ class ScanQuotaTest {
         scan.join()
 
         // Recorded with its 0 s start, at 5 s.
-        assertEquals(25.seconds, quota.retryAfter())
+        assertEquals(26.seconds, quota.retryAfter())
     }
 }

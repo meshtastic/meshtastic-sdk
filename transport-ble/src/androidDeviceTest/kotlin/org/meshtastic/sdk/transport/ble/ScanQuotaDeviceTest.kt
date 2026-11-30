@@ -55,8 +55,7 @@ class ScanQuotaDeviceTest {
         val silenced = withTimeoutOrNull(SILENCE_WINDOW) { scanForAddress(address) }
         assertNull("Android delivered an advert to a scan the model refuses ($predicted left)", silenced)
 
-        // The model marks a scan just before Android timestamps it, so wait a little past its estimate.
-        delay(BleScanQuota.retryAfter() + SETTLE)
+        delay(BleScanQuota.retryAfter())
         assertEquals(Duration.ZERO, BleScanQuota.retryAfter())
         val heardAgain = BleScanQuota.withScan { withTimeoutOrNull(SILENCE_WINDOW) { scanForAddress(address) } }
         assertNotNull("Android still silenced a scan the model admits", heardAgain)

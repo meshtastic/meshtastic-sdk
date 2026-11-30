@@ -183,8 +183,8 @@ class ScanFirstConnectTest {
 
         val error = assertFailsWith<BleScanQuotaExceededException> { transport.connect() }
 
-        // Five scans started at 0 s, now 0 s: the first stopped scan leaves the 30 s window at 30 s.
-        assertEquals(30.seconds, error.retryAfter)
+        // Five scans started at 0 s, now 0 s: AOSP's 30 s window plus the model's 1 s margin.
+        assertEquals(31.seconds, error.retryAfter)
         assertEquals(0, scans)
         assertEquals(0L, testScheduler.currentTime)
         transport.shutdown()
@@ -207,7 +207,7 @@ class ScanFirstConnectTest {
 
         assertEquals(1, scans)
         assertEquals(6_000L, testScheduler.currentTime)
-        assertEquals(24.seconds, error.retryAfter)
+        assertEquals(25.seconds, error.retryAfter)
     }
 
     /** Five scans started and stopped at virtual time 0. */

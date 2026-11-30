@@ -357,7 +357,8 @@ public class BleTransport internal constructor(
             current = connectGeneration.value == generation
             if (current) TransportState.Error(failure, recoverable = true) else state
         }
-        if (current) failureStreak.incrementAndGet()
+        // A scan quota refusal never reached the radio, so it says nothing about a stale GATT cache.
+        if (current && failure !is BleScanQuotaExceededException) failureStreak.incrementAndGet()
         return current
     }
 
