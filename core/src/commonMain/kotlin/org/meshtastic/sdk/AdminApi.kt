@@ -401,6 +401,10 @@ public interface AdminApi {
      *
      * Plain writes such as [setConfig] do not wait. Sent while another caller's envelope is open,
      * firmware applies one at once and defers its save and any reboot to that envelope's commit.
+     *
+     * An envelope open when the session ends, an automatic reconnect included, does not continue on
+     * the next link: its next setter fails the call with [AdminResult.NodeUnreachable] and no commit
+     * is sent.
      */
     public suspend fun <T> editSettings(block: suspend AdminEdit.() -> T): AdminResult<T>
 

@@ -23,10 +23,12 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.meshtastic.proto.AdminMessage
 import org.meshtastic.proto.Data
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.ToRadio
+import org.meshtastic.proto.User
 import org.meshtastic.sdk.testing.FakeRadioTransport
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -437,6 +439,40 @@ class SdkOwnedReconnectTest {
         advanceTimeBy(1_000L)
         drain()
         assertReconnecting(client, attempt = 2, retryInMs = 2_000)
+    }
+
+    @Test
+    fun anEditOpenAcrossAReconnectEndsWithoutWritingToTheNewLink() = runTest {
+        val link = ScriptLink("a", mutableListOf(), { currentTime })
+        val client = buildClient(link, config())
+        client.connect()
+        fun admin() = link.sent.mapNotNull { it.packet }.filter { it.decoded?.portnum == PortNum.ADMIN_APP }
+
+        val resume = CompletableDeferred<Unit>()
+        val edit = async {
+            client.admin.editSettings {
+                resume.await()
+                setOwner(User.Builder().also { it.long_name = "After" }.build())
+            }
+        }
+        drain()
+        val begin = admin().last()
+        assertEquals(true, AdminMessage.ADAPTER.decode(begin.decoded!!.payload).begin_edit_settings)
+        link.ack(begin.id)
+        drain()
+
+        link.drop()
+        runCurrent()
+        advanceTimeBy(1_000L)
+        settle()
+        assertEquals(ConnectionState.Connected, client.connection.value)
+        val sentBefore = admin().size
+
+        resume.complete(Unit)
+        drain()
+        assertTrue(edit.isCompleted, "the edit ended")
+        assertIs<AdminResult.NodeUnreachable>(edit.await())
+        assertEquals(sentBefore, admin().size, "the old edit wrote to the new link")
     }
 
     @Test
@@ -881,6 +917,8 @@ class SdkOwnedReconnectTest {
         override fun frames(): Flow<Frame> = inner.frames().onCompletion { log += "$name.reader-done" }
 
         fun inject(packet: MeshPacket) = inner.injectPacket(packet)
+
+        fun ack(packetId: Int) = inner.injectRoutingAck(packetId)
 
         fun drop(cause: MeshtasticException = MeshtasticException.Transport("link lost"), recoverable: Boolean = true) {
             stateFlow.value = TransportState.Error(cause, recoverable)

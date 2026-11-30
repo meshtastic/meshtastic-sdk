@@ -3591,6 +3591,8 @@ internal class MeshEngine(
         }
         readyThisSession = false
         linkUp = false
+        // Work bound to the ended session, an open editSettings among it, must not continue on the next link.
+        connectionGeneration.incrementAndGet()
         // A frame still queued for this link must not reach the transport once it is reconnected.
         writeLink.value = null
         clearNodeDbRefresh()
