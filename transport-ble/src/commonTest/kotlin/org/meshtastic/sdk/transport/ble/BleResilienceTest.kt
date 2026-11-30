@@ -20,6 +20,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 class BleResilienceTest {
 
@@ -264,6 +265,30 @@ class BleResilienceTest {
         failConnects(2)
         transport.connect()
         assertEquals(2, refreshes, "a link that stayed up re-armed the refresh")
+        transport.shutdown()
+    }
+
+    // Regression: instant quota refusals counted as connect failures and tripped the GATT refresh.
+    @Test
+    fun scanQuotaRefusalsDoNotCountTowardTheFailureStreak() = runTest {
+        var refuse = true
+        val peripheral = FakeBlePeripheral(servicesAfterConnect = { meshtasticServices() })
+        val transport = createDeferredBleTransport(ADDRESS, builderAction = {}, resolveOnEveryConnect = true) {
+            if (refuse) throw BleScanQuotaExceededException(5.seconds)
+            peripheral
+        }
+        transport.refreshGattCacheAfterFailures = 1
+        var refreshes = 0
+        transport.gattCacheRefresher = GattCacheRefresher {
+            refreshes++
+            true
+        }
+
+        repeat(2) { assertFailsWith<BleScanQuotaExceededException> { transport.connect() } }
+        refuse = false
+        transport.connect()
+
+        assertEquals(0, refreshes)
         transport.shutdown()
     }
 

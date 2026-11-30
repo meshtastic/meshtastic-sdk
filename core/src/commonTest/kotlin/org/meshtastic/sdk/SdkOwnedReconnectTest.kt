@@ -9,7 +9,9 @@ package org.meshtastic.sdk
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,20 +25,25 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.meshtastic.proto.AdminMessage
 import org.meshtastic.proto.Data
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.ToRadio
+import org.meshtastic.proto.User
 import org.meshtastic.sdk.testing.FakeRadioTransport
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -375,6 +382,225 @@ class SdkOwnedReconnectTest {
     }
 
     @Test
+    fun aRefusedFirstConnectWaitsOutItsRetryAfterAsReconnectAttemptOne() = runTest {
+        val link = ScriptLink("a", mutableListOf(), { currentTime })
+        link.connectError = Refused(10.seconds)
+        val client = buildClient(link, config())
+        val connecting = backgroundScope.async { client.connect() }
+        drain()
+        assertReconnecting(client, attempt = 1, retryInMs = 10_000)
+
+        link.connectError = null
+        advanceTimeBy(9_999L)
+        drain()
+        assertEquals(1, link.connects.size, "no attempt before retryAfter has passed")
+        advanceTimeBy(1L)
+        settle()
+        connecting.await()
+        assertEquals(listOf(0L, 10_000L), link.connects)
+    }
+
+    @Test
+    fun refusalsCountTowardNoAttemptCap() = runTest {
+        val link = ScriptLink("a", mutableListOf(), { currentTime })
+        val client = buildClient(link, config(maxAttempts = 1))
+        client.connect()
+
+        link.connectError = Refused(1.seconds)
+        link.drop()
+        runCurrent()
+        repeat(3) {
+            assertTrue(client.retryNow())
+            drain()
+            assertIs<ConnectionState.Reconnecting>(client.connection.value)
+        }
+        assertEquals(4, link.connects.size, "the first connect and three refusals")
+
+        link.connectError = null
+        assertTrue(client.retryNow())
+        settle()
+        assertEquals(ConnectionState.Connected, client.connection.value)
+    }
+
+    @Test
+    fun refusalsKeepTheBackoffStepAndTheNextRealFailureTakesTheNextOne() = runTest {
+        val link = ScriptLink("a", mutableListOf(), { currentTime })
+        val client = buildClient(link, config())
+        client.connect()
+
+        link.drop()
+        runCurrent()
+        assertReconnecting(client, attempt = 1, retryInMs = 1_000)
+        link.connectError = Refused(100.milliseconds)
+        repeat(2) {
+            advanceTimeBy(1_000L)
+            drain()
+            assertReconnecting(client, attempt = 1, retryInMs = 1_000)
+        }
+
+        link.connectError = null
+        link.failNextConnects = 1
+        advanceTimeBy(1_000L)
+        drain()
+        assertReconnecting(client, attempt = 2, retryInMs = 2_000)
+    }
+
+    @Test
+    fun anEditOpenAcrossAReconnectEndsWithoutWritingToTheNewLink() = runTest {
+        val link = ScriptLink("a", mutableListOf(), { currentTime })
+        val client = buildClient(link, config())
+        client.connect()
+        fun admin() = link.sent.mapNotNull { it.packet }.filter { it.decoded?.portnum == PortNum.ADMIN_APP }
+
+        val resume = CompletableDeferred<Unit>()
+        val edit = async {
+            client.admin.editSettings {
+                resume.await()
+                setOwner(User.Builder().also { it.long_name = "After" }.build())
+            }
+        }
+        drain()
+        val begin = admin().last()
+        assertEquals(true, AdminMessage.ADAPTER.decode(begin.decoded!!.payload).begin_edit_settings)
+        link.ack(begin.id)
+        drain()
+
+        link.drop()
+        runCurrent()
+        advanceTimeBy(1_000L)
+        settle()
+        assertEquals(ConnectionState.Connected, client.connection.value)
+        val sentBefore = admin().size
+
+        resume.complete(Unit)
+        drain()
+        assertTrue(edit.isCompleted, "the edit ended")
+        assertIs<AdminResult.NodeUnreachable>(edit.await())
+        assertEquals(sentBefore, admin().size, "the old edit wrote to the new link")
+    }
+
+    @Test
+    fun aWriteAckedBeforeADropIsNotMirroredWhileReconnecting() = runTest {
+        val link = ScriptLink("a", mutableListOf(), { currentTime })
+        val client = buildClient(link, config())
+        client.connect()
+        assertNotNull(client.ownNode.value)
+
+        // The caller resumes only when drained, so the link can drop between the ack and that resume.
+        val caller = HeldDispatcher()
+        val save = async(caller) { client.admin.setOwner(User.Builder().also { it.long_name = "Stale" }.build()) }
+        caller.drain()
+        drain()
+        link.ack(link.sent.mapNotNull { it.packet }.last { it.decoded?.portnum == PortNum.ADMIN_APP }.id)
+        drain()
+
+        link.drop()
+        runCurrent()
+        caller.drain()
+        drain()
+        caller.drain()
+
+        assertTrue(save.isCompleted, "the write settled")
+        assertIs<ConnectionState.Reconnecting>(client.connection.value)
+        assertNotNull(client.ownNode.value, "the node map outlives the session")
+        assertNotEquals("Stale", client.ownNode.value?.user?.long_name, "the dropped link's write was mirrored")
+    }
+
+    @Test
+    fun aRefusedFirstConnectCountsTowardNoAttemptCap() = runTest {
+        val link = ScriptLink("a", mutableListOf(), { currentTime })
+        link.connectError = Refused(10.seconds)
+        val client = buildClient(link, config(maxAttempts = 1))
+        val connecting = backgroundScope.async { client.connect() }
+        drain()
+        assertReconnecting(client, attempt = 1, retryInMs = 10_000)
+
+        link.connectError = null
+        link.failNextConnects = 1
+        advanceTimeBy(10_000L)
+        drain()
+        assertReconnecting(client, attempt = 1, retryInMs = 1_000)
+
+        advanceTimeBy(1_000L)
+        settle()
+        connecting.await()
+        assertEquals(ConnectionState.Connected, client.connection.value)
+    }
+
+    @Test
+    fun aZeroRetryAfterIsAnOrdinaryCountedFailure() = runTest {
+        val link = ScriptLink("a", mutableListOf(), { currentTime })
+        val client = buildClient(link, config(maxAttempts = 1))
+        client.connect()
+
+        link.connectError = Refused(Duration.ZERO)
+        link.drop()
+        runCurrent()
+        advanceTimeBy(1_000L)
+        drain()
+        assertIs<ConnectionState.Failed>(client.connection.value)
+    }
+
+    @Test
+    fun anUnboundedRetryAfterWaitsAtMostTheLongerOfMaxBackoffAndAMinute() = runTest {
+        for ((maxBackoff, capMs) in listOf(30.seconds to 60_000L, 120.seconds to 120_000L)) {
+            val link = ScriptLink("a", mutableListOf(), { currentTime })
+            link.connectError = Refused(Duration.INFINITE)
+            val client = buildClient(link, config(maxBackoff = maxBackoff))
+            backgroundScope.async { client.connect() }
+            drain()
+            assertReconnecting(client, attempt = 1, retryInMs = capMs)
+        }
+    }
+
+    @Test
+    fun jitterNeverTakesAHintedWaitPastTheCap() = runTest {
+        val link = ScriptLink("a", mutableListOf(), { currentTime })
+        link.connectError = Refused(120.seconds)
+        val client = buildClient(link, config(initialBackoff = 60.seconds, maxBackoff = 60.seconds, jitter = 0.2))
+        backgroundScope.async { client.connect() }
+        drain()
+        // Jitter is random: a wait past the cap needs it positive, so 20 waits miss that one in a million.
+        repeat(20) {
+            assertReconnecting(client, attempt = 1, retryInMs = 60_000)
+            assertTrue(client.retryNow())
+            drain()
+        }
+    }
+
+    @Test
+    fun aHintNestedThreeCausesDeepStillHoldsTheReconnect() = runTest {
+        val link = ScriptLink("a", mutableListOf(), { currentTime })
+        link.connectError = MeshtasticException.Transport(
+            "outer",
+            MeshtasticException.Transport("middle", MeshtasticException.Transport("inner", Refused(10.seconds))),
+        )
+        val client = buildClient(link, config())
+        backgroundScope.async { client.connect() }
+        drain()
+        assertReconnecting(client, attempt = 1, retryInMs = 10_000)
+    }
+
+    @Test
+    fun aHintTheEngineWrapsStillHoldsTheReconnect() = runTest {
+        val link = ScriptLink("a", mutableListOf(), { currentTime })
+        var opens = 0
+        val client = buildClient(
+            link,
+            config(),
+            provider = { _, _ ->
+                if (opens++ == 0) throw PlainRefused(10.seconds)
+                link
+            },
+        )
+        backgroundScope.async { client.connect() }
+        drain()
+        val state = assertIs<ConnectionState.Reconnecting>(client.connection.value)
+        assertIs<PlainRefused>(state.cause.cause, "the engine wrapped the provider's failure")
+        assertReconnecting(client, attempt = 1, retryInMs = 10_000)
+    }
+
+    @Test
     fun aProviderThatCancelsItselfFailsTheAttemptAndTheEngineRetries() = runTest {
         val link = ScriptLink("a", mutableListOf(), { currentTime })
         val client = buildClient(
@@ -700,12 +926,13 @@ class SdkOwnedReconnectTest {
         maxAttempts: Int? = null,
         stableAfter: Duration = Duration.ZERO,
         maxHandshakeRecoveries: Int? = null,
+        jitter: Double = 0.0,
     ) = AutoReconnectConfig(
         enabled = true,
         initialBackoff = initialBackoff,
         maxBackoff = maxBackoff,
         maxAttempts = maxAttempts,
-        jitter = 0.0,
+        jitter = jitter,
         stableAfter = stableAfter,
         maxHandshakeRecoveries = maxHandshakeRecoveries,
     )
@@ -817,8 +1044,32 @@ class SdkOwnedReconnectTest {
 
         fun inject(packet: MeshPacket) = inner.injectPacket(packet)
 
+        fun ack(packetId: Int) = inner.injectRoutingAck(packetId)
+
         fun drop(cause: MeshtasticException = MeshtasticException.Transport("link lost"), recoverable: Boolean = true) {
             stateFlow.value = TransportState.Error(cause, recoverable)
+        }
+    }
+
+    /** A connect the transport refused until [retryAfter], as a BLE scan quota refusal is. */
+    private class Refused(override val retryAfter: Duration) :
+        MeshtasticException.Transport("refused"),
+        RetryAfterHint
+
+    /** A refusal that is not a [MeshtasticException], so the engine wraps it. */
+    private class PlainRefused(override val retryAfter: Duration) :
+        RuntimeException("refused"),
+        RetryAfterHint
+
+    private class HeldDispatcher : CoroutineDispatcher() {
+        private val queue = ArrayDeque<Runnable>()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            queue.addLast(block)
+        }
+
+        fun drain() {
+            while (queue.isNotEmpty()) queue.removeFirst().run()
         }
     }
 

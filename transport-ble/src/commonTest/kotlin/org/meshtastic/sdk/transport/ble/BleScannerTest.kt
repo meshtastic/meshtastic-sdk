@@ -8,6 +8,7 @@
 package org.meshtastic.sdk.transport.ble
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
@@ -18,6 +19,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.time.TestTimeSource
 
 class BleScannerTest {
 
@@ -73,9 +75,24 @@ class BleScannerTest {
     @Test
     fun scannerThatCannotBeBuiltFailsTheFlowAsTransportException() = runTest {
         val failure = IllegalStateException("no adapter")
-        val scan = scanOf { throw failure }
+        val scan = scanOf(NoScanQuota) { throw failure }
         val thrown = assertFailsWith<MeshtasticException.Transport> { scan.toList() }
         assertEquals(failure, thrown.cause)
+    }
+
+    // Regression: the scanner was built before the quota check, so Android saw a start it silences.
+    @Test
+    fun scanFailsWithTheQuotaErrorBeforeTheScannerIsBuilt() = runTest {
+        val quota = AospScanQuota(TestTimeSource())
+        repeat(5) { quota.withScan {} }
+        var built = 0
+        val scan = scanOf(quota) {
+            built++
+            emptyFlow()
+        }
+
+        assertFailsWith<BleScanQuotaExceededException> { scan.toList() }
+        assertEquals(0, built)
     }
 
     @Test

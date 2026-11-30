@@ -28,6 +28,13 @@ final class org.meshtastic.sdk.transport.ble/BleResilience { // org.meshtastic.s
     }
 }
 
+final class org.meshtastic.sdk.transport.ble/BleScanQuotaExceededException : org.meshtastic.sdk/MeshtasticException.Transport, org.meshtastic.sdk/RetryAfterHint { // org.meshtastic.sdk.transport.ble/BleScanQuotaExceededException|null[0]
+    constructor <init>(kotlin.time/Duration) // org.meshtastic.sdk.transport.ble/BleScanQuotaExceededException.<init>|<init>(kotlin.time.Duration){}[0]
+
+    final val retryAfter // org.meshtastic.sdk.transport.ble/BleScanQuotaExceededException.retryAfter|{}retryAfter[0]
+        final fun <get-retryAfter>(): kotlin.time/Duration // org.meshtastic.sdk.transport.ble/BleScanQuotaExceededException.retryAfter.<get-retryAfter>|<get-retryAfter>(){}[0]
+}
+
 final class org.meshtastic.sdk.transport.ble/BleTransport : org.meshtastic.sdk/RadioTransport { // org.meshtastic.sdk.transport.ble/BleTransport|null[0]
     constructor <init>(com.juul.kable/Peripheral, kotlin/String, kotlin.coroutines/CoroutineContext = ...) // org.meshtastic.sdk.transport.ble/BleTransport.<init>|<init>(com.juul.kable.Peripheral;kotlin.String;kotlin.coroutines.CoroutineContext){}[0]
 
@@ -79,6 +86,11 @@ final object org.meshtastic.sdk.transport.ble/BleConstants { // org.meshtastic.s
         final fun <get-TORADIO>(): com.juul.kable/Characteristic // org.meshtastic.sdk.transport.ble/BleConstants.TORADIO.<get-TORADIO>|<get-TORADIO>(){}[0]
     final val TORADIO_UUID // org.meshtastic.sdk.transport.ble/BleConstants.TORADIO_UUID|{}TORADIO_UUID[0]
         final fun <get-TORADIO_UUID>(): kotlin.uuid/Uuid // org.meshtastic.sdk.transport.ble/BleConstants.TORADIO_UUID.<get-TORADIO_UUID>|<get-TORADIO_UUID>(){}[0]
+}
+
+final object org.meshtastic.sdk.transport.ble/BleScanQuota { // org.meshtastic.sdk.transport.ble/BleScanQuota|null[0]
+    final fun retryAfter(): kotlin.time/Duration // org.meshtastic.sdk.transport.ble/BleScanQuota.retryAfter|retryAfter(){}[0]
+    final suspend fun <#A1: kotlin/Any?> withScan(kotlin.coroutines/SuspendFunction0<#A1>): #A1 // org.meshtastic.sdk.transport.ble/BleScanQuota.withScan|withScan(kotlin.coroutines.SuspendFunction0<0:0>){0§<kotlin.Any?>}[0]
 }
 
 final object org.meshtastic.sdk.transport.ble/BleScanner { // org.meshtastic.sdk.transport.ble/BleScanner|null[0]

@@ -88,6 +88,7 @@ import org.meshtastic.sdk.QueueReceipt
 import org.meshtastic.sdk.RadioSessionEvent
 import org.meshtastic.sdk.RadioTransport
 import org.meshtastic.sdk.RadioTransportProvider
+import org.meshtastic.sdk.RetryAfterHint
 import org.meshtastic.sdk.SendFailure
 import org.meshtastic.sdk.SendState
 import org.meshtastic.sdk.SessionPasskey
@@ -732,6 +733,9 @@ internal class MeshEngine(
         val admission = CompletableDeferred<Boolean>()
         val dispatch = CompletableDeferred<Boolean>()
         val generation = readySendGeneration.value
+        // Read after the ready link: a session ending in between makes the pair stale, and the actor then drops the
+        // send for its old ready link, so a send never reaches a link under another link's connection generation.
+        val connection = connectionGeneration.value
         val submission = EngineMessage.PacedSend(packet, id, generation, state, admission, dispatch, receipt, written)
         when {
             generation == null -> completeNotDispatched(submission, SendFailure.Disconnected)
@@ -745,7 +749,7 @@ internal class MeshEngine(
             packet,
             resend,
         )
-        return PacedMessageHandle(message, admission, dispatch, receipt)
+        return PacedMessageHandle(message, admission, dispatch, receipt, connection)
     }
 
     private fun reservePacedSend(): Boolean {
@@ -3590,26 +3594,41 @@ internal class MeshEngine(
         }
         readyThisSession = false
         linkUp = false
+        // Work bound to the ended session, an open editSettings among it, must not continue on the next link.
+        connectionGeneration.incrementAndGet()
         // A frame still queued for this link must not reach the transport once it is reconnected.
         writeLink.value = null
         clearNodeDbRefresh()
         sessionReceive?.end()
         frameReaderJob?.cancel()
         val cap = autoReconnectConfig.maxAttempts
+        val retryAfter = retryAfterHint(cause)
         // A sleep gets attempts outside the cap until its wake bound plus a grace has passed.
         val freeAttempt = inSleepWindow()
-        if (!freeAttempt && cap != null && reconnectAttempt >= cap) {
-            logger.warn(TAG, cause) { "Auto-reconnect attempt cap ($cap) exhausted" }
-            failSession(cause)
-            return
+        when {
+            // A refused attempt counts toward no cap and keeps its backoff step.
+            retryAfter != null -> Unit
+
+            freeAttempt -> sleepAttempts += 1
+
+            cap != null && reconnectAttempt >= cap -> {
+                logger.warn(TAG, cause) { "Auto-reconnect attempt cap ($cap) exhausted" }
+                failSession(cause)
+                return
+            }
+
+            else -> reconnectAttempt += 1
         }
-        if (freeAttempt) sleepAttempts += 1 else reconnectAttempt += 1
         autoReconnectInProgress = true
         resetSessionState()
 
-        val attempt = reconnectAttempt + sleepAttempts
-        val backoff = computeBackoff(attempt)
-        publishState(sleeping ?: ConnectionState.Reconnecting(cause, reconnectAttempt, clock.now() + backoff))
+        // Reconnect attempts number from 1, also after a refused first connect, which counts as none.
+        val attempt = (reconnectAttempt + sleepAttempts).coerceAtLeast(1)
+        val backoff = computeBackoff(attempt).let { ordinary ->
+            // The cap holds the whole hinted wait, jitter included; ordinary failures keep theirs.
+            if (retryAfter == null) ordinary else minOf(maxOf(ordinary, retryAfter), retryAfterCap())
+        }
+        publishState(sleeping ?: ConnectionState.Reconnecting(cause, shownAttempt(), clock.now() + backoff))
         logger.info(TAG, cause) {
             "Auto-reconnect attempt $attempt scheduled in ${backoff.inWholeMilliseconds} ms"
         }
@@ -3627,7 +3646,7 @@ internal class MeshEngine(
         val scope = engineScope ?: return
         pendingTick = null
         reconnectJob = null
-        if (sleeping == null) publishState(ConnectionState.Reconnecting(msg.cause, reconnectAttempt))
+        if (sleeping == null) publishState(ConnectionState.Reconnecting(msg.cause, shownAttempt()))
         val previous = transport
         val previousReader = frameReaderJob
         val token = ++attemptToken
@@ -3724,6 +3743,17 @@ internal class MeshEngine(
     private fun resetFailureStreak() {
         reconnectAttempt = 0
     }
+
+    private fun shownAttempt(): Int = reconnectAttempt.coerceAtLeast(1)
+
+    /** A positive [RetryAfterHint] on [cause] or what it wraps; null means an ordinary, counted failure. */
+    private fun retryAfterHint(cause: Throwable): Duration? = generateSequence(cause) { it.cause }
+        .take(MAX_CAUSE_DEPTH)
+        .firstNotNullOfOrNull { it as? RetryAfterHint }
+        ?.retryAfter
+        ?.takeIf { it > Duration.ZERO }
+
+    private fun retryAfterCap(): Duration = maxOf(autoReconnectConfig.maxBackoff, RETRY_AFTER_CAP)
 
     private fun computeBackoff(attempt: Int): kotlin.time.Duration {
         val base = autoReconnectConfig.initialBackoff.inWholeMilliseconds.toDouble() *
@@ -4667,6 +4697,12 @@ internal class MeshEngine(
         private const val REQUEST_GENERATION_CAP = 64
         private const val MAX_PACED_SENDS = 128
         private val PACED_QUEUE_TIMEOUT = 5.seconds
+
+        // The longest a RetryAfterHint can hold a reconnect when maxBackoff is shorter.
+        private val RETRY_AFTER_CAP = 60.seconds
+
+        // Bounds the walk down a failure's cause chain, which nothing stops from looping.
+        private const val MAX_CAUSE_DEPTH = 8
         private const val PROTOCOL_TAG = "Protocol"
 
         // Handshake nonces (protocol.md §6).

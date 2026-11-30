@@ -25,7 +25,7 @@ Source: [`MeshtasticException.kt`](../core/src/commonMain/kotlin/org/meshtastic/
 
 ```text
 MeshtasticException                     sealed
-├── Transport(reason, cause?)            open; WebSocketTransportException extends it
+├── Transport(reason, cause?)            open; WebSocketTransportException and BleScanQuotaExceededException extend it
 ├── Protocol(reason, cause?)
 ├── HandshakeTimeout(stage)
 ├── StorageUnavailable(message?, cause?)
@@ -38,7 +38,7 @@ MeshtasticException                     sealed
 - `cause` keeps the underlying `Throwable`: a Kable exception, a Ktor or socket I/O error, a jSerialComm error.
 - `transportIdentity` and `operation` attribute a failure without parsing the message. The SDK sets them; callers read them.
 - Recoverability isn't on the exception. A transport reports it through `TransportState.Error.recoverable`; for example, `WebSocketTransport` reports close code 4001 (displaced by another client), 1009 and a contested slot as not recoverable, and the engine ends those in `ConnectionState.Failed` with the `WebSocketTransportException` as `cause`.
-- `Transport` is open so a transport module can carry typed detail in a subclass without adding a case to the hierarchy. `WebSocketTransportException` carries `closeCode`, `closeReason`, `httpStatus` (a refused upgrade) and `slotContested`; read those, not the message.
+- `Transport` is open so a transport module can carry typed detail in a subclass without adding a case to the hierarchy. `WebSocketTransportException` carries `closeCode`, `closeReason`, `httpStatus` (a refused upgrade) and `slotContested`; read those, not the message. `BleScanQuotaExceededException` carries `retryAfter`, the wait until Android admits another BLE scan, through `RetryAfterHint`, which auto-reconnect reads to wait it out, capped at the longer of `maxBackoff` and 60 s, without counting the attempt. `retryAfter` reflects this process's scans only: a scan by another process of the same app UID, or from before a restart, can still get the next one silenced.
 - Adding a subclass is a SemVer-major change after 1.0, since consumers may `when` over the hierarchy exhaustively.
 
 ### When each is thrown

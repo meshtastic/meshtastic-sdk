@@ -2293,6 +2293,10 @@ public final class org/meshtastic/sdk/ResultKt {
 	public static final fun onSuccess (Lorg/meshtastic/sdk/AdminResult;Lkotlin/jvm/functions/Function1;)Lorg/meshtastic/sdk/AdminResult;
 }
 
+public abstract interface class org/meshtastic/sdk/RetryAfterHint {
+	public abstract fun getRetryAfter-UwyO8pc ()J
+}
+
 public abstract class org/meshtastic/sdk/RetryPolicy {
 	public final fun delayForAttempt (I)Lkotlin/time/Duration;
 	public final fun delayForAttempt-LV8wdWc (I)Lkotlin/time/Duration;

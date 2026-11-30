@@ -484,8 +484,7 @@ internal class AdminApiImpl(
     }
 
     override suspend fun <T> editSettings(block: suspend AdminEdit.() -> T): AdminResult<T> = withEditLock(::editLock) {
-        val generation = engine.connectionGeneration()
-        val begin = beginEditSettings()
+        val (begin, generation) = beginEditSettings()
         if (begin !is AdminResult.Success) return@withEditLock begin.cast()
         val edit = AdminEditImpl(generation)
         val payload = try {
@@ -508,8 +507,8 @@ internal class AdminApiImpl(
     }
 
     override suspend fun <T> batch(block: suspend AdminBatchScope.() -> T): T = withEditLock(::editLock) {
-        val generation = engine.connectionGeneration()
-        beginEditSettings().getOrThrow()
+        val (begin, generation) = beginEditSettings()
+        begin.getOrThrow()
         val edit = AdminEditImpl(generation)
         val payload = try {
             AdminBatchScopeImpl(edit).block()
@@ -563,14 +562,16 @@ internal class AdminApiImpl(
      *
      * Firmware takes BLE down inside the handler of a restart-class command, before any ACK or
      * QueueStatus. On such a link, a command to the connected node that the transport wrote and
-     * whose link then went away was applied.
+     * whose link then went away was applied. [onBound] receives the connection generation of the link
+     * the write was bound to.
      */
-    private suspend fun submitAdminAck(adminMsg: AdminMessage): AdminResult<Unit> {
-        val generation = engine.connectionGeneration()
+    private suspend fun submitAdminAck(adminMsg: AdminMessage, onBound: (Long) -> Unit = {}): AdminResult<Unit> {
         val appliedOnLinkLoss =
             isLocalTarget() && engine.linkDropsOnRestartCommands && adminMsg.dropsLinkBeforeAnswering()
         val written = if (appliedOnLinkLoss) CompletableDeferred<Unit>() else null
         val handle = enqueuePacedAdmin(adminMsg, wantAck = true, written = written)
+        val generation = handle.connectionGeneration
+        onBound(generation)
         val terminal = try {
             withTimeoutOrNull(rpcTimeout) {
                 handle.message.state.first {
@@ -628,12 +629,15 @@ internal class AdminApiImpl(
         return AdminResult.Success(Unit)
     }
 
-    private suspend fun beginEditSettings(): AdminResult<Unit> = retryOnSessionExpiry {
-        submitAdminAck(
-            AdminMessage.Builder().also { wb ->
-                wb.begin_edit_settings = true
-            }.build(),
-        )
+    /** The begin's result and the generation of the link its last try was bound to, a reseed's retry included. */
+    private suspend fun beginEditSettings(): Pair<AdminResult<Unit>, Long> {
+        var generation = engine.connectionGeneration()
+        val result = retryOnSessionExpiry {
+            submitAdminAck(AdminMessage.Builder().also { wb -> wb.begin_edit_settings = true }.build()) {
+                generation = it
+            }
+        }
+        return result to generation
     }
 
     private suspend fun commitEditSettings(): AdminResult<Unit> = retryOnSessionExpiry {

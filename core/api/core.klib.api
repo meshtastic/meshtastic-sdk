@@ -345,6 +345,11 @@ abstract interface org.meshtastic.sdk/RemoteShellApi { // org.meshtastic.sdk/Rem
     abstract suspend fun send(org.meshtastic.sdk/NodeId, org.meshtastic.proto/RemoteShell): org.meshtastic.sdk/MessageHandle // org.meshtastic.sdk/RemoteShellApi.send|send(org.meshtastic.sdk.NodeId;org.meshtastic.proto.RemoteShell){}[0]
 }
 
+abstract interface org.meshtastic.sdk/RetryAfterHint { // org.meshtastic.sdk/RetryAfterHint|null[0]
+    abstract val retryAfter // org.meshtastic.sdk/RetryAfterHint.retryAfter|{}retryAfter[0]
+        abstract fun <get-retryAfter>(): kotlin.time/Duration // org.meshtastic.sdk/RetryAfterHint.retryAfter.<get-retryAfter>|<get-retryAfter>(){}[0]
+}
+
 abstract interface org.meshtastic.sdk/RoutingApi { // org.meshtastic.sdk/RoutingApi|null[0]
     abstract fun withRpcTimeout(kotlin.time/Duration): org.meshtastic.sdk/RoutingApi // org.meshtastic.sdk/RoutingApi.withRpcTimeout|withRpcTimeout(kotlin.time.Duration){}[0]
     abstract suspend fun requestNeighborInfo(org.meshtastic.sdk/NodeId = ..., org.meshtastic.sdk/ChannelIndex? = ..., kotlin/Int? = ...): org.meshtastic.sdk/AdminResult<org.meshtastic.proto/NeighborInfo> // org.meshtastic.sdk/RoutingApi.requestNeighborInfo|requestNeighborInfo(org.meshtastic.sdk.NodeId;org.meshtastic.sdk.ChannelIndex?;kotlin.Int?){}[0]
