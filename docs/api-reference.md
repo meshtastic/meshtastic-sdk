@@ -601,11 +601,16 @@ suspend fun RadioClient.enableHamMode(
 ```kotlin
 suspend fun RadioClient.exportDeviceProfile(includePrivateKey: Boolean = false, includeDeviceText: Boolean = true): AdminResult<DeviceProfile>
 suspend fun RadioClient.installDeviceProfile(profile: DeviceProfile, installSecurity: Boolean = false): AdminResult<Unit>
+
+fun LocalConfig.toConfigSections(): List<Config>
+fun List<Config>.toLocalConfig(): LocalConfig
+fun LocalModuleConfig.toModuleConfigSections(): List<ModuleConfig>
+fun List<ModuleConfig>.toLocalModuleConfig(): LocalModuleConfig
 ```
 
 A `DeviceProfile` holds owner names, a channel share URL, `LocalConfig`, `LocalModuleConfig`, a fixed position, a ringtone, and canned messages. Encode and decode it with `DeviceProfile.ADAPTER`; file I/O is the host's.
 
-Export omits `security.private_key` unless `includePrivateKey` is true. Install writes only the fields the profile has, in one `editSettings` transaction: owner, device, position, power, network, display, Bluetooth, module configs, channels (all eight slots replaced), then the LoRa config when it differs. The fixed position is written after the commit. `security` is skipped unless `installSecurity` is true. `is_licensed`, `traffic_management`, the ringtone, and canned messages aren't installed. A malformed channel URL fails with `Failed(BAD_REQUEST)` before any write.
+Export omits `security.private_key` unless `includePrivateKey` is true. Install writes only the fields the profile has, in one `editSettings` transaction: owner, device, position, power, network, display, Bluetooth, the fixed position, module configs, channels (all eight slots replaced), then the LoRa config when it differs. The fixed position follows the position config, which would otherwise reset `fixed_position`, and is skipped when its latitude and longitude are both 0 or unset. Secondary channels with a blank name and an empty PSK are dropped before the eight-slot check. `security` is skipped unless `installSecurity` is true. `is_licensed`, `traffic_management`, the ringtone, and canned messages aren't installed. A malformed channel URL fails with `Failed(BAD_REQUEST)` before any write.
 
 ## `TelemetryApi`
 

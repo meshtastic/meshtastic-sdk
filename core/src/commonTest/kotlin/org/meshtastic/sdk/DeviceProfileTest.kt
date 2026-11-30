@@ -276,22 +276,23 @@ class DeviceProfileTest {
     }
 
     @Test
-    fun installRunsBeginWritesCommitAndFixedPosition() = runTest {
+    fun installWritesFixedPositionBeforeCommit() = runTest {
         val (transport, client) = connectedClient(listOf(loraFrame(power = 5, freq = 0f)))
         client.connect()
         runCurrent()
-        val fixed = org.meshtastic.proto.Position.Builder().also {
+        val fixed = Position.Builder().also {
             it.latitude_i = 100
             it.longitude_i = 200
         }.build()
         val profile = DeviceProfile.Builder().also { wb ->
-            wb.config =
-                localConfigOf(
-                    device = Config.DeviceConfig.Builder().also {
-                        it.role =
-                            Config.DeviceConfig.Role.CLIENT_MUTE
-                    }.build(),
-                )
+            wb.config = org.meshtastic.proto.LocalConfig.Builder().also { lc ->
+                lc.device =
+                    Config.DeviceConfig.Builder().also { it.role = Config.DeviceConfig.Role.CLIENT_MUTE }.build()
+                lc.position = Config.PositionConfig.Builder().also { it.fixed_position = false }.build()
+            }.build()
+            wb.module_config = org.meshtastic.proto.LocalModuleConfig.Builder().also { lm ->
+                lm.telemetry = ModuleConfig.TelemetryConfig.Builder().also { it.device_update_interval = 900 }.build()
+            }.build()
             wb.fixed_position = fixed
         }.build()
         val before = transport.outboundPackets().size
@@ -301,21 +302,62 @@ class DeviceProfileTest {
         runCurrent()
         transport.injectRoutingAck(admin(transport, before) { it.commit_edit_settings == true }.id)
         runCurrent()
-        transport.injectRoutingAck(admin(transport, before) { it.set_fixed_position != null }.id)
-        runCurrent()
         assertIs<AdminResult.Success<Unit>>(deferred.await())
-        val sent = transport.outboundPackets().drop(before).mapNotNull { adminOf(it) }
-        val order = sent.map {
+        val order = transport.outboundPackets().drop(before).mapNotNull { adminOf(it) }.map {
             when {
                 it.begin_edit_settings == true -> "begin"
-                it.set_config != null -> "set_config"
-                it.commit_edit_settings == true -> "commit"
+                it.set_config?.device != null -> "device"
+                it.set_config?.position != null -> "position"
                 it.set_fixed_position != null -> "fixed"
+                it.set_module_config != null -> "module"
+                it.commit_edit_settings == true -> "commit"
                 else -> "other"
             }
-        }.filter { it != "other" }
-        assertEquals(listOf("begin", "set_config", "commit", "fixed"), order)
+        }
+        // Firmware's commit disables Bluetooth and reboots, and set_config(position) overwrites
+        // fixed_position, so the fix goes after the position section and before the commit.
+        assertEquals(listOf("begin", "device", "position", "fixed", "module", "commit"), order)
         client.disconnect()
+    }
+
+    @Test
+    fun installSkipsAZeroFixedPosition() {
+        fun planFor(position: Position) = assertNotNull(
+            planProfileInstall(
+                DeviceProfile.Builder().also {
+                    it.fixed_position = position
+                }.build(),
+                null,
+                null,
+                false,
+            ),
+        )
+        val zero = Position.Builder().also {
+            it.latitude_i = 0
+            it.longitude_i = 0
+        }.build()
+        val unset = Position.Builder().also { it.altitude = 30 }.build()
+        val equator = Position.Builder().also {
+            it.latitude_i = 0
+            it.longitude_i = 200
+        }.build()
+        assertNull(planFor(zero).fixedPosition)
+        assertNull(planFor(unset).fixedPosition)
+        assertEquals(equator, planFor(equator).fixedPosition)
+    }
+
+    @Test
+    fun installDropsBlankSecondariesBeforeTheSlotCheck() {
+        val blank = ChannelSettings.Builder().build()
+        val named = listOf("b", "c", "d", "e", "f", "g", "h").map { settings(it) }
+        val profile = DeviceProfile.Builder().also { wb ->
+            wb.channel_url = ChannelSet.Builder().also { it.settings = listOf(blank, blank) + named }.build().toUrl()
+        }.build()
+        val plan = assertNotNull(planProfileInstall(profile, null, null, false))
+        assertEquals(Channel.Role.PRIMARY, plan.channels[0].role)
+        assertEquals("", plan.channels[0].settings?.name)
+        assertEquals(named.map { it.name }, plan.channels.drop(1).map { it.settings?.name })
+        assertTrue(plan.channels.drop(1).all { it.role == Channel.Role.SECONDARY })
     }
 
     @Test
