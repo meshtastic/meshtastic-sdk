@@ -86,7 +86,23 @@ class DesktopBleAddressTest {
         }
         // The documented scan bound for BleTransport(address).
         assertEquals(15.seconds.inWholeMilliseconds, currentTime)
-        assertTrue(error.message.orEmpty().contains(MAC), error.message)
+        assertNamesTheDigestNotTheMac(error.message.orEmpty())
+    }
+
+    @Test
+    fun macOsScanTimeoutExplainsTheMacWithoutEchoingIt() = runTest {
+        val error = assertFailsWith<MeshtasticException.Transport> {
+            findAdvertisedRadio(MAC, flowOf(), timeout = 1.seconds, os = DesktopBleOs.MacOs)
+        }
+        val message = error.message.orEmpty()
+        assertNamesTheDigestNotTheMac(message)
+        assertTrue("CoreBluetooth UUID" in message && "BleScanner.scan()" in message, message)
+    }
+
+    // docs/observability.md: a transport's exception text names the kind and digest, never the MAC.
+    private fun assertNamesTheDigestNotTheMac(message: String) {
+        assertTrue(Regex("""ble:#[0-9a-f]{4}""").containsMatchIn(message), "kind and digest expected: $message")
+        assertFalse(MAC in message || MAC.replace(":", "") in message, "message leaks the MAC: $message")
     }
 
     @Test

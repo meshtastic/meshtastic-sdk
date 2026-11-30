@@ -44,6 +44,7 @@ import org.meshtastic.sdk.RadioTransport
 import org.meshtastic.sdk.TransportIdentity
 import org.meshtastic.sdk.TransportState
 import org.meshtastic.sdk.WireFraming
+import org.meshtastic.sdk.forLog
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.jvm.JvmOverloads
@@ -164,7 +165,7 @@ public class WebSocketTransport @JvmOverloads constructor(url: String, private v
             throw MeshtasticException.Transport("WebSocket connect was interrupted by disconnect()")
         } catch (e: Exception) {
             val failure = WebSocketTransportException(
-                describeConnectFailure(endpoint, e),
+                describeConnectFailure(endpoint, identity, e),
                 httpStatus = refusedUpgradeStatus(e),
                 cause = e,
             )
@@ -261,7 +262,7 @@ public class WebSocketTransport @JvmOverloads constructor(url: String, private v
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            throw MeshtasticException.Transport("WebSocket send failed: ${e.message}", e)
+            throw MeshtasticException.Transport("WebSocket send failed: ${e::class.simpleName}", e)
         }
     }
 
@@ -424,11 +425,13 @@ public class WebSocketTransport @JvmOverloads constructor(url: String, private v
 
             CLOSE_NORMAL -> "WebSocket closed by the node (1000), usually the 15 minute idle limit" to true
 
-            null -> "WebSocket dropped without a close frame" + (dropped?.message?.let { ": $it" } ?: "") to true
+            null -> "WebSocket dropped without a close frame${causeSuffix(dropped)}" to true
 
             else -> "WebSocket closed by the node ($code${text?.takeIf { it.isNotBlank() }?.let { " $it" } ?: ""})" to
                 true
         }
+
+        private fun causeSuffix(cause: Throwable?): String = cause?.let { ": ${it::class.simpleName}" }.orEmpty()
 
         /** The status the node refused the upgrade with; Ktor reports it only in its exception message. */
         fun refusedUpgradeStatus(error: Throwable): Int? = STATUS_PATTERN.find(failureChainText(error))
@@ -441,10 +444,10 @@ public class WebSocketTransport @JvmOverloads constructor(url: String, private v
             .take(8)
             .joinToString(" | ") { "${it::class.simpleName}: ${it.message}" }
 
-        fun describeConnectFailure(endpoint: WebSocketEndpoint, error: Throwable): String {
+        fun describeConnectFailure(endpoint: WebSocketEndpoint, identity: TransportIdentity, error: Throwable): String {
             val lower = failureChainText(error).lowercase()
             val status = refusedUpgradeStatus(error)
-            val target = "${endpoint.host}:${endpoint.port}"
+            val target = identity.forLog()
             return when {
                 status != null ->
                     "WebSocket upgrade refused by $target with HTTP $status; " +
@@ -454,7 +457,7 @@ public class WebSocketTransport @JvmOverloads constructor(url: String, private v
                     "TLS certificate for $target is not trusted; try ws:// or meshtasticd's plain HTTPPort, " +
                         "or pass an HttpClient that trusts the node's certificate"
 
-                else -> "could not reach $target: ${error.message ?: error::class.simpleName}"
+                else -> "could not reach $target: ${error::class.simpleName}"
             }
         }
 
