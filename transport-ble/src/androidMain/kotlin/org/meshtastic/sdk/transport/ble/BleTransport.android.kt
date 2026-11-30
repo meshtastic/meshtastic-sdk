@@ -30,7 +30,9 @@ private const val CONNECTION_PRIORITY_BOOST_MS: Long = 30_000L
  * an unbonded radio gets three 5 s scans 1 s apart, after which `connect()` fails with
  * [org.meshtastic.sdk.MeshtasticException.Transport]. The bond state is read at each connect, and
  * an unreadable one (no `BLUETOOTH_CONNECT`) counts as unbonded. The scan needs `BLUETOOTH_SCAN`
- * on Android 12+ (API 31+), location before that; a scan that cannot run counts as a miss. Pass
+ * on Android 12+ (API 31+), location before that; a scan that cannot run counts as a miss. Each
+ * scan counts against [BleScanQuota]: when Android would silence it, a bonded radio goes straight
+ * to its bonded handle and an unbonded one fails at once with [BleScanQuotaExceededException]. Pass
  * `BleResilience(autoConnectFallback = true)` so a bonded radio that missed its scan can be waited
  * for with Android's `autoConnect`.
  *

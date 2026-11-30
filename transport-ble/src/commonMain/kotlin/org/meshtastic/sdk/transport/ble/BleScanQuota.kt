@@ -40,10 +40,15 @@ public object BleScanQuota {
      * permission), which Android does not count either.
      *
      * @throws BleScanQuotaExceededException when Android would silence the scan; [scan] is not run.
+     * @since 0.6.0
      */
     public suspend fun <T> withScan(scan: suspend () -> T): T = platformScanQuota.withScan(scan)
 
-    /** Time until a scan start is admitted; [Duration.ZERO] when one is admitted now. */
+    /**
+     * Time until a scan start is admitted; [Duration.ZERO] when one is admitted now.
+     *
+     * @since 0.6.0
+     */
     public fun retryAfter(): Duration = platformScanQuota.retryAfter()
 }
 

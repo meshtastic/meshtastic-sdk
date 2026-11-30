@@ -8,8 +8,10 @@
 package org.meshtastic.sdk.transport.ble
 
 import android.content.Context
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The first radio bonded to this phone that is advertising within [windowMs], or `null`.
@@ -20,6 +22,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal suspend fun advertisingBondedRadio(context: Context, windowMs: Long = 15_000L): BondedBleDevice? {
     val bonded = bondedBleDevices(context).associateBy { it.address.uppercase() }
     if (bonded.isEmpty()) return null
+    // Earlier tests in the run may have spent Android's scan quota; a refused scan would throw.
+    delay(BleScanQuota.retryAfter() + 1.seconds)
     val seen = withTimeoutOrNull(windowMs) {
         BleScanner.scan().first { it.address.uppercase() in bonded }
     } ?: return null

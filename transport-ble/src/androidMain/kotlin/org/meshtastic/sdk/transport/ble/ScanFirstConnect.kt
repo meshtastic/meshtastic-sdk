@@ -55,6 +55,18 @@ internal suspend fun <A : Any> locateRadio(
     bonded: Boolean,
     quota: ScanQuota,
     scanOnce: suspend () -> A?,
+): LocatedRadio<A> = try {
+    scanWindows(address, bonded, quota, scanOnce)
+} catch (e: BleScanQuotaExceededException) {
+    if (bonded) LocatedRadio.BondedHandle else throw e
+}
+
+/** The scan windows of [locateRadio]; a quota refusal ends them and propagates. */
+private suspend fun <A : Any> scanWindows(
+    address: String,
+    bonded: Boolean,
+    quota: ScanQuota,
+    scanOnce: suspend () -> A?,
 ): LocatedRadio<A> {
     val attempts = if (bonded) 1 else UNBONDED_SCAN_ATTEMPTS
     var lastFailure: Exception? = null
@@ -63,12 +75,8 @@ internal suspend fun <A : Any> locateRadio(
         try {
             withTimeoutOrNull(ADDRESS_SCAN_WINDOW) { quota.withScan { scanOnce() } }
                 ?.let { return LocatedRadio.Advertised(it) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: BleScanQuotaExceededException) {
-            if (bonded) return LocatedRadio.BondedHandle
-            throw e
         } catch (e: Exception) {
+            if (e is CancellationException || e is BleScanQuotaExceededException) throw e
             lastFailure = e
         }
     }

@@ -439,8 +439,8 @@ Each test gives the transport, steps, expected result, how to verify it, and any
 - **Transport:** BLE (Android)
 - **Pre-req:** a node bonded to the phone, powered and advertising in range; no other app on the phone sharing the test app's UID; the device's `scan_quota_count` and `scan_quota_window_millis` at the AOSP defaults (5 and 30 s).
 - **Steps:**
-  1. Run `./gradlew :transport-ble:connectedAndroidDeviceTest -Pandroid.testInstrumentationRunnerArguments.class=org.meshtastic.sdk.transport.ble.ScanQuotaDeviceTest` (`ScanQuotaDeviceTest`). It finds the radio, waits 32 s so Android's scan history ages out, runs five address-filtered scans through `BleScanQuota.withScan`, a sixth with the model bypassed, and a seventh after `BleScanQuota.retryAfter()`.
-  2. Watch `adb logcat -s BtGatt.ScanController BluetoothLeScanner` during the sixth scan.
+  1. Run `./gradlew :transport-ble:connectedAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=org.meshtastic.sdk.transport.ble.ScanQuotaDeviceTest` (`ScanQuotaDeviceTest`). It finds the radio, waits 32 s so Android's scan history ages out, runs five address-filtered scans through `BleScanQuota.withScan`, a sixth with the model bypassed, and a seventh after `BleScanQuota.retryAfter()`.
+  2. During the sixth scan, watch `adb logcat | grep -i "scanning too frequently"` (logged by the Bluetooth stack's `ScanController` and the app's `BluetoothLeScanner`).
 - **Expected:** the five admitted scans each hear the node within 5 s; the model reports a non-zero `retryAfter()` and the sixth scan hears nothing for 10 s, with "scanning too frequently" in logcat and no `onScanFailed`; after `retryAfter()` the seventh hears the node again. The test skips when no bonded node is advertising.
 
 #### I4: `bondedBleDevices()` lists a paired node and connects to it

@@ -335,14 +335,16 @@ public class BleTransport internal constructor(
                 peripheral.disconnect()
             } catch (_: Exception) { /* idempotent */ }
             throw if (current) {
-                // Unwrapped, so the caller can read retryAfter.
-                e as? BleScanQuotaExceededException
-                    ?: MeshtasticException.Transport("BLE connect to ${identity.forLog()} failed: ${e.message}", e)
+                connectFailure(e)
             } else {
                 CancellationException("BleTransport disconnected during connect", e)
             }
         }
     }
+
+    /** What a failed connect throws; a scan quota refusal stays unwrapped so the caller can read its retryAfter. */
+    private fun connectFailure(e: Exception): Exception = e as? BleScanQuotaExceededException
+        ?: MeshtasticException.Transport("BLE connect to ${identity.forLog()} failed: ${e.message}", e)
 
     /**
      * Publishes [failure] as a recoverable error unless [disconnect] ran since this connect began as
