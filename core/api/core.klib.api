@@ -3080,6 +3080,8 @@ final val org.meshtastic.sdk/xeddsaSignature // org.meshtastic.sdk/xeddsaSignatu
     final fun (org.meshtastic.proto/MeshPacket).<get-xeddsaSignature>(): okio/ByteString? // org.meshtastic.sdk/xeddsaSignature.<get-xeddsaSignature>|<get-xeddsaSignature>@org.meshtastic.proto.MeshPacket(){}[0]
 
 final fun (kotlin.collections/Iterable<org.meshtastic.proto/NodeInfo>).org.meshtastic.sdk/toMeshNodes(kotlin/Int): kotlin.collections/List<org.meshtastic.sdk/MeshNode> // org.meshtastic.sdk/toMeshNodes|toMeshNodes@kotlin.collections.Iterable<org.meshtastic.proto.NodeInfo>(kotlin.Int){}[0]
+final fun (kotlin.collections/List<org.meshtastic.proto/Config>).org.meshtastic.sdk/toLocalConfig(): org.meshtastic.proto/LocalConfig // org.meshtastic.sdk/toLocalConfig|toLocalConfig@kotlin.collections.List<org.meshtastic.proto.Config>(){}[0]
+final fun (kotlin.collections/List<org.meshtastic.proto/ModuleConfig>).org.meshtastic.sdk/toLocalModuleConfig(): org.meshtastic.proto/LocalModuleConfig // org.meshtastic.sdk/toLocalModuleConfig|toLocalModuleConfig@kotlin.collections.List<org.meshtastic.proto.ModuleConfig>(){}[0]
 final fun (kotlin.time/Instant).org.meshtastic.sdk/relativeTo(kotlin.time/Instant = ...): kotlin/String // org.meshtastic.sdk/relativeTo|relativeTo@kotlin.time.Instant(kotlin.time.Instant){}[0]
 final fun (kotlin.time/Instant).org.meshtastic.sdk/toFirmwareSeconds(): kotlin/Int // org.meshtastic.sdk/toFirmwareSeconds|toFirmwareSeconds@kotlin.time.Instant(){}[0]
 final fun (kotlin.time/Instant?).org.meshtastic.sdk/relativeToOrNever(kotlin.time/Instant = ...): kotlin/String // org.meshtastic.sdk/relativeToOrNever|relativeToOrNever@kotlin.time.Instant?(kotlin.time.Instant){}[0]
@@ -3102,6 +3104,8 @@ final fun (org.meshtastic.proto/DeviceConnectionStatus).org.meshtastic.sdk/redac
 final fun (org.meshtastic.proto/DeviceMetrics).org.meshtastic.sdk/toBatteryStatus(): org.meshtastic.sdk/BatteryStatus? // org.meshtastic.sdk/toBatteryStatus|toBatteryStatus@org.meshtastic.proto.DeviceMetrics(){}[0]
 final fun (org.meshtastic.proto/DeviceUIConfig).org.meshtastic.sdk/redacted(): org.meshtastic.proto/DeviceUIConfig // org.meshtastic.sdk/redacted|redacted@org.meshtastic.proto.DeviceUIConfig(){}[0]
 final fun (org.meshtastic.proto/FromRadio).org.meshtastic.sdk/toByteArray(): kotlin/ByteArray // org.meshtastic.sdk/toByteArray|toByteArray@org.meshtastic.proto.FromRadio(){}[0]
+final fun (org.meshtastic.proto/LocalConfig).org.meshtastic.sdk/toConfigSections(): kotlin.collections/List<org.meshtastic.proto/Config> // org.meshtastic.sdk/toConfigSections|toConfigSections@org.meshtastic.proto.LocalConfig(){}[0]
+final fun (org.meshtastic.proto/LocalModuleConfig).org.meshtastic.sdk/toModuleConfigSections(): kotlin.collections/List<org.meshtastic.proto/ModuleConfig> // org.meshtastic.sdk/toModuleConfigSections|toModuleConfigSections@org.meshtastic.proto.LocalModuleConfig(){}[0]
 final fun (org.meshtastic.proto/MeshBeacon).org.meshtastic.sdk/redacted(): org.meshtastic.proto/MeshBeacon // org.meshtastic.sdk/redacted|redacted@org.meshtastic.proto.MeshBeacon(){}[0]
 final fun (org.meshtastic.proto/MeshPacket).org.meshtastic.sdk/asAdminMessage(): org.meshtastic.proto/AdminMessage? // org.meshtastic.sdk/asAdminMessage|asAdminMessage@org.meshtastic.proto.MeshPacket(){}[0]
 final fun (org.meshtastic.proto/MeshPacket).org.meshtastic.sdk/asAlertText(): kotlin/String? // org.meshtastic.sdk/asAlertText|asAlertText@org.meshtastic.proto.MeshPacket(){}[0]

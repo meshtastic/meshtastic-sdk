@@ -107,14 +107,16 @@ public suspend fun RadioClient.exportDeviceProfile(
  *
  * Only fields the profile carries are written; a section that is absent from the profile leaves
  * the device's value alone. Writes run in this order: owner names, device, position, power,
- * network, display, bluetooth and (when [installSecurity]) security config, module configs, the
- * channel set, then LoRa config when it differs from the device's. LoRa config comes from the
- * channel URL's embedded config, else from `config.lora`.
+ * network, display, bluetooth and (when [installSecurity]) security config, the fixed position,
+ * module configs, the channel set, then LoRa config when it differs from the device's. LoRa config
+ * comes from the channel URL's embedded config, else from `config.lora`.
  *
  * - The channel set replaces all eight slots: slot 0 is primary, the rest of the set secondary,
- *   remaining slots disabled.
- * - The fixed position is written after the transaction commits with
- *   [AdminApi.setFixedPosition], because [AdminEdit] has no fixed-position write.
+ *   remaining slots disabled. Secondaries with a blank name and an empty PSK are dropped first, so
+ *   they neither take a slot nor count toward the eight; slot 0 is kept even when blank.
+ * - The fixed position is written with [AdminEdit.setFixedPosition] after the position config,
+ *   which would otherwise reset `fixed_position`. A fixed position whose latitude and longitude
+ *   are both 0 or unset is skipped.
  * - `is_licensed` is never installed; use [enableHamMode] for licensed operation.
  * - `module_config.traffic_management` is not installed.
  * - Ringtone and canned messages are not installed.
@@ -126,8 +128,8 @@ public suspend fun RadioClient.exportDeviceProfile(
  *
  * @return [AdminResult.Failed] with [Routing.Error.BAD_REQUEST], before any write, when the config
  *   bundle has not loaded or the profile's channel URL is malformed or holds no primary channel or
- *   more than eight channels. Otherwise the result of the transaction, or of the fixed-position
- *   write when the transaction succeeded.
+ *   more than eight channels once blank secondaries are dropped. Otherwise the result of the
+ *   transaction.
  * @since 0.3.0
  */
 public suspend fun RadioClient.installDeviceProfile(
@@ -165,17 +167,19 @@ internal fun planProfileInstall(
     val channels = if (channelSet == null) {
         emptyList()
     } else {
-        if (channelSet.settings.isEmpty() || channelSet.settings.size > CHANNEL_SLOTS) return null
+        val settings = channelSet.settings.filterIndexed { index, s ->
+            index == 0 || s.name.isNotBlank() || s.psk.size != 0
+        }
+        if (settings.isEmpty() || settings.size > CHANNEL_SLOTS) return null
         (0 until CHANNEL_SLOTS).map { index ->
             Channel.Builder().also { wb ->
                 wb.index = index
                 wb.role = when {
                     index == 0 -> Channel.Role.PRIMARY
-                    index < channelSet.settings.size -> Channel.Role.SECONDARY
+                    index < settings.size -> Channel.Role.SECONDARY
                     else -> Channel.Role.DISABLED
                 }
-                wb.settings =
-                    channelSet.settings.getOrNull(index) ?: org.meshtastic.proto.ChannelSettings.Builder().build()
+                wb.settings = settings.getOrNull(index) ?: org.meshtastic.proto.ChannelSettings.Builder().build()
             }.build()
         }
     }
@@ -199,22 +203,22 @@ internal fun planProfileInstall(
     } else {
         null
     }
-    return ProfileInstallPlan(owner, configs, modules, channels, lora, profile.fixed_position)
+    val fixedPosition = profile.fixed_position?.takeIf { (it.latitude_i ?: 0) != 0 || (it.longitude_i ?: 0) != 0 }
+    return ProfileInstallPlan(owner, configs, modules, channels, lora, fixedPosition)
 }
 
 internal suspend fun AdminEdit.applyProfilePlan(plan: ProfileInstallPlan) {
     plan.owner?.let { setOwner(it) }
     plan.configs.forEach { setConfig(it) }
+    // Firmware's set_config(position) replaces the whole section, fixed_position included.
+    plan.fixedPosition?.let { setFixedPosition(it) }
     plan.moduleConfigs.forEach { setModuleConfig(it) }
     plan.channels.forEach { setChannel(it) }
     plan.lora?.let { setConfig(it) }
 }
 
-internal suspend fun AdminApi.applyProfilePlan(plan: ProfileInstallPlan): AdminResult<Unit> {
-    val committed = editSettings { applyProfilePlan(plan) }
-    if (committed !is AdminResult.Success) return committed
-    return plan.fixedPosition?.let { setFixedPosition(it) } ?: committed
-}
+internal suspend fun AdminApi.applyProfilePlan(plan: ProfileInstallPlan): AdminResult<Unit> =
+    editSettings { applyProfilePlan(plan) }
 
 internal fun buildDeviceProfile(
     owner: User?,
@@ -259,7 +263,16 @@ internal fun buildDeviceProfile(
     }.build()
 }
 
-internal fun List<Config>.toLocalConfig(): LocalConfig = LocalConfig.Builder().also { wb ->
+/**
+ * Folds these single-section [Config] messages into one [LocalConfig], the shape a [DeviceProfile]
+ * stores.
+ *
+ * A later section of the same kind replaces an earlier one. Sections [LocalConfig] has no field
+ * for (`sessionkey`, `device_ui`) are dropped. The inverse is [LocalConfig.toConfigSections].
+ *
+ * @since 0.6.0
+ */
+public fun List<Config>.toLocalConfig(): LocalConfig = LocalConfig.Builder().also { wb ->
     for (c in this) {
         c.device?.let { wb.device = it }
         c.position?.let { wb.position = it }
@@ -272,7 +285,16 @@ internal fun List<Config>.toLocalConfig(): LocalConfig = LocalConfig.Builder().a
     }
 }.build()
 
-internal fun LocalConfig.toConfigSections(): List<Config> = listOfNotNull(
+/**
+ * Splits this [LocalConfig] into one [Config] per present section, each ready for
+ * [AdminEdit.setConfig].
+ *
+ * Sections come in the order device, position, power, network, display, LoRa, bluetooth,
+ * security; an absent section produces no entry. The inverse is [toLocalConfig].
+ *
+ * @since 0.6.0
+ */
+public fun LocalConfig.toConfigSections(): List<Config> = listOfNotNull(
     device?.let { s -> Config.Builder().also { wb -> wb.device = s }.build() },
     position?.let { s -> Config.Builder().also { wb -> wb.position = s }.build() },
     power?.let { s -> Config.Builder().also { wb -> wb.power = s }.build() },
@@ -283,7 +305,16 @@ internal fun LocalConfig.toConfigSections(): List<Config> = listOfNotNull(
     security?.let { s -> Config.Builder().also { wb -> wb.security = s }.build() },
 )
 
-internal fun List<ModuleConfig>.toLocalModuleConfig(): LocalModuleConfig = LocalModuleConfig.Builder().also { wb ->
+/**
+ * Folds these single-section [ModuleConfig] messages into one [LocalModuleConfig], the shape a
+ * [DeviceProfile] stores.
+ *
+ * A later section of the same kind replaces an earlier one. The inverse is
+ * [LocalModuleConfig.toModuleConfigSections].
+ *
+ * @since 0.6.0
+ */
+public fun List<ModuleConfig>.toLocalModuleConfig(): LocalModuleConfig = LocalModuleConfig.Builder().also { wb ->
     for (m in this) {
         m.mqtt?.let { wb.mqtt = it }
         m.serial?.let { wb.serial = it }
@@ -305,22 +336,34 @@ internal fun List<ModuleConfig>.toLocalModuleConfig(): LocalModuleConfig = Local
     }
 }.build()
 
-internal fun LocalModuleConfig.toModuleConfigSections(): List<ModuleConfig> = listOfNotNull(
-    mqtt?.let { s -> ModuleConfig.Builder().also { wb -> wb.mqtt = s }.build() },
-    serial?.let { s -> ModuleConfig.Builder().also { wb -> wb.serial = s }.build() },
-    external_notification?.let { s -> ModuleConfig.Builder().also { wb -> wb.external_notification = s }.build() },
-    store_forward?.let { s -> ModuleConfig.Builder().also { wb -> wb.store_forward = s }.build() },
-    range_test?.let { s -> ModuleConfig.Builder().also { wb -> wb.range_test = s }.build() },
-    telemetry?.let { s -> ModuleConfig.Builder().also { wb -> wb.telemetry = s }.build() },
-    canned_message?.let { s -> ModuleConfig.Builder().also { wb -> wb.canned_message = s }.build() },
-    audio?.let { s -> ModuleConfig.Builder().also { wb -> wb.audio = s }.build() },
-    remote_hardware?.let { s -> ModuleConfig.Builder().also { wb -> wb.remote_hardware = s }.build() },
-    neighbor_info?.let { s -> ModuleConfig.Builder().also { wb -> wb.neighbor_info = s }.build() },
-    ambient_lighting?.let { s -> ModuleConfig.Builder().also { wb -> wb.ambient_lighting = s }.build() },
-    detection_sensor?.let { s -> ModuleConfig.Builder().also { wb -> wb.detection_sensor = s }.build() },
-    paxcounter?.let { s -> ModuleConfig.Builder().also { wb -> wb.paxcounter = s }.build() },
-    statusmessage?.let { s -> ModuleConfig.Builder().also { wb -> wb.statusmessage = s }.build() },
-    traffic_management?.let { s -> ModuleConfig.Builder().also { wb -> wb.traffic_management = s }.build() },
-    tak?.let { s -> ModuleConfig.Builder().also { wb -> wb.tak = s }.build() },
-    mesh_beacon?.let { s -> ModuleConfig.Builder().also { wb -> wb.mesh_beacon = s }.build() },
+/**
+ * Splits this [LocalModuleConfig] into one [ModuleConfig] per present section, each ready for
+ * [AdminEdit.setModuleConfig].
+ *
+ * Sections come in [LocalModuleConfig] field order; an absent section produces no entry. The
+ * inverse is [toLocalModuleConfig].
+ *
+ * @since 0.6.0
+ */
+public fun LocalModuleConfig.toModuleConfigSections(): List<ModuleConfig> = listOfNotNull(
+    moduleSection(mqtt) { it.mqtt = mqtt },
+    moduleSection(serial) { it.serial = serial },
+    moduleSection(external_notification) { it.external_notification = external_notification },
+    moduleSection(store_forward) { it.store_forward = store_forward },
+    moduleSection(range_test) { it.range_test = range_test },
+    moduleSection(telemetry) { it.telemetry = telemetry },
+    moduleSection(canned_message) { it.canned_message = canned_message },
+    moduleSection(audio) { it.audio = audio },
+    moduleSection(remote_hardware) { it.remote_hardware = remote_hardware },
+    moduleSection(neighbor_info) { it.neighbor_info = neighbor_info },
+    moduleSection(ambient_lighting) { it.ambient_lighting = ambient_lighting },
+    moduleSection(detection_sensor) { it.detection_sensor = detection_sensor },
+    moduleSection(paxcounter) { it.paxcounter = paxcounter },
+    moduleSection(statusmessage) { it.statusmessage = statusmessage },
+    moduleSection(traffic_management) { it.traffic_management = traffic_management },
+    moduleSection(tak) { it.tak = tak },
+    moduleSection(mesh_beacon) { it.mesh_beacon = mesh_beacon },
 )
+
+private fun moduleSection(section: Any?, set: (ModuleConfig.Builder) -> Unit): ModuleConfig? =
+    section?.let { ModuleConfig.Builder().also(set).build() }

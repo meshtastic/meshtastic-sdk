@@ -577,6 +577,10 @@ public final class org/meshtastic/sdk/DeviceProfilesKt {
 	public static synthetic fun exportDeviceProfile$default (Lorg/meshtastic/sdk/RadioClient;ZZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static final fun installDeviceProfile (Lorg/meshtastic/sdk/RadioClient;Lorg/meshtastic/proto/DeviceProfile;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun installDeviceProfile$default (Lorg/meshtastic/sdk/RadioClient;Lorg/meshtastic/proto/DeviceProfile;ZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static final fun toConfigSections (Lorg/meshtastic/proto/LocalConfig;)Ljava/util/List;
+	public static final fun toLocalConfig (Ljava/util/List;)Lorg/meshtastic/proto/LocalConfig;
+	public static final fun toLocalModuleConfig (Ljava/util/List;)Lorg/meshtastic/proto/LocalModuleConfig;
+	public static final fun toModuleConfigSections (Lorg/meshtastic/proto/LocalModuleConfig;)Ljava/util/List;
 }
 
 public abstract interface class org/meshtastic/sdk/DeviceStorage : java/lang/AutoCloseable {
