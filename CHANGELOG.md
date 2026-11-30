@@ -8,6 +8,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-30
+
+### Added
+
+- `WireCodec.encodeFromRadio` and `WireCodec.decodeToRadioFrame` frame and read the radio side of
+  the stream protocol, so mock and replay radios no longer hand-roll the header. `FromRadio.toFrame()`
+  in `meshtastic-sdk-testing` now uses `encodeFromRadio`, which rejects an envelope over 512 bytes.
+- `MeshtasticUrl.parseChannelSet` and `parseSharedContact` are strict parsers for share links. They
+  require the `meshtastic.org` host and the `e` or `v` path, accept the `add=true` fragment and
+  query forms and uppercase links, drop `lora_config` for an add link, and report a
+  `MeshtasticUrlFailure` instead of `null`. `ChannelUrl.parse` and `SharedContactUrl.parse` are
+  unchanged.
+
+### Fixed
+
+- `JvmSerialPorts.byIdPath` returns the lowest `/dev/serial/by-id` link by name when several point at
+  one device, instead of whichever the directory listing returned first.
+
 ## [0.4.0] - 2026-11-29
 
 ### Breaking
