@@ -28,7 +28,7 @@ final class org.meshtastic.sdk.transport.ble/BleResilience { // org.meshtastic.s
     }
 }
 
-final class org.meshtastic.sdk.transport.ble/BleScanQuotaExceededException : org.meshtastic.sdk/MeshtasticException.Transport { // org.meshtastic.sdk.transport.ble/BleScanQuotaExceededException|null[0]
+final class org.meshtastic.sdk.transport.ble/BleScanQuotaExceededException : org.meshtastic.sdk/MeshtasticException.Transport, org.meshtastic.sdk/RetryAfterHint { // org.meshtastic.sdk.transport.ble/BleScanQuotaExceededException|null[0]
     constructor <init>(kotlin.time/Duration) // org.meshtastic.sdk.transport.ble/BleScanQuotaExceededException.<init>|<init>(kotlin.time.Duration){}[0]
 
     final val retryAfter // org.meshtastic.sdk.transport.ble/BleScanQuotaExceededException.retryAfter|{}retryAfter[0]

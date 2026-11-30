@@ -105,6 +105,10 @@ public fun interface RadioTransportProvider {
     public suspend fun open(attempt: Int, cause: MeshtasticException?): RadioTransport
 }
 
+public interface RetryAfterHint {
+    public val retryAfter: Duration
+}
+
 // RadioClient.Builder
 public fun transport(transport: RadioTransport): Builder
 public fun transport(identity: TransportIdentity, provider: RadioTransportProvider): Builder
@@ -118,6 +122,7 @@ Auto-reconnect is on unless the builder receives `AutoReconnectConfig.Disabled` 
 When on, the engine owns reconnecting. A transport drop, a failed first attempt, a handshake timeout, the liveness watchdog, a handshake protocol error, a `sessionEvents` overflow and `FromRadio.rebooted` all end the session (`sessionEvents` emits `Ended` at once) and lead to `Reconnecting(cause, attempt, retryAt)`, then a new session. `connect()` returns at the first `Connected`; once storage is activated it throws only on `Failed` or `disconnect()`, while a storage activation failure throws `StorageUnavailable`, leaves `Disconnected` and is not retried. These end in `ConnectionState.Failed(cause)` and are not retried: a `TransportState.Error` with `recoverable = false` (a WebSocket 4001, 1009 or contested slot among them), `FirmwareTooOld`, `maxAttempts` running out, and `maxHandshakeRecoveries` handshake, liveness, protocol or overflow restarts in a row (the cause is the last of them). `Failed` holds until `connect()` or `disconnect()`.
 
 - The backoff is `initialBackoff × backoffMultiplier^(attempt - 1)`, capped at `maxBackoff`, with `jitter`. `attempt` and `maxAttempts` count from the last session that stayed `Connected` for `stableAfter`, so a radio that crashes right after its handshake keeps backing off; the default `Duration.ZERO` starts over at every `Connected`.
+- A connect that fails with a `RetryAfterHint` (`BleScanQuotaExceededException` is one) waits the larger of the backoff and `retryAfter`, and the refused attempt neither counts toward `maxAttempts` nor advances the backoff. A refused first connect becomes reconnect attempt 1.
 - `retryAt` is when the next attempt starts, from the client's clock, and `null` while an attempt is in flight. `retryNow()` ends a backoff wait and returns `true` when the client was `Reconnecting` with a `retryAt` or `DeviceSleeping` between attempts; otherwise, an attempt in flight included, it returns `false` and changes nothing.
 - `maxHandshakeRecoveries = null` restarts without limit, except three `sessionEvents` overflow restarts in a row. A session that reaches `Connected` and then ends any other way resets the `maxHandshakeRecoveries` count; one that ends in a `sessionEvents` overflow does not, since an overflow usually follows the handshake while the device replays its history.
 

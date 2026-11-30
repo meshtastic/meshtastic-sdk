@@ -12,6 +12,7 @@ import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.update
 import kotlinx.coroutines.CancellationException
 import org.meshtastic.sdk.MeshtasticException
+import org.meshtastic.sdk.RetryAfterHint
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
@@ -61,15 +62,17 @@ public object BleScanQuota {
 }
 
 /**
- * A BLE scan Android would have silenced, refused before it started. Retry after [retryAfter].
+ * A BLE scan Android would have silenced, refused before it started. Retry after [retryAfter];
+ * auto-reconnect waits it out without counting the attempt.
  *
  * @since 0.6.0
  */
-public class BleScanQuotaExceededException(public val retryAfter: Duration) :
+public class BleScanQuotaExceededException(override val retryAfter: Duration) :
     MeshtasticException.Transport(
         "BLE scan refused: Android silences a scan once $ANDROID_SCAN_QUOTA_COUNT scans have stopped within " +
             "$ANDROID_SCAN_QUOTA_WINDOW; retry in $retryAfter",
-    )
+    ),
+    RetryAfterHint
 
 /** Android's default `scan_quota_count` (AOSP `AdapterService.DeviceConfigListener`). */
 internal const val ANDROID_SCAN_QUOTA_COUNT: Int = 5

@@ -37,6 +37,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -371,6 +372,70 @@ class SdkOwnedReconnectTest {
         advanceTimeBy(1_000L)
         drain()
 
+        assertReconnecting(client, attempt = 2, retryInMs = 2_000)
+    }
+
+    @Test
+    fun aRefusedFirstConnectWaitsOutItsRetryAfterAsReconnectAttemptOne() = runTest {
+        val link = ScriptLink("a", mutableListOf(), { currentTime })
+        link.connectError = Refused(10.seconds)
+        val client = buildClient(link, config())
+        val connecting = backgroundScope.async { client.connect() }
+        drain()
+        assertReconnecting(client, attempt = 1, retryInMs = 10_000)
+
+        link.connectError = null
+        advanceTimeBy(9_999L)
+        drain()
+        assertEquals(1, link.connects.size, "no attempt before retryAfter has passed")
+        advanceTimeBy(1L)
+        settle()
+        connecting.await()
+        assertEquals(listOf(0L, 10_000L), link.connects)
+    }
+
+    @Test
+    fun refusalsCountTowardNoAttemptCap() = runTest {
+        val link = ScriptLink("a", mutableListOf(), { currentTime })
+        val client = buildClient(link, config(maxAttempts = 1))
+        client.connect()
+
+        link.connectError = Refused(1.seconds)
+        link.drop()
+        runCurrent()
+        repeat(3) {
+            assertTrue(client.retryNow())
+            drain()
+            assertIs<ConnectionState.Reconnecting>(client.connection.value)
+        }
+        assertEquals(4, link.connects.size, "the first connect and three refusals")
+
+        link.connectError = null
+        assertTrue(client.retryNow())
+        settle()
+        assertEquals(ConnectionState.Connected, client.connection.value)
+    }
+
+    @Test
+    fun refusalsKeepTheBackoffStepAndTheNextRealFailureTakesTheNextOne() = runTest {
+        val link = ScriptLink("a", mutableListOf(), { currentTime })
+        val client = buildClient(link, config())
+        client.connect()
+
+        link.drop()
+        runCurrent()
+        assertReconnecting(client, attempt = 1, retryInMs = 1_000)
+        link.connectError = Refused(100.milliseconds)
+        repeat(2) {
+            advanceTimeBy(1_000L)
+            drain()
+            assertReconnecting(client, attempt = 1, retryInMs = 1_000)
+        }
+
+        link.connectError = null
+        link.failNextConnects = 1
+        advanceTimeBy(1_000L)
+        drain()
         assertReconnecting(client, attempt = 2, retryInMs = 2_000)
     }
 
@@ -821,6 +886,11 @@ class SdkOwnedReconnectTest {
             stateFlow.value = TransportState.Error(cause, recoverable)
         }
     }
+
+    /** A connect the transport refused until [retryAfter], as a BLE scan quota refusal is. */
+    private class Refused(override val retryAfter: Duration) :
+        MeshtasticException.Transport("refused"),
+        RetryAfterHint
 
     private companion object {
         const val SMALL_QUEUE = 4

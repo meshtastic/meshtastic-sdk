@@ -88,6 +88,7 @@ import org.meshtastic.sdk.QueueReceipt
 import org.meshtastic.sdk.RadioSessionEvent
 import org.meshtastic.sdk.RadioTransport
 import org.meshtastic.sdk.RadioTransportProvider
+import org.meshtastic.sdk.RetryAfterHint
 import org.meshtastic.sdk.SendFailure
 import org.meshtastic.sdk.SendState
 import org.meshtastic.sdk.SessionPasskey
@@ -3596,19 +3597,28 @@ internal class MeshEngine(
         sessionReceive?.end()
         frameReaderJob?.cancel()
         val cap = autoReconnectConfig.maxAttempts
+        val retryAfter = (cause as? RetryAfterHint)?.retryAfter
         // A sleep gets attempts outside the cap until its wake bound plus a grace has passed.
         val freeAttempt = inSleepWindow()
-        if (!freeAttempt && cap != null && reconnectAttempt >= cap) {
-            logger.warn(TAG, cause) { "Auto-reconnect attempt cap ($cap) exhausted" }
-            failSession(cause)
-            return
+        when {
+            // A refused attempt counts toward no cap and keeps its backoff step; reconnect attempts number from 1.
+            retryAfter != null -> if (reconnectAttempt + sleepAttempts == 0) reconnectAttempt = 1
+
+            freeAttempt -> sleepAttempts += 1
+
+            cap != null && reconnectAttempt >= cap -> {
+                logger.warn(TAG, cause) { "Auto-reconnect attempt cap ($cap) exhausted" }
+                failSession(cause)
+                return
+            }
+
+            else -> reconnectAttempt += 1
         }
-        if (freeAttempt) sleepAttempts += 1 else reconnectAttempt += 1
         autoReconnectInProgress = true
         resetSessionState()
 
         val attempt = reconnectAttempt + sleepAttempts
-        val backoff = computeBackoff(attempt)
+        val backoff = maxOf(computeBackoff(attempt), retryAfter ?: Duration.ZERO)
         publishState(sleeping ?: ConnectionState.Reconnecting(cause, reconnectAttempt, clock.now() + backoff))
         logger.info(TAG, cause) {
             "Auto-reconnect attempt $attempt scheduled in ${backoff.inWholeMilliseconds} ms"

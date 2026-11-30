@@ -40,11 +40,11 @@ public final class org/meshtastic/sdk/transport/ble/BleScanQuota {
 	public final fun withScan (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
-public final class org/meshtastic/sdk/transport/ble/BleScanQuotaExceededException : org/meshtastic/sdk/MeshtasticException$Transport {
+public final class org/meshtastic/sdk/transport/ble/BleScanQuotaExceededException : org/meshtastic/sdk/MeshtasticException$Transport, org/meshtastic/sdk/RetryAfterHint {
 	public synthetic fun <init> (JLkotlin/jvm/internal/BoxingConstructorMarker;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun <init> (Lkotlin/time/Duration;)V
-	public final fun getRetryAfter ()Lkotlin/time/Duration;
-	public final fun getRetryAfter-UwyO8pc ()J
+	public fun getRetryAfter ()Lkotlin/time/Duration;
+	public fun getRetryAfter-UwyO8pc ()J
 }
 
 public final class org/meshtastic/sdk/transport/ble/BleScanner {

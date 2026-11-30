@@ -26,8 +26,10 @@ import kotlin.time.Duration.Companion.seconds
  *
  * **Backoff formula:** `delay(n) = min(initialBackoff * backoffMultiplier^(n-1), maxBackoff)`
  * then multiplied by `(1 ± jitter * random())`, where `n` counts attempts since the last link that
- * stayed up for [stableAfter]. The supervisor uses [kotlinx.coroutines.delay] so virtual-time test
- * runners (`runTest` / `advanceTimeBy`) drive the schedule deterministically.
+ * stayed up for [stableAfter]. After a failure that is a [RetryAfterHint] the wait is at least its
+ * `retryAfter`, and the refused attempt neither counts toward [maxAttempts] nor advances `n`. The
+ * supervisor uses [kotlinx.coroutines.delay] so virtual-time test runners (`runTest` /
+ * `advanceTimeBy`) drive the schedule deterministically.
  *
  * @property enabled toggle the supervisor entirely. When `false` the engine surfaces a
  *   single [ConnectionState.Disconnected] after a recoverable transport drop; a non-recoverable error
@@ -35,7 +37,8 @@ import kotlin.time.Duration.Companion.seconds
  * @property initialBackoff delay before the first reconnect attempt (default: 1 s).
  * @property maxBackoff hard cap on backoff between successive attempts (default: 60 s).
  * @property maxAttempts upper bound on reconnect attempts since the last stable link; `null` means
- *   retry indefinitely. When the cap is reached the engine reports [ConnectionState.Failed] with the
+ *   retry indefinitely. A connect refused with a [RetryAfterHint] is not counted. When the cap is
+ *   reached the engine reports [ConnectionState.Failed] with the
  *   last cause and stops.
  * @property backoffMultiplier exponential growth factor between attempts (default: `2.0`).
  *   Coerced to `>= 1.0` by the `init` block.
