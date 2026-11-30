@@ -346,21 +346,24 @@ public fun List<ModuleConfig>.toLocalModuleConfig(): LocalModuleConfig = LocalMo
  * @since 0.6.0
  */
 public fun LocalModuleConfig.toModuleConfigSections(): List<ModuleConfig> = listOfNotNull(
-    mqtt?.let { s -> ModuleConfig.Builder().also { wb -> wb.mqtt = s }.build() },
-    serial?.let { s -> ModuleConfig.Builder().also { wb -> wb.serial = s }.build() },
-    external_notification?.let { s -> ModuleConfig.Builder().also { wb -> wb.external_notification = s }.build() },
-    store_forward?.let { s -> ModuleConfig.Builder().also { wb -> wb.store_forward = s }.build() },
-    range_test?.let { s -> ModuleConfig.Builder().also { wb -> wb.range_test = s }.build() },
-    telemetry?.let { s -> ModuleConfig.Builder().also { wb -> wb.telemetry = s }.build() },
-    canned_message?.let { s -> ModuleConfig.Builder().also { wb -> wb.canned_message = s }.build() },
-    audio?.let { s -> ModuleConfig.Builder().also { wb -> wb.audio = s }.build() },
-    remote_hardware?.let { s -> ModuleConfig.Builder().also { wb -> wb.remote_hardware = s }.build() },
-    neighbor_info?.let { s -> ModuleConfig.Builder().also { wb -> wb.neighbor_info = s }.build() },
-    ambient_lighting?.let { s -> ModuleConfig.Builder().also { wb -> wb.ambient_lighting = s }.build() },
-    detection_sensor?.let { s -> ModuleConfig.Builder().also { wb -> wb.detection_sensor = s }.build() },
-    paxcounter?.let { s -> ModuleConfig.Builder().also { wb -> wb.paxcounter = s }.build() },
-    statusmessage?.let { s -> ModuleConfig.Builder().also { wb -> wb.statusmessage = s }.build() },
-    traffic_management?.let { s -> ModuleConfig.Builder().also { wb -> wb.traffic_management = s }.build() },
-    tak?.let { s -> ModuleConfig.Builder().also { wb -> wb.tak = s }.build() },
-    mesh_beacon?.let { s -> ModuleConfig.Builder().also { wb -> wb.mesh_beacon = s }.build() },
+    moduleSection(mqtt) { it.mqtt = mqtt },
+    moduleSection(serial) { it.serial = serial },
+    moduleSection(external_notification) { it.external_notification = external_notification },
+    moduleSection(store_forward) { it.store_forward = store_forward },
+    moduleSection(range_test) { it.range_test = range_test },
+    moduleSection(telemetry) { it.telemetry = telemetry },
+    moduleSection(canned_message) { it.canned_message = canned_message },
+    moduleSection(audio) { it.audio = audio },
+    moduleSection(remote_hardware) { it.remote_hardware = remote_hardware },
+    moduleSection(neighbor_info) { it.neighbor_info = neighbor_info },
+    moduleSection(ambient_lighting) { it.ambient_lighting = ambient_lighting },
+    moduleSection(detection_sensor) { it.detection_sensor = detection_sensor },
+    moduleSection(paxcounter) { it.paxcounter = paxcounter },
+    moduleSection(statusmessage) { it.statusmessage = statusmessage },
+    moduleSection(traffic_management) { it.traffic_management = traffic_management },
+    moduleSection(tak) { it.tak = tak },
+    moduleSection(mesh_beacon) { it.mesh_beacon = mesh_beacon },
 )
+
+private fun moduleSection(section: Any?, set: (ModuleConfig.Builder) -> Unit): ModuleConfig? =
+    section?.let { ModuleConfig.Builder().also(set).build() }

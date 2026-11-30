@@ -16,7 +16,6 @@
     <ID>CyclomaticComplexMethod:CommandDispatcher.kt:CommandDispatcher$fun tryComplete: Boolean</ID>
     <ID>CyclomaticComplexMethod:ConfigBuildersTest.kt:ConfigBuildersTest$@Test fun moduleConfigBuildersWrapExpectedSections</ID>
     <ID>CyclomaticComplexMethod:DeviceProfileTest.kt:DeviceProfileTest$private fun allModules: List&lt;ModuleConfig></ID>
-    <ID>CyclomaticComplexMethod:DeviceProfiles.kt:internal fun LocalModuleConfig.toModuleConfigSections: List&lt;ModuleConfig></ID>
     <ID>CyclomaticComplexMethod:DeviceProfiles.kt:internal fun planProfileInstall: ProfileInstallPlan?</ID>
     <ID>CyclomaticComplexMethod:FileTransferApiTest.kt:FirmwareXModem$fun handle: XModem?</ID>
     <ID>CyclomaticComplexMethod:LoRaFrequency.kt:LoRaFrequency$private fun bandwidthCodeForKHz: Int</ID>
