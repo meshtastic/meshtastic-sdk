@@ -12,6 +12,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import com.juul.kable.Peripheral
 import com.juul.kable.toIdentifier
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -91,13 +92,17 @@ class ScanQuotaReconnectDeviceTest {
             autoReconnect(AutoReconnectConfig(initialBackoff = 1.seconds, maxBackoff = ORDINARY_BACKOFF, jitter = 0.0))
         }
         val observed = mutableListOf<Pair<Long, ConnectionState>>()
+        val connectedRecorded = CompletableDeferred<Unit>()
         val recorder = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         client.connection
-            .onEach { synchronized(observed) { observed += System.currentTimeMillis() to it } }
+            .onEach {
+                synchronized(observed) { observed += System.currentTimeMillis() to it }
+                if (it == ConnectionState.Connected) connectedRecorded.complete(Unit)
+            }
             .launchIn(recorder)
         try {
             withTimeout(CONNECT_WINDOW) { client.connect() }
-            withTimeout(SETTLE) { while (client.connection.value != ConnectionState.Connected) delay(50) }
+            withTimeout(SETTLE) { connectedRecorded.await() }
         } finally {
             recorder.cancel()
             runCatching { client.disconnect() }
