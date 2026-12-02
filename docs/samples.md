@@ -7,7 +7,7 @@ The apps under `samples/` consume `meshtastic-sdk` the way a host app does. They
 | Sample | Target | Demonstrates |
 |---|---|---|
 | [`samples/cli`](#cli) | JVM (TUI and headless) | Bluetooth LE, TCP and serial; the full handshake; a Mosaic dashboard; headless reconnect probes for regression testing; the pre-release conformance sweep |
-| [`samples/parity-app`](#parity-app) | Android, iOS, JVM desktop | One shared Compose Multiplatform UI consuming the SDK over TCP, proving the public surface compiles and renders on all three hosts. SKIE bridges the iOS framework. |
+| [`samples/parity-app`](#parity-app) | Android, iOS, JVM desktop | One shared Compose Multiplatform UI consuming the SDK over TCP, proving the public surface compiles and renders on all three hosts. |
 | [`samples/parity-android-app`](#parity-android-app) | Android | The Android application shell around `parity-app`, which keeps the APK separate from the KMP shared-UI module |
 
 ## `cli`
@@ -47,13 +47,13 @@ A Compose Multiplatform sample with one shared UI on Android, iOS and JVM deskto
 
 The sample is a smoke test for the cross-platform surface, not a transport showcase. TCP avoids Android Bluetooth permissions, iOS Bluetooth entitlements and the pairing dialog, so it runs from a laptop on the same Wi-Fi as a node. The CLI's `probe ble` covers Bluetooth.
 
-`samples/parity-app` builds a `ComposeApp.framework` for `iosArm64` and `iosSimulatorArm64` (Compose Multiplatform publishes no `iosX64`). `iosApp.xcodeproj` consumes it through the standard `embedAndSignAppleFrameworkForXcode` run-script phase. The `meshtastic.ios.framework` convention plugin applies SKIE to `:core`, `:transport-tcp`, `:transport-ble`, `:transport-websocket` and `:storage-sqldelight`, so sealed types, `Flow`s and suspend functions bridge to Swift `enum`, `AsyncSequence` and `async throws`. The SDK publishes no `RadioClient` XCFramework for SwiftPM ([ADR-007](./decisions/007-ios-distribution.md)); the sample shows the KMP-to-Swift surface works end to end.
+`samples/parity-app` builds a `ComposeApp.framework` for `iosArm64` and `iosSimulatorArm64` (Compose Multiplatform publishes no `iosX64`). `iosApp.xcodeproj` consumes it through the standard `embedAndSignAppleFrameworkForXcode` run-script phase. The SDK publishes no `RadioClient` XCFramework for SwiftPM ([ADR-007](./decisions/007-ios-distribution.md)); the sample shows the KMP-to-Swift surface works end to end.
 
 CI checks that:
 
 - The Android APK assembles with `:samples:parity-android-app:assembleDebug`.
 - The iOS framework links with `:samples:parity-app:linkReleaseFrameworkIosSimulatorArm64`.
-- `xcodebuild build` on `iosApp.xcodeproj` succeeds. The SwiftUI shell calls `MainViewControllerKt.MainViewController()`, which proves SKIE generated the bridged surface ([`SwiftIntegrationTests/README.md`](../samples/parity-app/iosApp/SwiftIntegrationTests/README.md)).
+- `xcodebuild build` on `iosApp.xcodeproj` succeeds. The SwiftUI shell calls `MainViewControllerKt.MainViewController()`, which proves the framework's Objective-C export reaches Swift ([`SwiftIntegrationTests/README.md`](../samples/parity-app/iosApp/SwiftIntegrationTests/README.md)).
 
 `:samples:parity-app:run` opens the desktop window.
 

@@ -25,7 +25,7 @@ The web targets are covered in [ADR-017](./decisions/017-web-targets.md).
 - **One byte-string type: `okio.ByteString`.** Wire uses it for proto fields, so SDK types (`Frame`, `SessionPasskey`, the `send(portnum, payload)` overload) use it too. `kotlinx-io` isn't a dependency.
 - **No blocking bridges.** Lifecycle is suspend-only (`connect()`, `disconnect()`). `RadioClient` has no `close()`, because blocking teardown risks an ANR on the Android main thread and a deadlock on the iOS main thread. `withConnection { … }` is the scoped replacement for `use { }`.
 - **Data classes are a deliberate trade.** Event and result types are `data` for structural equality in tests and exhaustive `when`. Treat `copy()` and destructuring of SDK types as conveniences, not contract: they migrate to `@Poko` classes once Poko supports the current Kotlin version ([`roadmap.md`](./roadmap.md)).
-- **Kotlin and Swift first.** Java callers aren't a supported audience. Swift interop goes through SKIE and `@Throws`.
+- **Kotlin and Swift first.** Java callers aren't a supported audience. Swift interop goes through Kotlin/Native's Objective-C export and `@Throws`.
 
 ### Coordinates and the BOM
 

@@ -25,9 +25,6 @@ class IosFrameworkConventionTest {
         )
     }
 
-    @Test
-    fun `applies SKIE`() = assertEquals("true", config.getValue("skie"))
-
     companion object {
         private val dir: File = Files.createTempDirectory("ios-framework-fixture").toFile()
 
@@ -49,7 +46,6 @@ class IosFrameworkConventionTest {
                                 t.binaries.filterIsInstance<Framework>().map { t.name + ":" + it.baseName + ":" + it.isStatic }
                             }
                             println("CFG:frameworks=" + frameworks.joinToString(","))
-                            println("CFG:skie=" + project.pluginManager.hasPlugin("co.touchlab.skie"))
                         }
                     }
                     """,

@@ -25,9 +25,6 @@ dependencies {
     // Power-Assert — convention plugin reads PowerAssertGradleExtension to scope
     // instrumentation to test source sets. Needs runtime classpath.
     implementation(libs.kotlinPowerAssertPlugin)
-    // SKIE — applied by MeshtasticIosFrameworkPlugin to the SDK library modules. Loaded as
-    // implementation so the plugin is on the runtime classpath when applied.
-    implementation(libs.skieGradlePlugin)
     implementation(libs.koverGradlePlugin)
 
     testImplementation(gradleTestKit())
