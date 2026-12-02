@@ -30,7 +30,7 @@ jobs:
   release:
     name: Gate, publish to Maven Central & release
     # Kotlin/Native cross-compiles the Apple klibs from Linux, and nothing in the publish path
-    # needs Xcode: SKIE and the iOS framework only exist in the framework-link path, which Maven
+    # needs Xcode: the iOS framework only exists in the framework-link path, which Maven
     # publishing never enters. Linux cannot run the iOS tests; the green-CI gate covers them.
     runs-on: ubuntu-latest
     timeout-minutes: 120

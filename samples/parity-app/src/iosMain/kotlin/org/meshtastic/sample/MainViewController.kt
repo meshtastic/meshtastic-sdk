@@ -23,7 +23,7 @@ import platform.UIKit.UIViewController
  * Entry point consumed by the SwiftUI host (`ContentView.swift`) via
  * `MainViewControllerKt.MainViewController()`.
  *
- * Function name is intentionally PascalCase: SKIE/Kotlin-Native bridges this directly to the
+ * Function name is intentionally PascalCase: Kotlin/Native bridges this directly to the
  * Swift static method `MainViewControllerKt.MainViewController()`, and Swift convention expects
  * type-like factory names to start with an uppercase letter.
  */

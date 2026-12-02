@@ -149,7 +149,7 @@ jobs:
       - name: Assemble Compose-app iOS framework
         run: ./gradlew :samples:parity-app:linkReleaseFrameworkIosSimulatorArm64
 
-      - name: Compile SwiftUI iosApp shell (SKIE export gate)
+      - name: Compile SwiftUI iosApp shell
         run: |
           xcodebuild \
             -project samples/parity-app/iosApp/iosApp.xcodeproj \

@@ -55,7 +55,6 @@ androidxTestRules           = "1.7.0"
 # --- Publishing / iOS distribution ---
 vanniktechMavenPublish      = "0.37.0"
 kmmBridge                   = "1.2.1"
-skie                        = "0.10.16"          # adds Kotlin 2.4.10 support
 applePrivacyManifests       = "1.0.0"            # App Store ITMS-91053 compliance
 dokka                       = "2.3.0"
 
@@ -122,7 +121,6 @@ agpGradlePlugin             = { module = "com.android.tools.build:gradle",      
 vanniktechMavenPublishPlugin = { module = "com.vanniktech:gradle-maven-publish-plugin",          version.ref = "vanniktechMavenPublish" }
 dokkaGradlePlugin           = { module = "org.jetbrains.dokka:dokka-gradle-plugin",              version.ref = "dokka" }
 kotlinPowerAssertPlugin     = { module = "org.jetbrains.kotlin:kotlin-power-assert",             version.ref = "kotlin" }
-skieGradlePlugin            = { module = "co.touchlab.skie:gradle-plugin",                       version.ref = "skie" }
 koverGradlePlugin           = { module = "org.jetbrains.kotlinx:kover-gradle-plugin",            version.ref = "kover" }
 
 detektComposeRules          = { module = "io.nlopez.compose.rules:detekt",                       version.ref = "detektComposeRules" }
@@ -137,7 +135,6 @@ vanniktechMavenPublish      = { id = "com.vanniktech.maven.publish",            
 androidApplication          = { id = "com.android.application",                                  version.ref = "agp" }
 composeMultiplatform        = { id = "org.jetbrains.compose",                                    version.ref = "composeMultiplatform" }
 kmmBridge                   = { id = "co.touchlab.kmmbridge",                                    version.ref = "kmmBridge" }
-skie                        = { id = "co.touchlab.skie",                                         version.ref = "skie" }
 applePrivacyManifests       = { id = "org.jetbrains.kotlin.apple-privacy-manifests",             version.ref = "applePrivacyManifests" }
 composeCompiler             = { id = "org.jetbrains.kotlin.plugin.compose",                      version.ref = "kotlin" }
 dokka                       = { id = "org.jetbrains.dokka",                                      version.ref = "dokka" }

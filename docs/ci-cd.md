@@ -34,7 +34,7 @@ Eight jobs run in parallel on every PR, merge-queue entry and push to `main`. No
 |---|---|---|
 | `test-jvm` | `./gradlew jvmTest`, then `./gradlew spotlessCheck detekt` | JVM tests, formatting and static analysis, on a JDK `[17, 21]` matrix to prove the JDK 17 bytecode runs |
 | `test-android` | `./gradlew :core:testAndroidHostTest :core:assembleAndroidMain` | Android host tests and assembly for `:core` |
-| `test-ios` | `./gradlew :core:iosSimulatorArm64Test`, then `:samples:parity-app:linkReleaseFrameworkIosSimulatorArm64` and `xcodebuild` on the SwiftUI shell | iOS simulator tests and the SKIE export check (`macos-latest`, caches `~/.konan`) |
+| `test-ios` | `./gradlew :core:iosSimulatorArm64Test`, then `:samples:parity-app:linkReleaseFrameworkIosSimulatorArm64` and `xcodebuild` on the SwiftUI shell | iOS simulator tests and the Swift shell build (`macos-latest`, caches `~/.konan`) |
 | `test-js` | `./gradlew jsNodeTest wasmJsNodeTest` | Kotlin/JS and Kotlin/Wasm builds and `commonTest` under Node.js (`actions/setup-node`) |
 | `api-check` | `./gradlew checkKotlinAbi` | Fails if the public surface differs from the committed `api/` dumps |
 | `arch-consistency` | `./gradlew :core:verifyModuleBoundary detekt` | ADR-008: `:core` dependencies and `ForbiddenImport` rules |
