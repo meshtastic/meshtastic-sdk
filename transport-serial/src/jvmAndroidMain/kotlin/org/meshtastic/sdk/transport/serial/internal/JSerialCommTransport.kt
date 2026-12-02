@@ -172,7 +172,7 @@ internal class JSerialCommTransport(
             throw e
         } catch (e: Exception) {
             // Close channel with cause so engine's frames() collector sees the real error.
-            runCatching { frameChannel.close(e) }
+            val _ = runCatching { frameChannel.close(e) }
         }
     }
 
@@ -190,9 +190,9 @@ internal class JSerialCommTransport(
             if (job != null) withTimeoutOrNull(READER_JOIN_TIMEOUT_MS) { job.join() }
         } finally {
             scope?.cancel()
-            runCatching { input?.close() }
-            runCatching { output?.close() }
-            runCatching { if (port.isOpen) port.closePort() }
+            val _ = runCatching { input?.close() }
+            val _ = runCatching { output?.close() }
+            val _ = runCatching { if (port.isOpen) port.closePort() }
             input = null
             output = null
             frameChannel.close()

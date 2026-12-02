@@ -75,8 +75,8 @@ public class TcpTransport(private val host: String, private val port: Int = 4403
             _state.value = TransportState.Connected
         } catch (e: Exception) {
             _state.value = TransportState.Error(e, recoverable = true)
-            runCatching { socket?.close() }
-            runCatching { selectorManager?.close() }
+            val _ = runCatching { socket?.close() }
+            val _ = runCatching { selectorManager?.close() }
             socket = null
             readChannel = null
             writeChannel = null
@@ -88,8 +88,8 @@ public class TcpTransport(private val host: String, private val port: Int = 4403
     override suspend fun disconnect() {
         withContext(NonCancellable) {
             _state.value = TransportState.Disconnected
-            runCatching { socket?.close() }
-            runCatching { selectorManager?.close() }
+            val _ = runCatching { socket?.close() }
+            val _ = runCatching { selectorManager?.close() }
             socket = null
             readChannel = null
             writeChannel = null

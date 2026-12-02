@@ -72,7 +72,7 @@ class LockdownStatusEventTest {
         assertTrue(events.none { it is MeshEvent.ProtocolWarning })
 
         job.cancel()
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -426,7 +426,7 @@ class LockdownStatusEventTest {
         assertEquals(LockdownStatus.State.DISABLED, event.status.state)
 
         job.cancel()
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     private fun kotlinx.coroutines.test.TestScope.connectedClient(): Pair<FakeRadioTransport, RadioClient> {

@@ -103,7 +103,7 @@ class DisplayMirrorTest {
             runCurrent()
             assertEquals(AdminResult.Success(Unit), deferred.await())
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -136,7 +136,7 @@ class DisplayMirrorTest {
             val sent = transport.outboundPackets().drop(before).mapNotNull(::adminOf)
             assertFalse(sent.any { it.set_display_mirror != null || it.get_display_frame_request != null })
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -167,7 +167,7 @@ class DisplayMirrorTest {
             // Regression: display frames stamped with session 0 instead of the first handshake's id.
             assertEquals(1L, scopedFrames.single().sessionId)
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -185,7 +185,7 @@ class DisplayMirrorTest {
             runCurrent()
             assertTrue(frames.isEmpty())
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -201,7 +201,7 @@ class DisplayMirrorTest {
             runCurrent()
             assertTrue(events.none { it is MeshEvent.ProtocolWarning })
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -228,7 +228,7 @@ class DisplayMirrorTest {
             assertEquals(9, palette.signature)
             assertEquals(1, palette.regions.size)
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -287,7 +287,7 @@ class DisplayMirrorTest {
             runCurrent()
             assertEquals(first, client.displayImage.value)
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 }

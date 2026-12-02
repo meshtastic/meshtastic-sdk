@@ -53,6 +53,6 @@ class RawFromRadioTapTest {
 
         tap.cancel()
         packetJob.cancel()
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 }

@@ -129,7 +129,7 @@ class BrowserRoundTripTest {
         val storage = SqlDelightStorage(driver)
         storage.saveNode(node(1, "keep"))
         val db = MeshDatabase(driver)
-        runCatching {
+        val _ = runCatching {
             db.transaction {
                 db.meshQueries.deleteNode(1L)
                 error("boom")

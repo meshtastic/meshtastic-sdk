@@ -61,8 +61,8 @@ public class JvmTcpDiscovery(private val bindAddress: InetAddress? = null) : Tcp
         jmdns.addServiceListener(type, listener)
 
         awaitClose {
-            runCatching { jmdns.removeServiceListener(type, listener) }
-            runCatching { jmdns.close() }
+            val _ = runCatching { jmdns.removeServiceListener(type, listener) }
+            val _ = runCatching { jmdns.close() }
         }
     }.flowOn(Dispatchers.IO).distinctDiscoveryEvents()
 

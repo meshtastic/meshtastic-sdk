@@ -274,7 +274,7 @@ class FileTransferApiTest {
         assertEquals("/prefs/a.bin", request.buffer.utf8().substringBefore('\u0000'))
         assertNull(client.files.progress.value)
         assertTrue(sentXModem(transport).none { it.control == XModem.Control.CAN })
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -286,7 +286,7 @@ class FileTransferApiTest {
         val op = async { client.files.download("/a") }
         pump(transport, firmware, op)
         assertEquals(FileTransferResult.Success(content), op.await())
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -297,7 +297,7 @@ class FileTransferApiTest {
         pump(transport, FirmwareXModem(), op)
         assertEquals(FileTransferResult.Failure(FileTransferFailure.Refused), op.await())
         assertEquals(1, sentXModem(transport).count { it.control == XModem.Control.STX })
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     private fun requests(transport: FakeRadioTransport) =
@@ -320,7 +320,7 @@ class FileTransferApiTest {
         assertTrue(sentXModem(transport).none { it.control == XModem.Control.CAN })
         runCurrent()
         assertNull(client.files.progress.value)
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -336,7 +336,7 @@ class FileTransferApiTest {
         assertEquals(FileTransferResult.Success(content), op.await())
         assertEquals(2, requests(transport))
         assertTrue(testScheduler.currentTime - started < 1_000)
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -350,7 +350,7 @@ class FileTransferApiTest {
         pump(transport, firmware, op)
         assertEquals(FileTransferResult.Failure(FileTransferFailure.RetriesExhausted), op.await())
         assertEquals(3, requests(transport))
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -378,7 +378,7 @@ class FileTransferApiTest {
         assertEquals(2, requests(transport))
         assertTrue(op.isCancelled)
         assertNull(client.files.progress.value)
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -405,7 +405,7 @@ class FileTransferApiTest {
             assertTrue(rest.mapNotNull { it.value?.bytesTransferred }.all { it <= 225 })
             assertNull(rest.last().value)
         }
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -430,7 +430,7 @@ class FileTransferApiTest {
             }.map { it.seq },
         )
         assertNull(client.files.progress.value)
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -442,7 +442,7 @@ class FileTransferApiTest {
         pump(transport, firmware, op)
         assertEquals(FileTransferResult.Success(Unit), op.await())
         assertEquals(ByteString.EMPTY, firmware.files["/empty"])
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -456,7 +456,7 @@ class FileTransferApiTest {
         assertEquals(FileTransferResult.Failure(FileTransferFailure.Busy), client.files.download("/c"))
         pump(transport, FirmwareXModem(mutableMapOf("/a" to bytesOf(3))), first)
         assertEquals(FileTransferResult.Success(bytesOf(3)), first.await())
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -484,7 +484,7 @@ class FileTransferApiTest {
         val next = async { client.files.upload("/b", bytesOf(1)) }
         pump(transport, firmware, next, from = sentXModem(transport).size)
         assertEquals(FileTransferResult.Success(Unit), next.await())
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -518,7 +518,7 @@ class FileTransferApiTest {
         val next = async { client.files.upload("/c", bytesOf(3)) }
         pump(transport, firmware, next, from = sentXModem(transport).size)
         assertEquals(FileTransferResult.Success(Unit), next.await())
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -537,7 +537,7 @@ class FileTransferApiTest {
         assertTrue(sentXModem(transport).none { it.control == XModem.Control.CAN })
         assertEquals(bytesOf(500), firmware.files["/b"])
         assertEquals(bytesOf(5), firmware.files["/a"])
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -554,7 +554,7 @@ class FileTransferApiTest {
         assertTrue(sentXModem(transport).none { it.control == XModem.Control.CAN })
         assertTrue(firmware.removedByCan.isEmpty())
         assertEquals(bytesOf(5), firmware.files["/b"])
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -578,7 +578,7 @@ class FileTransferApiTest {
         assertEquals(bytesOf(1), firmware.files["/a"])
         assertTrue(firmware.removedByCan.isEmpty())
         assertNull(client.files.progress.value)
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -603,7 +603,7 @@ class FileTransferApiTest {
         assertTrue(!op.isCompleted)
         pump(transport, firmware, op, from = sentXModem(transport).size - 1)
         assertEquals(FileTransferResult.Success(content), op.await())
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -623,7 +623,7 @@ class FileTransferApiTest {
             runCurrent()
         }
         assertEquals(FileTransferResult.Failure(FileTransferFailure.DeviceCancelled), op.await())
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -643,7 +643,7 @@ class FileTransferApiTest {
         assertNull(client.files.progress.value)
         assertTrue(op.isCancelled)
         assertEquals(bytesOf(1000), firmware.files["/a"])
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -657,7 +657,7 @@ class FileTransferApiTest {
         pumpBle(transport, firmware, op, base)
         assertEquals(FileTransferResult.Success(content), op.await())
         assertNoConsecutiveRepeats(transport, base)
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -671,7 +671,7 @@ class FileTransferApiTest {
         pumpBle(transport, firmware, op, base)
         assertEquals(FileTransferResult.Success(content), op.await())
         assertNoConsecutiveRepeats(transport, base)
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -687,7 +687,7 @@ class FileTransferApiTest {
         assertEquals(FileTransferResult.Success(content), op.await())
         assertEquals(3, sentXModem(transport).count { it.control == XModem.Control.NAK })
         assertNoConsecutiveRepeats(transport, base)
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -710,7 +710,7 @@ class FileTransferApiTest {
         assertEquals(2, beats.size)
         assertTrue(beats.all { it.nonce >= 2 })
         assertTrue(beats[0] != beats[1])
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -724,7 +724,7 @@ class FileTransferApiTest {
         pump(transport, firmware, op)
         assertEquals(FileTransferResult.Success(content), op.await())
         assertTrue(sentXModem(transport).none { it.control == XModem.Control.CAN })
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -750,7 +750,7 @@ class FileTransferApiTest {
         val next = async { client.files.download("/a") }
         pump(transport, firmware, next, from = sentXModem(transport).size)
         assertEquals(FileTransferResult.Success(content), next.await())
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     /** Answers like [pump] but also lets virtual time pass, 100 ms at a time, so timeouts fire. [dropReplyTo] indexes host XModem writes. */
@@ -791,7 +791,7 @@ class FileTransferApiTest {
         val elapsed = testScheduler.currentTime - started
         assertTrue(elapsed in 3_000..4_500, "elapsed $elapsed")
         assertEquals(1, sentXModem(transport).count { it.control == XModem.Control.NAK })
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -808,7 +808,7 @@ class FileTransferApiTest {
         assertEquals(2, requests(transport))
         assertTrue(testScheduler.currentTime - started < 6_000)
         assertTrue(sentXModem(transport).none { it.control == XModem.Control.CAN })
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -824,7 +824,7 @@ class FileTransferApiTest {
             listOf(XModem.Control.STX, XModem.Control.ACK, XModem.Control.ACK, XModem.Control.ACK),
             sentXModem(transport).map { it.control },
         )
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -845,7 +845,7 @@ class FileTransferApiTest {
         runCurrent()
         assertNull(client.files.progress.value)
         assertTrue(op.isCancelled)
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -861,7 +861,7 @@ class FileTransferApiTest {
         val second = async { api.download("/next") }
         pump(transport, firmware, second, from = sentXModem(transport).size)
         assertEquals(FileTransferResult.Success(bytesOf(150)), second.await())
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -883,7 +883,7 @@ class FileTransferApiTest {
         assertEquals(XModem.Control.CAN, reply?.control)
         assertTrue(firmware.removedByCan.isEmpty())
         assertEquals(bytesOf(1000), firmware.files["/a"])
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -897,7 +897,7 @@ class FileTransferApiTest {
         runCurrent()
         assertEquals(FileTransferResult.Failure(FileTransferFailure.Timeout), op.await())
         assertEquals(3, requests(transport))
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -926,6 +926,6 @@ class FileTransferApiTest {
         val big = ByteArray(FileTransferApi.MAX_FILE_BYTES + 1).toByteString()
         assertEquals(FileTransferResult.Failure(FileTransferFailure.TooLarge), client.files.upload("/a", big))
         assertTrue(sentXModem(transport).isEmpty())
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 }

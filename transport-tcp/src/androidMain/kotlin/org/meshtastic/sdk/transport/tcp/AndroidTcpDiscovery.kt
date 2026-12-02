@@ -78,7 +78,7 @@ public class AndroidTcpDiscovery(context: Context) : TcpDiscovery {
                 override fun onServiceInfoCallbackUnregistered() = Unit
             }
             infoCallbacks.put(service.serviceName, callback)?.let {
-                runCatching { nsdManager.unregisterServiceInfoCallback(it) }
+                val _ = runCatching { nsdManager.unregisterServiceInfoCallback(it) }
             }
             nsdManager.registerServiceInfoCallback(service, inline, callback)
         }
@@ -105,7 +105,7 @@ public class AndroidTcpDiscovery(context: Context) : TcpDiscovery {
                 if (!isMeshtasticServiceType(serviceInfo.serviceType)) return
                 known.add(serviceInfo.serviceName)
                 if (Build.VERSION.SDK_INT >= API_SERVICE_INFO_CALLBACK) {
-                    runCatching { watch(serviceInfo) }
+                    val _ = runCatching { watch(serviceInfo) }
                 } else {
                     resolveQueue.trySend(serviceInfo)
                 }
@@ -114,7 +114,7 @@ public class AndroidTcpDiscovery(context: Context) : TcpDiscovery {
             override fun onServiceLost(serviceInfo: NsdServiceInfo) {
                 known.remove(serviceInfo.serviceName)
                 infoCallbacks.remove(serviceInfo.serviceName)?.let {
-                    runCatching { nsdManager.unregisterServiceInfoCallback(it) }
+                    val _ = runCatching { nsdManager.unregisterServiceInfoCallback(it) }
                 }
                 trySend(TcpDiscoveryEvent.Lost(serviceInfo.serviceName))
             }
@@ -130,9 +130,9 @@ public class AndroidTcpDiscovery(context: Context) : TcpDiscovery {
 
         awaitClose {
             resolveQueue.close()
-            infoCallbacks.values.forEach { runCatching { nsdManager.unregisterServiceInfoCallback(it) } }
+            infoCallbacks.values.forEach { val _ = runCatching { nsdManager.unregisterServiceInfoCallback(it) } }
             infoCallbacks.clear()
-            runCatching { nsdManager.stopServiceDiscovery(listener) }
+            val _ = runCatching { nsdManager.stopServiceDiscovery(listener) }
         }
     }.distinctDiscoveryEvents()
 }

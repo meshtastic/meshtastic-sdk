@@ -62,7 +62,7 @@ public fun Flow<MeshPacket>.dropDuplicateStoreForwardReplays(window: Int = DEFAU
             if (!seen.add(key)) return
             if (seen.size > window) {
                 val oldest = seen.iterator()
-                oldest.next()
+                val _ = oldest.next()
                 oldest.remove()
             }
         }

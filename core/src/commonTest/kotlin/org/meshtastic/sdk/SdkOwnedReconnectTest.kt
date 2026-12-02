@@ -770,7 +770,7 @@ class SdkOwnedReconnectTest {
             client.disconnect()
         }
 
-        runCatching { client.connect() }
+        val _ = runCatching { client.connect() }
         drain()
 
         val after = states.drop(states.indexOf(ConnectionState.Disconnecting))

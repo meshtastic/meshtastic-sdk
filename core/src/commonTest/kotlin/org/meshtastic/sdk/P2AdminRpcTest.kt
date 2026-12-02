@@ -586,9 +586,9 @@ class P2AdminRpcTest {
         runCurrent()
         runCurrent()
 
-        transport.outboundPackets().drop(outboundBefore)
+        val _ = transport.outboundPackets().drop(outboundBefore)
             .last { adminOf(it)?.set_favorite_node == favoriteNode.raw }
-        transport.outboundPackets().drop(outboundBefore)
+        val _ = transport.outboundPackets().drop(outboundBefore)
             .last { adminOf(it)?.get_config_request == AdminMessage.ConfigType.DEVICE_CONFIG }
         assertTrue(
             transport.outboundPackets().drop(outboundBefore)
