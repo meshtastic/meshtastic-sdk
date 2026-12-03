@@ -132,7 +132,7 @@ class ProtocolLoggingTest {
             .autoSyncTimeOnConnect(false)
             .logger(sink)
             .build()
-        backgroundScope.launch { runCatching { client.connect() } }
+        backgroundScope.launch { val _ = runCatching { client.connect() } }
         runCurrent()
         transport.injectFrame(
             FromRadio.Builder().also {

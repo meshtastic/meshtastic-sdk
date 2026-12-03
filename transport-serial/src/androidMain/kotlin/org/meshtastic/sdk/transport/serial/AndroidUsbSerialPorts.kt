@@ -122,7 +122,7 @@ public object AndroidUsbSerialPorts {
             try {
                 port.open(connection)
             } catch (e: Exception) {
-                runCatching { connection.close() }
+                val _ = runCatching { connection.close() }
                 throw e
             }
             port

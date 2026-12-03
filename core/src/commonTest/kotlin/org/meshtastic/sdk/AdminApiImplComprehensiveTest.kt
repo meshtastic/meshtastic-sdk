@@ -613,7 +613,7 @@ class AdminApiImplComprehensiveTest {
 
             assertEquals(AdminResult.Unauthorized, deferred.await())
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -640,7 +640,7 @@ class AdminApiImplComprehensiveTest {
             assertNotNull(channels)
             assertEquals(channel, channels[3])
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -990,7 +990,7 @@ class AdminApiImplComprehensiveTest {
             assertEquals(AdminResult.Unauthorized, client.admin.enterDfuMode())
             assertEquals(outboundBefore, transport.outboundPackets().size)
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -1028,7 +1028,7 @@ class AdminApiImplComprehensiveTest {
                 transport.outboundPackets().drop(outboundBefore).any { adminOf(it)?.enter_dfu_mode_request == true },
             )
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -1143,7 +1143,7 @@ class AdminApiImplComprehensiveTest {
             assertEquals(AdminResult.Unauthorized, client.admin.setTimeOnly(1_700_000_123))
             assertEquals(outboundBefore, transport.outboundPackets().size)
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -1164,7 +1164,7 @@ class AdminApiImplComprehensiveTest {
             assertFalse(packet.want_ack)
             assertEquals(false, packet.decoded?.want_response)
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -1221,7 +1221,7 @@ class AdminApiImplComprehensiveTest {
 
             assertEquals(AdminResult.Success(expected), deferred.await())
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -1256,7 +1256,7 @@ class AdminApiImplComprehensiveTest {
             runCurrent()
             assertEquals(AdminResult.Success(genuine), deferred.await())
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -1283,7 +1283,7 @@ class AdminApiImplComprehensiveTest {
 
             assertEquals(AdminResult.Success(expected), deferred.await())
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -1341,7 +1341,7 @@ class AdminApiImplComprehensiveTest {
             runCurrent()
             assertEquals(AdminResult.Success(Unit), deferred.await())
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -1364,7 +1364,7 @@ class AdminApiImplComprehensiveTest {
             assertEquals(AdminResult.Timeout, deferred.await())
             assertTrue(transport.outboundPackets().drop(outboundBefore).none { adminOf(it)?.set_config != null })
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -1429,7 +1429,7 @@ class AdminApiImplComprehensiveTest {
             assertTrue(bundle.configs.any { it.device?.role == Config.DeviceConfig.Role.ROUTER })
             assertTrue(bundle.moduleConfigs.any { it.mqtt?.enabled == true })
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -1495,7 +1495,7 @@ class AdminApiImplComprehensiveTest {
             assertTrue(bundle.configs.any { it.device?.role == Config.DeviceConfig.Role.ROUTER })
             assertTrue(bundle.moduleConfigs.any { it.mqtt?.enabled == true })
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -1527,7 +1527,7 @@ class AdminApiImplComprehensiveTest {
                 },
             )
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -1550,7 +1550,7 @@ class AdminApiImplComprehensiveTest {
                 assertIs<AdminResultException.RoutingFailed>(deferred.await().exceptionOrNull()).error,
             )
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -1574,7 +1574,7 @@ class AdminApiImplComprehensiveTest {
 
             assertIs<AdminResultException.Unauthorized>(deferred.await().exceptionOrNull())
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -1608,7 +1608,7 @@ class AdminApiImplComprehensiveTest {
             val result = deferred.await()
             assertIs<AdminResultException.NodeUnreachable>(result.exceptionOrNull())
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -1628,7 +1628,7 @@ class AdminApiImplComprehensiveTest {
 
             assertEquals(AdminResult.Failed(Routing.Error.NO_ROUTE), deferred.await())
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -1652,7 +1652,7 @@ class AdminApiImplComprehensiveTest {
 
             assertEquals(AdminResult.Unauthorized, deferred.await())
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -1683,7 +1683,7 @@ class AdminApiImplComprehensiveTest {
             runCurrent()
             return deferred.await()
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -1720,7 +1720,7 @@ class AdminApiImplComprehensiveTest {
             runCurrent()
             return deferred.await()
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -1745,7 +1745,7 @@ class AdminApiImplComprehensiveTest {
 
             assertEquals(AdminResult.NodeUnreachable, deferred.await())
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -1769,7 +1769,7 @@ class AdminApiImplComprehensiveTest {
 
             assertEquals(AdminResult.NodeUnreachable, deferred.await())
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -1802,7 +1802,7 @@ class AdminApiImplComprehensiveTest {
 
             assertEquals("block failed", deferred.await().exceptionOrNull()?.message)
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -1833,7 +1833,7 @@ class AdminApiImplComprehensiveTest {
 
             assertTrue(runCatching { deferred.await() }.exceptionOrNull() is CancellationException)
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -1864,7 +1864,7 @@ class AdminApiImplComprehensiveTest {
 
             assertEquals(AdminResult.NodeUnreachable, deferred.await())
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -1929,7 +1929,7 @@ class AdminApiImplComprehensiveTest {
 
             assertEquals(expected, deferred.await())
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -1969,7 +1969,7 @@ class AdminApiImplComprehensiveTest {
 
             assertEquals(AdminResult.Success(Unit), deferred.await())
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -2000,7 +2000,7 @@ class AdminApiImplComprehensiveTest {
 
             assertEquals(expected, deferred.await())
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 

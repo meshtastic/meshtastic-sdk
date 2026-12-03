@@ -144,7 +144,7 @@ public class WebSocketTransport @JvmOverloads constructor(url: String, private v
                 try {
                     client.webSocket(endpoint.url) {
                         upgraded.complete(this)
-                        runCatching { closeReason.await() }
+                        val _ = runCatching { closeReason.await() }
                     }
                 } catch (t: Throwable) {
                     upgraded.completeExceptionally(t)
@@ -190,14 +190,14 @@ public class WebSocketTransport @JvmOverloads constructor(url: String, private v
         } catch (e: CancellationException) {
             abandon(gen, TransportState.Disconnected)
             withContext(NonCancellable) {
-                runCatching { opened.cancel() }
+                val _ = runCatching { opened.cancel() }
                 attemptJob.cancel()
             }
             throw e
         }
         if (!installed) {
             withContext(NonCancellable) {
-                runCatching { opened.cancel() }
+                val _ = runCatching { opened.cancel() }
                 attemptJob.cancel()
             }
             throw MeshtasticException.Transport("WebSocket connect was interrupted by disconnect()")
@@ -286,10 +286,10 @@ public class WebSocketTransport @JvmOverloads constructor(url: String, private v
             withTimeoutOrNull(CLOSE_TIMEOUT_MS) {
                 runCatching { open.close(CloseReason(CloseReason.Codes.NORMAL, "")) }
             }
-            runCatching { open.cancel() }
+            val _ = runCatching { open.cancel() }
         }
         jobs[1]?.cancel()
-        client?.let { runCatching { it.close() } }
+        client?.let { val _ = runCatching { it.close() } }
     }
 
     /** Tears down attempt [gen] and publishes [final], unless a newer lifecycle call already owns the state. */

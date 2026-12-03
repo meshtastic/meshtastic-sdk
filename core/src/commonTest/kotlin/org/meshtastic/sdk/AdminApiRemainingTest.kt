@@ -154,7 +154,7 @@ class AdminApiRemainingTest {
                 .any { adminOf(it)?.lockdown_auth != null }
             assertFalse(sentLockdown, "lockdown_auth must not be sent to a remote node")
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -364,7 +364,7 @@ class AdminApiRemainingTest {
                 else -> fail("Expected success but got $result")
             }
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -390,7 +390,7 @@ class AdminApiRemainingTest {
 
             assertEquals(AdminResult.Timeout, deferred.await())
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -421,7 +421,7 @@ class AdminApiRemainingTest {
                 else -> fail("Expected success but got $result")
             }
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -447,7 +447,7 @@ class AdminApiRemainingTest {
 
             assertEquals(AdminResult.Timeout, deferred.await())
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 
@@ -476,7 +476,7 @@ class AdminApiRemainingTest {
                 else -> fail("Expected success but got $result")
             }
         } finally {
-            runCatching { client.disconnect() }
+            val _ = runCatching { client.disconnect() }
         }
     }
 

@@ -189,8 +189,8 @@ class WebSocketTransportTest {
 
     @AfterTest
     fun tearDown() {
-        servers.forEach { runCatching { it() } }
-        clients.forEach { runCatching { it.close() } }
+        servers.forEach { val _ = runCatching { it() } }
+        clients.forEach { val _ = runCatching { it.close() } }
     }
 
     private fun server(handler: suspend DefaultWebSocketServerSession.() -> Unit): TestServer =

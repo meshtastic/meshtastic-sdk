@@ -163,7 +163,7 @@ internal class UsbSerialForAndroidTransport(
             if (job != null) withTimeoutOrNull(READER_JOIN_TIMEOUT_MS) { job.join() }
         } finally {
             scope?.cancel()
-            runCatching { port?.close() }
+            val _ = runCatching { port?.close() }
             port = null
             frameChannel.close()
         }

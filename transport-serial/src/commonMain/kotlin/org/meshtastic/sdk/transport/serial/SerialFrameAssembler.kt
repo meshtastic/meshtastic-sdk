@@ -123,7 +123,9 @@ public class SerialFrameAssembler(private val onFrame: (Frame) -> Unit) {
             val line = textBuf.readUtf8().trimEnd('\r')
             textBuf.clear()
             // A throwing listener must not unwind into the reader loop, where it would close the frame channel.
-            if (line.isNotEmpty() && !oversizeLine) runCatching { listener(line) }
+            if (line.isNotEmpty() && !oversizeLine) {
+                val _ = runCatching { listener(line) }
+            }
             oversizeLine = false
         } else if (textBuf.size < MAX_TEXT_LINE_BYTES) {
             textBuf.writeByte(byte.toInt())

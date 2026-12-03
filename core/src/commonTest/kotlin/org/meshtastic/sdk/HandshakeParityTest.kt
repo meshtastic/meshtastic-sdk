@@ -493,7 +493,7 @@ class HandshakeParityTest {
         val transport = FakeRadioTransport(TransportIdentity("fake:settle-mismatch"), autoQueueStatus = true)
         val client = buildClient(transport, sessionReceive = true) { skipNodeDb() }
         val session = mutableListOf<RadioSessionEvent>()
-        backgroundScope.launch { runCatching { client.sessionEvents.collect { session += it } } }
+        backgroundScope.launch { val _ = runCatching { client.sessionEvents.collect { session += it } } }
         val connectJob = backgroundScope.async { runCatching { client.connect() } }
         client.connection.first { it is ConnectionState.Configuring && it.phase == ConfigPhase.Stage1 }
         transport.completeStage1()

@@ -48,7 +48,7 @@ class QueueAndMqttEventsTest {
             listOf(idle, tracked),
             events.filterIsInstance<MeshEvent.QueueStatusChanged>().map { it.status },
         )
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -65,7 +65,7 @@ class QueueAndMqttEventsTest {
             listOf<MeshEvent>(MeshEvent.MqttConnected, MeshEvent.MqttDisconnected(reason = null)),
             events.mqttEvents(),
         )
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -84,7 +84,7 @@ class QueueAndMqttEventsTest {
             listOf<MeshEvent>(MeshEvent.MqttConnected, MeshEvent.MqttDisconnected(reason = null)),
             events.mqttEvents(),
         )
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -99,7 +99,7 @@ class QueueAndMqttEventsTest {
 
         answerConnectionStatus(transport, client.admin, mqttConnected = true)
         assertEquals(listOf<MeshEvent>(MeshEvent.MqttConnected), events.mqttEvents())
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -111,7 +111,7 @@ class QueueAndMqttEventsTest {
 
         answerConnectionStatus(transport, client.admin, status = DeviceConnectionStatus.Builder().build())
         assertTrue(events.mqttEvents().isEmpty(), "got: ${events.mqttEvents()}")
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     @Test
@@ -132,7 +132,7 @@ class QueueAndMqttEventsTest {
         // The remote response must not seed the local state either.
         answerConnectionStatus(transport, client.admin, mqttConnected = true)
         assertEquals(listOf<MeshEvent>(MeshEvent.MqttConnected), events.mqttEvents())
-        runCatching { client.disconnect() }
+        val _ = runCatching { client.disconnect() }
     }
 
     private suspend fun TestScope.answerConnectionStatus(
