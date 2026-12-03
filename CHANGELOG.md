@@ -8,6 +8,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-03
+
+### Breaking
+
+- Built with Kotlin 2.5.0. Kotlin/Native, JS and Wasm consumers need Kotlin 2.5.0 or later to
+  read the klibs, and JVM code compiled against 0.6.x must be recompiled: Kotlin 2.5 changed the
+  JVM shape of constructors that take a value class such as `Duration`, `AutoReconnectConfig`'s among
+  them.
+
 ## [0.6.0] - 2026-11-30
 
 ### Added
