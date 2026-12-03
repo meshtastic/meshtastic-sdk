@@ -1,6 +1,6 @@
 # ADR 007 — iOS distribution: KMMBridge
 
-**Status:** Accepted; the KMMBridge and SPM publish is not implemented (see the note under Decision)
+**Status:** Accepted; the KMMBridge and SPM publish is not implemented, and SKIE was dropped in #333 (see the notes under Decision)
 **Date:** 2026-04-17
 **Deciders:** SDK leads
 **Supersedes:** none
@@ -31,7 +31,7 @@ Sibling library [`meshtastic/mqtt-client`](https://github.com/meshtastic/mqtt-cl
 - Consumers add the SPM dependency to their Xcode project: `https://github.com/meshtastic/meshtastic-sdk-spm`, pinned to a tag matching this repo's git tag.
 - Apply [SKIE](https://skie.touchlab.co/) (also Touchlab) on top of the iOS targets to improve Swift bridging for sealed classes, suspend functions returning sealed types, `Flow`, default args, and exhaustive `switch`. Pinned in `gradle/libs.versions.toml` and applied by the `meshtastic.ios.framework` convention plugin.
 
-> **Not implemented:** SKIE ships; the rest does not. `MeshtasticIosFrameworkPlugin` gives `:core`, `:transport-ble`, `:transport-tcp`, `:transport-websocket` and `:storage-sqldelight` each a static framework named `MeshtasticSDK` (not `RadioClient`, which would collide with the class under SKIE). There is no aggregator module, KMMBridge is pinned but not applied, no `meshtastic-sdk-spm` package exists, and [`versioning.md`](../versioning.md) records that the XCFramework is not published. iOS consumers take the per-target klibs from Maven Central.
+> **Not implemented:** none of this ships. SKIE was applied until #333 removed it: it only processed the modules' own `MeshtasticSDK` frameworks, which nothing publishes, links or consumes, and it failed configuration on each Kotlin release it did not yet support. `MeshtasticIosFrameworkPlugin` gives `:core`, `:transport-ble`, `:transport-tcp`, `:transport-websocket` and `:storage-sqldelight` each a static framework named `MeshtasticSDK` (not `RadioClient`, which would give the Swift module and its main class the same name). There is no aggregator module, KMMBridge is pinned but not applied, no `meshtastic-sdk-spm` package exists, and [`versioning.md`](../versioning.md) records that the XCFramework is not published. iOS consumers take the per-target klibs from Maven Central.
 
 ### What KMMBridge automates
 
@@ -44,20 +44,20 @@ Sibling library [`meshtastic/mqtt-client`](https://github.com/meshtastic/mqtt-cl
 - `samples/ios-app` consumes the SPM package and compiles via `xcodebuild` on a CI runner.
 - SKIE-export validation: `RadioClient`, `MessageHandle`, `SendState`, `SendFailure`, `MeshEvent`, `NodeChange`, `ConnectionState`, `TransportSpec`, `MeshtasticException`, `AdminResult` each appear in the generated SKIE Swift surface as natural Swift types (sealed types as enums; suspends as `async throws`; `Flow` as `AsyncSequence`). Verified by a Swift integration test against the framework, run as part of the `samples/ios-app` build.
 
-> **Note:** the iOS sample is the SwiftUI shell at `samples/parity-app/iosApp`. CI's SKIE export gate runs `xcodebuild` on it against the Compose app's framework, not an SPM package.
+> **Note:** the iOS sample is the SwiftUI shell at `samples/parity-app/iosApp`. CI's `test-ios` job runs `xcodebuild` on it against the Compose app's framework, not an SPM package, and checks Kotlin/Native's Objective-C export rather than a SKIE surface.
 
 ## Alternatives considered
 
 - **Hand-rolled XCFramework + SPM repo** — rejected. Same outcome with more failure modes during release. KMMBridge is exactly this flow with the sharp edges removed.
 - **CocoaPods.** Rejected. Org direction is SPM; consumer base in 2026 is overwhelmingly SPM.
 - **Both KMMBridge AND CocoaPods.** Rejected unless an adopter actually requests it. Don't ship distribution channels we can't keep healthy.
-- **Skip SKIE; ship raw KMP→Obj-C interop.** Rejected. Sealed hierarchies, suspend-returning-sealed, value classes, and `Flow` all degrade significantly without SKIE; iOS adopters would feel the API is second-class. SKIE is mature, BSD-3-Clause-licensed (GPL-compatible), and is the de-facto standard.
+- **Skip SKIE; ship raw KMP→Obj-C interop.** Rejected. Sealed hierarchies, suspend-returning-sealed, value classes, and `Flow` all degrade significantly without SKIE; iOS adopters would feel the API is second-class. SKIE is mature, BSD-3-Clause-licensed (GPL-compatible), and is the de-facto standard. Reversed by #333 while no XCFramework ships; revisit with the SPM publish.
 
 ## Consequences
 
 - A second repo (`meshtastic-sdk-spm`) under the org, kept in lockstep with releases. KMMBridge owns the lockstep so this is mostly invisible.
 - A new GitHub Packages binary host (or alternative) that consumers' Xcode projects fetch the XCFramework from. Document the host URL in the README iOS section once chosen.
-- `gradle/libs.versions.toml` pins `kmmbridge` and `skie`. Renovate updates both.
+- `gradle/libs.versions.toml` pins `kmmbridge`, which Renovate updates. It pinned `skie` too until #333.
 - The SPM consumer experience matches what `Meshtastic-Apple` already expects, removing one objection to the SDK becoming the eventual protocol layer for that app.
 - Phase 0's `build-logic/convention/` gains an `MeshtasticIosFrameworkPlugin` that wires `Framework { baseName = "RadioClient" }` + KMMBridge config. Phase 3 produces the first downloadable XCFramework; Phase 5 publishes the first SPM-tagged release alongside `0.1.0` Maven coordinates.
 - If KMMBridge is ever abandoned or breaks, falling back to the hand-rolled flow is straightforward: same artifacts, same SPM repo, just manual. Low lock-in.
