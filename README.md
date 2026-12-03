@@ -25,12 +25,14 @@ The SDK has no UI components, navigation or storage policy. [`docs/decisions/000
 
 ## Install
 
+`<version>` is the latest release, shown on the Maven Central badge above.
+
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation("org.meshtastic:sdk-core:0.7.0")
-    implementation("org.meshtastic:sdk-transport-tcp:0.7.0")     // pick a transport
-    implementation("org.meshtastic:sdk-storage-sqldelight:0.7.0") // pick a storage
+    implementation("org.meshtastic:sdk-core:<version>")
+    implementation("org.meshtastic:sdk-transport-tcp:<version>")     // pick a transport
+    implementation("org.meshtastic:sdk-storage-sqldelight:<version>") // pick a storage
 }
 ```
 
@@ -38,7 +40,7 @@ Transport modules: `transport-ble`, `transport-tcp`, `transport-serial` (JVM and
 
 ### Snapshot artifacts
 
-Every push to `main` publishes the patch after the latest release as `-SNAPSHOT` (`0.7.1-SNAPSHOT` after `0.7.0`) to the Sonatype Central snapshot repository:
+Every push to `main` publishes the patch after the latest release as `-SNAPSHOT` (`X.Y.(Z+1)-SNAPSHOT` after release `X.Y.Z`) to the Sonatype Central snapshot repository:
 
 ```kotlin
 // settings.gradle.kts
@@ -53,7 +55,7 @@ dependencyResolutionManagement {
 
 // build.gradle.kts
 dependencies {
-    implementation("org.meshtastic:sdk-core:0.7.1-SNAPSHOT")
+    implementation("org.meshtastic:sdk-core:<next-patch>-SNAPSHOT")
 }
 ```
 
