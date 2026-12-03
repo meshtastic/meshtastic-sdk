@@ -99,7 +99,7 @@ The roadmap artifacts (`sdk-rpc`, `sdk-transport-rpc`, `sdk-host-rpc-server`, `s
 `:bom` is a Maven BOM constraining every artifact in the table to the release version:
 
 ```kotlin
-implementation(platform("org.meshtastic:sdk-bom:0.2.0"))
+implementation(platform("org.meshtastic:sdk-bom:<version>")) // the latest release
 implementation("org.meshtastic:sdk-core")           // version from the BOM
 implementation("org.meshtastic:sdk-transport-ble")  // version from the BOM
 ```

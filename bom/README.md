@@ -6,11 +6,13 @@ All `sdk-*` artifacts are released together from one git tag and tested as a set
 
 ## Usage
 
+`<version>` is the latest release ([Maven Central](https://central.sonatype.com/artifact/org.meshtastic/sdk-bom)).
+
 ### Gradle Kotlin DSL
 
 ```kotlin
 dependencies {
-    implementation(platform("org.meshtastic:sdk-bom:0.2.0"))
+    implementation(platform("org.meshtastic:sdk-bom:<version>"))
 
     implementation("org.meshtastic:sdk-core")
     implementation("org.meshtastic:sdk-transport-tcp")
@@ -24,7 +26,7 @@ dependencies {
 
 ```groovy
 dependencies {
-    implementation platform('org.meshtastic:sdk-bom:0.2.0')
+    implementation platform('org.meshtastic:sdk-bom:<version>')
 
     implementation 'org.meshtastic:sdk-core'
     implementation 'org.meshtastic:sdk-transport-ble'
@@ -42,7 +44,7 @@ dependencies {
     <dependency>
       <groupId>org.meshtastic</groupId>
       <artifactId>sdk-bom</artifactId>
-      <version>0.2.0</version>
+      <version><!-- latest release --></version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>

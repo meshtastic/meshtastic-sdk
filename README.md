@@ -25,22 +25,22 @@ The SDK has no UI components, navigation or storage policy. [`docs/decisions/000
 
 ## Install
 
+`<version>` is the latest release, shown on the Maven Central badge above.
+
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation("org.meshtastic:sdk-core:0.2.0")
-    implementation("org.meshtastic:sdk-transport-tcp:0.2.0")     // pick a transport
-    implementation("org.meshtastic:sdk-storage-sqldelight:0.2.0") // pick a storage
+    implementation("org.meshtastic:sdk-core:<version>")
+    implementation("org.meshtastic:sdk-transport-tcp:<version>")     // pick a transport
+    implementation("org.meshtastic:sdk-storage-sqldelight:<version>") // pick a storage
 }
 ```
 
 Transport modules: `transport-ble`, `transport-tcp`, `transport-serial` (JVM and Android; on Android, jSerialComm or usb-serial-for-android) and `transport-websocket`. Storage: `storage-sqldelight`, `InMemoryStorageProvider` from `core` when nothing has to outlive the process, or your own `StorageProvider`. The `sdk-bom` platform aligns every module version; see [`bom/README.md`](bom/README.md).
 
-API marked `@since 0.3.0` is in snapshots only until 0.3.0 is released. That covers `transport-websocket`, the JS and Wasm klibs, and the discovery APIs.
-
 ### Snapshot artifacts
 
-Every push to `main` publishes the patch after the latest release as `-SNAPSHOT` (`0.2.1-SNAPSHOT` after `0.2.0`) to the Sonatype Central snapshot repository:
+Every push to `main` publishes the patch after the latest release as `-SNAPSHOT` (`X.Y.(Z+1)-SNAPSHOT` after release `X.Y.Z`) to the Sonatype Central snapshot repository:
 
 ```kotlin
 // settings.gradle.kts
@@ -55,7 +55,7 @@ dependencyResolutionManagement {
 
 // build.gradle.kts
 dependencies {
-    implementation("org.meshtastic:sdk-core:0.2.1-SNAPSHOT")
+    implementation("org.meshtastic:sdk-core:<next-patch>-SNAPSHOT")
 }
 ```
 
