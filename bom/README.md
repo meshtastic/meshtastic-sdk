@@ -10,7 +10,7 @@ All `sdk-*` artifacts are released together from one git tag and tested as a set
 
 ```kotlin
 dependencies {
-    implementation(platform("org.meshtastic:sdk-bom:0.2.0"))
+    implementation(platform("org.meshtastic:sdk-bom:0.7.0"))
 
     implementation("org.meshtastic:sdk-core")
     implementation("org.meshtastic:sdk-transport-tcp")
@@ -24,7 +24,7 @@ dependencies {
 
 ```groovy
 dependencies {
-    implementation platform('org.meshtastic:sdk-bom:0.2.0')
+    implementation platform('org.meshtastic:sdk-bom:0.7.0')
 
     implementation 'org.meshtastic:sdk-core'
     implementation 'org.meshtastic:sdk-transport-ble'
@@ -42,7 +42,7 @@ dependencies {
     <dependency>
       <groupId>org.meshtastic</groupId>
       <artifactId>sdk-bom</artifactId>
-      <version>0.2.0</version>
+      <version>0.7.0</version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>
