@@ -16,6 +16,7 @@ plugins {
 android {
     namespace = "org.meshtastic.sample.parity"
     compileSdk = libs.versions.androidCompileSdk.get().toInt()
+    compileSdkMinor = libs.versions.androidCompileSdkMinor.get().toInt()
     defaultConfig {
         applicationId = "org.meshtastic.sample.parity"
         minSdk = libs.versions.androidMinSdk.get().toInt()

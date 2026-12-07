@@ -8,6 +8,7 @@ javaVersion                 = "21"               # toolchain
 jvmTarget                   = "17"               # published bytecode and JDK API level
 androidMinSdk               = "26"
 androidCompileSdk           = "37"
+androidCompileSdkMinor      = "2"                # CMP 1.13 AARs need 37.1+
 androidTargetSdk            = "37"
 
 # --- Coroutines / IO / time ---
