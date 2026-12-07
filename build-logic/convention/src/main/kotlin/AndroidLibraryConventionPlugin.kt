@@ -23,7 +23,12 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
             extensions.configure<KotlinMultiplatformExtension> {
                 extensions.configure<KotlinMultiplatformAndroidLibraryExtension> {
                     namespace = "org.meshtastic.sdk.${project.name.replace("-", ".")}"
-                    compileSdk = libs.findVersion("androidCompileSdk").get().requiredVersion.toInt()
+                    val compileSdkMinor = libs.findVersion("androidCompileSdkMinor").get().requiredVersion.toInt()
+                    compileSdk {
+                        version = release(libs.findVersion("androidCompileSdk").get().requiredVersion.toInt()) {
+                            minorApiLevel = compileSdkMinor
+                        }
+                    }
                     minSdk = libs.findVersion("androidMinSdk").get().requiredVersion.toInt()
                     withHostTest {}
                     val consumerRules = project.file("consumer-rules.pro")

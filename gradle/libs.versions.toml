@@ -8,6 +8,7 @@ javaVersion                 = "21"               # toolchain
 jvmTarget                   = "17"               # published bytecode and JDK API level
 androidMinSdk               = "26"
 androidCompileSdk           = "37"
+androidCompileSdkMinor      = "2"                # CMP 1.13 AARs need 37.1+
 androidTargetSdk            = "37"
 
 # --- Coroutines / IO / time ---
@@ -38,7 +39,7 @@ clikt                       = "5.2.1"
 mcpKotlinSdk                = "0.16.0"           # samples/cli `mcp` subcommand only
 
 # --- Compose Multiplatform (samples/parity-app) ---
-composeMultiplatform        = "1.12.2"
+composeMultiplatform        = "1.13.0"
 androidxActivityCompose     = "1.13.0"
 androidxLifecycleCompose    = "2.11.0"
 
