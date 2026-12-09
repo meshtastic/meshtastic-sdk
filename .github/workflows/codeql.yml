@@ -31,13 +31,11 @@ jobs:
         include:
           - language: actions
             build-mode: none
-          # Kotlin needs a traced build: with build-mode none the extractor sees no
-          # compilation and finalize fails with "could not process any code".
-          # No CodeQL release reads Kotlin 2.5 yet (support landed after 2.27.6); the nightly
-          # bundle does. Back to the linked bundle once a release supports it.
-          - language: java-kotlin
-            build-mode: manual
-            tools: nightly
+          # java-kotlin is off until a CodeQL release reads Kotlin 2.5 (github/codeql#23167):
+          # every bundle, nightly included, refuses it. Restore this entry then; Kotlin
+          # needs a traced build, since build-mode none extracts nothing.
+          #   - language: java-kotlin
+          #     build-mode: manual
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,7 +54,7 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
-          tools: ${{ matrix.tools || 'linked' }}
+          tools: linked
 
       - name: Build (java-kotlin)
         if: matrix.language == 'java-kotlin'
