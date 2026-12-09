@@ -13,43 +13,50 @@ import com.juul.kable.ScannerBuilder
 import kotlin.time.Duration
 
 /**
- * What the host application contributes to a [KableFirmwareLink]: how its Kable scanners and peripherals are built, and
- * what it records about the connection that is open. The host owns one Kable setup, including its thread pool, so the
+ * What the host application contributes to the firmware updater's Kable link: how its Kable scanners and peripherals are built, and
+ * what it records about the connection that is open. Implement it once and pass it to [createKableFirmwareUpdater]. The host owns one Kable setup, including its thread pool, so the
  * link takes it from here rather than building a second.
  */
-internal interface KableLinkSetup {
+public interface KableLinkSetup {
     /** Applies the host's scanner options and Kable logging to [builder]. */
-    fun configureScanner(builder: ScannerBuilder)
+    public fun configureScanner(builder: ScannerBuilder)
 
     /**
      * Applies the host's peripheral options, Kable logging and observation-failure handling to [builder]. [autoConnect]
      * is read when Kable connects, so the link can switch a peripheral from a direct connect to `autoConnect`.
      */
-    fun configurePeripheral(builder: PeripheralBuilder, address: String, autoConnect: () -> Boolean)
+    public fun configurePeripheral(builder: PeripheralBuilder, address: String, autoConnect: () -> Boolean)
 
     /** A connection took ownership of [peripheral], which is connecting to [address]. */
-    fun connectionOpened(peripheral: Peripheral, address: String)
+    public fun connectionOpened(peripheral: Peripheral, address: String)
 
     /** A connection released [peripheral]. A host that tracks a current peripheral clears it only if it is this one. */
-    fun connectionClosed(peripheral: Peripheral)
+    public fun connectionClosed(peripheral: Peripheral)
 
     /**
-     * The failure to carry as the cause of the
-     * [FirmwareScanStartException][org.meshtastic.sdk.firmwareupdate.link.FirmwareScanStartException] for a scan that
-     * could not start. A host returns its own typed exception wrapping [cause], so its error reporting recognizes the
-     * failure.
+     * The failure to carry as the cause of the scan-start failure the update reports for a scan that could not start.
+     * A host returns its own typed exception wrapping [cause], so its error reporting recognizes the failure.
      */
-    fun scanStartCause(reason: ScanStartReason, cause: Throwable, retryAfter: Duration?): Throwable
+    public fun scanStartCause(reason: ScanStartReason, cause: Throwable, retryAfter: Duration?): Throwable
 
     /** [error] as the host's "this device has no Bluetooth LE" failure, or `null` when the host has no such type. */
-    fun bluetoothUnsupported(error: IllegalStateException): Throwable?
+    public fun bluetoothUnsupported(error: IllegalStateException): Throwable?
 }
 
 /** Why a scan could not start. */
-internal enum class ScanStartReason {
+public enum class ScanStartReason {
+    /** The platform refused to register the scan application. */
     ApplicationRegistrationFailed,
+
+    /** The scan permission is not granted. */
     MissingScanPermission,
+
+    /** The platform's scan-start quota is spent. */
     ScanningTooFrequently,
+
+    /** Bluetooth is switched off. */
     BluetoothDisabled,
+
+    /** Location services are off, which the platform needs for scanning. */
     LocationServicesDisabled,
 }

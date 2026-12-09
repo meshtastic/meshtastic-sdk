@@ -8,16 +8,25 @@
 package org.meshtastic.sdk.firmwareupdate
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import okio.ByteString
+import okio.ByteString.Companion.toByteString
+import org.meshtastic.proto.AdminMessage
 import org.meshtastic.proto.ClientNotification
+import org.meshtastic.proto.OTAMode
+import org.meshtastic.sdk.AdminResult
 import org.meshtastic.sdk.LogSink
 import org.meshtastic.sdk.firmwareupdate.link.FirmwareLink
 
@@ -176,27 +185,28 @@ internal class Esp32OtaUpdateHandler(
         val sha256Hash = FirmwareHashUtil.bytesToHex(sha256Bytes)
         log.i(TAG) { "ESP32 OTA: Firmware hash: $sha256Hash (${firmwareBytes.size} bytes)" }
 
-        val continueToOtaTransport = meshLink.withOtaPreflight {
-            coroutineScope {
-                // Subscribe before the request so the firmware's answer cannot arrive unobserved.
-                val inbox = Channel<ClientNotification>(Channel.UNLIMITED)
-                val subscription =
-                    launch(start = CoroutineStart.UNDISPATCHED) { meshLink.notifications.collect { inbox.send(it) } }
-                try {
-                    triggerRebootOta(rebootMode, sha256Bytes)
+        val continueToOtaTransport = coroutineScope {
+            // Subscribe before the request so the firmware's answer cannot arrive unobserved.
+            val inbox = Channel<ClientNotification>(Channel.UNLIMITED)
+            val subscription =
+                launch(start = CoroutineStart.UNDISPATCHED) { meshLink.notifications.collect { inbox.send(it) } }
+            var request: Job? = null
+            try {
+                val requestRefused = CompletableDeferred<AdminResult<Unit>>()
+                request = triggerRebootOta(rebootMode, sha256Bytes, requestRefused)
 
-                    // Step 3: Preflight — wait for the firmware to confirm OTA entry BEFORE tearing down the mesh
-                    // transport. The mesh ACK only confirms packet delivery; it does NOT mean the device's OTA
-                    // loader supports the requested transport. The firmware surfaces loader-capability failures
-                    // as a meshtastic.ClientNotification warning ("OTA Loader does not support <mode>", etc.)
-                    // emitted before its scheduled reboot, so we race that signal against a bounded timeout. On
-                    // rejection we fail fast and leave the mesh connection intact. On timeout we preserve legacy
-                    // behavior by releasing the mesh transport and trying the OTA path; older firmware may be
-                    // silent.
-                    runOtaPreflight(rebootMode, inbox, onEvent).continueToOtaTransport
-                } finally {
-                    subscription.cancel()
-                }
+                // Step 3: Preflight — wait for the firmware to confirm OTA entry BEFORE tearing down the mesh
+                // transport. The mesh ACK only confirms packet delivery; it does NOT mean the device's OTA
+                // loader supports the requested transport. The firmware surfaces loader-capability failures
+                // as a meshtastic.ClientNotification warning ("OTA Loader does not support <mode>", etc.)
+                // emitted before its scheduled reboot, so we race that signal against a bounded timeout. On
+                // rejection we fail fast and leave the mesh connection intact. On timeout we preserve legacy
+                // behavior by releasing the mesh transport and trying the OTA path; older firmware may be
+                // silent.
+                runOtaPreflight(rebootMode, inbox, requestRefused, onEvent).continueToOtaTransport
+            } finally {
+                request?.cancel()
+                subscription.cancel()
             }
         }
         if (!continueToOtaTransport) return
@@ -217,9 +227,33 @@ internal class Esp32OtaUpdateHandler(
         }
     }
 
-    private suspend fun triggerRebootOta(mode: Int, hash: ByteArray?) {
+    /**
+     * Sends the OTA request without waiting for its result, so the confirmation wait starts at once. A result that is
+     * neither success nor [AdminResult.Timeout] completes [requestRefused].
+     */
+    private fun CoroutineScope.triggerRebootOta(
+        mode: Int,
+        hash: ByteArray?,
+        requestRefused: CompletableDeferred<AdminResult<Unit>>,
+    ): Job {
         log.i(TAG) { "ESP32 OTA: Triggering reboot OTA mode $mode with hash" }
-        meshLink.requestOtaReboot(mode, hash)
+        val event =
+            AdminMessage.OTAEvent.Builder()
+                .also { wb ->
+                    wb.reboot_ota_mode = OTAMode.fromValue(mode) ?: OTAMode.NO_REBOOT_OTA
+                    wb.ota_hash = hash?.toByteString() ?: ByteString.EMPTY
+                }
+                .build()
+        return launch {
+            when (val result = meshLink.requestOta(event)) {
+                is AdminResult.Success -> Unit
+
+                // A radio that reboots may never acknowledge, so only its notification or the preflight bound decides.
+                is AdminResult.Timeout -> log.w(TAG) { "ESP32 OTA: OTA request was not acknowledged in time" }
+
+                else -> requestRefused.complete(result)
+            }
+        }
     }
 
     /** Disconnect the mesh service BLE connection to free up the GATT for OTA. */
@@ -430,30 +464,33 @@ internal class Esp32OtaUpdateHandler(
     private suspend fun runOtaPreflight(
         rebootMode: Int,
         notifications: ReceiveChannel<ClientNotification>,
+        requestRefused: CompletableDeferred<AdminResult<Unit>>,
         onEvent: (UpdateEvent) -> Unit,
-    ): OtaPreflightResult =
-        when (val preflight = awaitOtaConfirmation(environment.otaPreflightTimeoutMs, rebootMode, notifications)) {
-            is OtaPreflightResult.Confirmed -> {
-                log.i(TAG) { "ESP32 OTA: Preflight confirmed; releasing mesh transport for OTA" }
-                releaseMeshTransportForOta()
-                preflight
-            }
-
-            is OtaPreflightResult.Rejected -> {
-                log.w(TAG) { "ESP32 OTA: Firmware rejected OTA entry (${preflight.message}); mesh transport preserved" }
-                onEvent(UpdateEvent.Failed(UpdateFailure.DeviceRefused(preflight.message)))
-                preflight
-            }
-
-            is OtaPreflightResult.LegacyFallback -> {
-                log.w(TAG) {
-                    "ESP32 OTA: No firmware confirmation within ${environment.otaPreflightTimeoutMs}ms; " +
-                        "using legacy OTA reconnect"
-                }
-                releaseMeshTransportForOta()
-                preflight
-            }
+    ): OtaPreflightResult = when (
+        val preflight =
+            awaitOtaConfirmation(environment.otaPreflightTimeoutMs, rebootMode, notifications, requestRefused)
+    ) {
+        is OtaPreflightResult.Confirmed -> {
+            log.i(TAG) { "ESP32 OTA: Preflight confirmed; releasing mesh transport for OTA" }
+            releaseMeshTransportForOta()
+            preflight
         }
+
+        is OtaPreflightResult.Rejected -> {
+            log.w(TAG) { "ESP32 OTA: Firmware rejected OTA entry (${preflight.message}); mesh transport preserved" }
+            onEvent(UpdateEvent.Failed(UpdateFailure.DeviceRefused(preflight.message)))
+            preflight
+        }
+
+        is OtaPreflightResult.LegacyFallback -> {
+            log.w(TAG) {
+                "ESP32 OTA: No firmware confirmation within ${environment.otaPreflightTimeoutMs}ms; " +
+                    "using legacy OTA reconnect"
+            }
+            releaseMeshTransportForOta()
+            preflight
+        }
+    }
 
     private suspend fun releaseMeshTransportForOta() {
         disconnectMeshService()
@@ -469,16 +506,22 @@ internal class Esp32OtaUpdateHandler(
         timeoutMs: Long,
         rebootMode: Int,
         notifications: ReceiveChannel<ClientNotification>,
+        requestRefused: CompletableDeferred<AdminResult<Unit>>,
     ): OtaPreflightResult {
         val modeName = otaModeName(rebootMode)
+        var refused: AdminResult<Unit>? = null
         val matched =
             withTimeoutOrNull(timeoutMs) {
                 var match: ClientNotification? = null
-                while (match == null) {
-                    match = notifications.receive().takeIf { it.isOtaStatusNotification() }
+                while (match == null && refused == null) {
+                    select<Unit> {
+                        notifications.onReceive { if (it.isOtaStatusNotification()) match = it }
+                        requestRefused.onAwait { refused = it }
+                    }
                 }
                 match
             }
+        refused?.let { return OtaPreflightResult.Rejected("The radio did not accept the OTA request ($it)") }
         matched ?: return OtaPreflightResult.LegacyFallback
 
         return when {

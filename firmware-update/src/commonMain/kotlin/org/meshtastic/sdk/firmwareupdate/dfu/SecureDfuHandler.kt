@@ -497,7 +497,13 @@ internal class SecureDfuHandler(
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             log.e(TAG, e) { if (job is DfuJob.BootloaderUpgrade) "Bootloader DFU: failed" else "DFU: update failed" }
             val notInUpdateMode = job is DfuJob.Application && run.neverInUpdateMode
-            onEvent(e.toFailedEvent(writeStarted = run.writeStarted).copy(notInUpdateMode = notInUpdateMode))
+            onEvent(
+                e.toFailedEvent(
+                    writeStarted = run.writeStarted,
+                    triggered = run.triggered,
+                    notInUpdateMode = notInUpdateMode,
+                ),
+            )
         } finally {
             // Before a session connects there is no cleanup to send the RESET, so a cancel would leave the device
             // waiting out its bootloader's own timeout.

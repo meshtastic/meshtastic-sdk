@@ -11,7 +11,7 @@ package org.meshtastic.sdk.firmwareupdate.dfu
 internal class BootloaderUpgradeImages(val bootloader: DfuZipPackage, val application: DfuZipPackage)
 
 /**
- * The bootloader a [DfuJob.BootloaderUpgrade] installs, and what the running bootloader must report before it is
+ * The bootloader a bootloader upgrade installs, and what the running bootloader must report before it is
  * written.
  *
  * @property bleModel The board's own `BLEDIS_MODEL`.
@@ -21,12 +21,12 @@ internal class BootloaderUpgradeImages(val bootloader: DfuZipPackage, val applic
  * @property version The package's release tag.
  * @property plainVersion [version] as an ordered version, or null when the tag is not a plain `x.y.z`.
  */
-internal class BootloaderTarget(
-    val bleModel: String,
-    val acceptedModels: Set<String>,
-    val softDevice: String,
-    val version: String,
-    val plainVersion: KotlinVersion?,
+public class BootloaderTarget(
+    public val bleModel: String,
+    public val acceptedModels: Set<String>,
+    public val softDevice: String,
+    public val version: String,
+    public val plainVersion: KotlinVersion?,
 )
 
 /** What one nRF52 DFU run installs. */
