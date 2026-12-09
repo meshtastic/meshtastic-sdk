@@ -52,6 +52,8 @@ include(":transport-ble")
 include(":transport-serial")
 // WebSocket transport for firmware's WebSocket phone API (Ktor client).
 include(":transport-websocket")
+// Firmware update engine over BLE (not a RadioTransport).
+include(":firmware-update")
 // Bill-of-Materials: pins all radio-client-* artifacts to one version.
 include(":bom")
 

@@ -136,6 +136,7 @@ val libraryModules =
         "transport-tcp",
         "transport-serial",
         "transport-websocket",
+        "firmware-update",
         "storage-sqldelight",
         "testing",
     )

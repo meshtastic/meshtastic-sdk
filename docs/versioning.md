@@ -87,6 +87,7 @@ How a release is cut, which secrets it uses and which gates it runs are in [`REL
 | `org.meshtastic:sdk-transport-tcp` | `:transport-tcp` |
 | `org.meshtastic:sdk-transport-serial` | `:transport-serial` (JVM through jSerialComm; Android through jSerialComm or usb-serial-for-android) |
 | `org.meshtastic:sdk-transport-websocket` | `:transport-websocket` |
+| `org.meshtastic:sdk-firmware-update` | `:firmware-update` |
 | `org.meshtastic:sdk-storage-sqldelight` | `:storage-sqldelight` |
 | `org.meshtastic:sdk-testing` | `:testing` |
 

@@ -1,0 +1,4 @@
+public final class org/meshtastic/sdk/firmwareupdate/FirmwareUpdate {
+	public static final field INSTANCE Lorg/meshtastic/sdk/firmwareupdate/FirmwareUpdate;
+}
+
