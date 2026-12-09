@@ -8,6 +8,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-09
+
+### Added
+
+- `sdk-firmware-update` (`:firmware-update`) is a new module that updates a radio's firmware.
+  `FirmwareUpdater.update(image, address, mesh)` returns a `Flow<UpdateEvent>` of phases,
+  `Progress` and a final `Completed` or `Failed`. `FirmwareImage` carries the bytes (`Esp32`,
+  `NordicApplication`, `NordicBootloaderUpgrade`), and `MeshLink` lets the updater ask the radio
+  to reboot into its loader and drop the mesh connection, which the caller rebuilds afterward;
+  `RadioClientMeshLink` adapts a `RadioClient`. A `Failed` event
+  reports `writeStarted` and `leftInLoader` as separate facts, and a refused OTA request ends with
+  `UpdateFailure.DeviceRefused`. `createKableFirmwareUpdater(setup, ioDispatcher)` builds an updater
+  over Kable BLE for ESP32 (BLE and Wi-Fi OTA) and nRF52 (Legacy and Secure DFU). Android, iOS and
+  JVM update; web gets an updater that refuses every update. `firmwareSha256Hex` and
+  `firmwareMd5Hex` hash an image. `sdk-bom` aligns the module.
+
+### Changed
+
+- Kable 0.46.1.
+
+### Fixed
+
+- Nordic DFU on desktop JVM and Linux retries the buttonless trigger's connect, resolves a raw
+  MAC by scan, and verifies the bootloader by its DFU Revision read instead of taking the first
+  scan hit, so an update no longer runs against the radio's own application. A failed trigger whose application
+  still answers ends with `notInUpdateMode` true and `leftInLoader` false. Apple platforms accept the bootloader by its
+  `*_DFU` name. Every DFU and ESP32 OTA GATT write is bounded at 5 seconds and fails the write; a
+  DFU upload retries on a fresh session, and an ESP32 BLE write timeout ends the update with
+  `Failed`.
+
 ## [0.7.0] - 2026-12-03
 
 ### Breaking
