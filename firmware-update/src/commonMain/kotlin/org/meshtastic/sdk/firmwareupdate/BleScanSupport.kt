@@ -26,6 +26,7 @@ import org.meshtastic.sdk.firmwareupdate.link.LinkConnection
 import org.meshtastic.sdk.firmwareupdate.link.LinkPeripheral
 import org.meshtastic.sdk.firmwareupdate.link.LinkState
 import org.meshtastic.sdk.firmwareupdate.link.bootloaderAddress
+import org.meshtastic.sdk.firmwareupdate.link.isColonMac
 import org.meshtastic.sdk.firmwareupdate.link.normalizeAddress
 import kotlin.time.Duration
 
@@ -58,8 +59,23 @@ internal fun LinkPeripheral.isAtAny(addresses: Set<String>): Boolean = normalize
 internal fun LinkPeripheral.isBootloaderOf(target: String): Boolean {
     val own = normalizeAddress(target)
     val seen = normalizeAddress(address)
-    return seen == calculateMacPlusOne(own) || (seen == own && name?.endsWith("DFU", ignoreCase = true) == true)
+    return if (isColonMac(own)) {
+        seen == calculateMacPlusOne(own) || (seen == own && hasDfuName())
+    } else {
+        // A platform that identifies peripherals by a per-host id (CoreBluetooth) gives the bootloader a new id, so
+        // only its name tells it from the application.
+        hasDfuName()
+    }
 }
+
+private fun LinkPeripheral.hasDfuName(): Boolean = name?.endsWith("DFU", ignoreCase = true) == true
+
+/**
+ * True when this device may be the update-mode device of the radio at [target]: at one of [addresses] for a MAC target,
+ * and for a platform-identifier target, which the bootloader does not keep, one whose name marks it a bootloader.
+ */
+internal fun LinkPeripheral.isUpdateModeCandidateOf(target: String, addresses: Set<String>): Boolean =
+    if (isColonMac(target)) isAtAny(addresses) else isBootloaderOf(target)
 
 /**
  * Scans like [scanForBleDevice] but collects every device [accept] takes instead of the first, since a platform can

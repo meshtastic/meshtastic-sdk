@@ -25,8 +25,8 @@ import org.meshtastic.sdk.firmwareupdate.UpdateFailure
 import org.meshtastic.sdk.firmwareupdate.UploadImage
 import org.meshtastic.sdk.firmwareupdate.e
 import org.meshtastic.sdk.firmwareupdate.i
-import org.meshtastic.sdk.firmwareupdate.isAtAny
 import org.meshtastic.sdk.firmwareupdate.isBootloaderOf
+import org.meshtastic.sdk.firmwareupdate.isUpdateModeCandidateOf
 import org.meshtastic.sdk.firmwareupdate.link.FirmwareLink
 import org.meshtastic.sdk.firmwareupdate.link.FirmwareScanStartException
 import org.meshtastic.sdk.firmwareupdate.link.LinkPeripheral
@@ -715,7 +715,7 @@ internal class SecureDfuHandler(
         // and ignored.
         val isBootloader: (LinkPeripheral) -> Boolean = { peripheral ->
             when {
-                !peripheral.isAtAny(targetAddresses) -> false
+                !peripheral.isUpdateModeCandidateOf(target, targetAddresses) -> false
 
                 run.triggerAccepted || peripheral.isBootloaderOf(target) -> true
 

@@ -145,6 +145,7 @@ class NordicUpdaterFailedTriggerTest {
         vararg peripherals: LinkPeripheral,
         triggerFails: Boolean = false,
         revisions: List<Int> = emptyList(),
+        updateTarget: String = target,
     ): Pair<FakeLinkConnection, List<UpdateEvent>> {
         val connection = FakeLinkConnection().apply { if (triggerFails) failNextN = timings.dfu.triggerConnectAttempts }
         revisions.forEach { connection.service.enqueueRead(LEGACY_DFU_VERSION_UUID, byteArrayOf(it.toByte(), 0)) }
@@ -156,7 +157,30 @@ class NordicUpdaterFailedTriggerTest {
             }
         val updater = DefaultFirmwareUpdater(link, Dispatchers.Default, Dispatchers.Unconfined, LogSink.Silent, timings)
         return connection to
-            runBlocking { withTimeout(60.seconds) { updater.update(application, target, FakeMeshLink()).toList() } }
+            runBlocking {
+                withTimeout(60.seconds) { updater.update(application, updateTarget, FakeMeshLink()).toList() }
+            }
+    }
+
+    private val appleTarget = "7F3A9C2E-1111-2222-3333-444455556666"
+
+    @Test
+    fun aBootloaderUnderANewPlatformIdNamedDfuIsUsedWhenTheTargetIsAPlatformId() {
+        // Regression: CoreBluetooth ids are per host, so the bootloader appears under a new id; the address gate
+        // rejected it and detection ended Unknown with the radio left in its bootloader.
+        val loader = FakeLinkPeripheral("0C5D8B7A-9999-8888-7777-666655554444", "4631_DFU")
+        val (connection, events) = runReplaying(loader, revisions = listOf(8), updateTarget = appleTarget)
+
+        assertEquals(setOf(loader.address), connection.connectedPeripheralAddresses.toSet())
+        assertTrue(events.any { it is UpdateEvent.Streaming })
+    }
+
+    @Test
+    fun aHitUnderADifferentPlatformIdWithoutADfuNameIsNotABootloader() {
+        val other = FakeLinkPeripheral("0C5D8B7A-9999-8888-7777-666655554444", "Meshtastic_10f7")
+        val (connection, _) = runReplaying(other, updateTarget = appleTarget)
+
+        assertFalse(other.address in connection.connectedPeripheralAddresses)
     }
 
     @Test

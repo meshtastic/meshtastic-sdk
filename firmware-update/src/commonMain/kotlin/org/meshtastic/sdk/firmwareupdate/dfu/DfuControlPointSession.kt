@@ -26,8 +26,8 @@ import org.meshtastic.sdk.firmwareupdate.FirmwareUpdateTimings
 import org.meshtastic.sdk.firmwareupdate.d
 import org.meshtastic.sdk.firmwareupdate.e
 import org.meshtastic.sdk.firmwareupdate.i
-import org.meshtastic.sdk.firmwareupdate.isAtAny
 import org.meshtastic.sdk.firmwareupdate.isBootloaderOf
+import org.meshtastic.sdk.firmwareupdate.isUpdateModeCandidateOf
 import org.meshtastic.sdk.firmwareupdate.link.FirmwareLink
 import org.meshtastic.sdk.firmwareupdate.link.LinkConnection
 import org.meshtastic.sdk.firmwareupdate.link.LinkPeripheral
@@ -110,7 +110,7 @@ internal class DfuControlPointSession(
             tag = ids.logTag,
             serviceUuid = ids.serviceUuid,
             timings = timings.scan,
-            accept = { it.isAtAny(addresses) },
+            accept = { it.isUpdateModeCandidateOf(target, addresses) },
             preferred = { it.isBootloaderOf(target) },
         )
     }

@@ -32,6 +32,7 @@ import org.meshtastic.sdk.firmwareupdate.link.LinkPeripheral
 import org.meshtastic.sdk.firmwareupdate.link.LinkService
 import org.meshtastic.sdk.firmwareupdate.link.LinkState
 import org.meshtastic.sdk.firmwareupdate.link.LinkWriteType
+import org.meshtastic.sdk.firmwareupdate.link.isColonMac
 import org.meshtastic.sdk.firmwareupdate.link.normalizeAddress
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration
@@ -88,7 +89,8 @@ internal class BleOtaTransport(
                 tag = "BLE OTA",
                 serviceUuid = Esp32OtaUuids.SERVICE,
                 timings = timings.scan,
-                accept = { it.isAtAny(targetAddresses) },
+                // The scan is filtered to the OTA service, which is what marks the loader when the id is not a MAC.
+                accept = { !isColonMac(address) || it.isAtAny(targetAddresses) },
                 preferred = { normalizeAddress(it.address) != own },
             )
         return candidates.firstOrNull()
