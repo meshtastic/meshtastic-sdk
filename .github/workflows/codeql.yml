@@ -33,8 +33,11 @@ jobs:
             build-mode: none
           # Kotlin needs a traced build: with build-mode none the extractor sees no
           # compilation and finalize fails with "could not process any code".
+          # No CodeQL release reads Kotlin 2.5 yet (support landed after 2.27.6); the nightly
+          # bundle does. Back to the linked bundle once a release supports it.
           - language: java-kotlin
             build-mode: manual
+            tools: nightly
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,16 +52,17 @@ jobs:
           java_version: '21'
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
+          tools: ${{ matrix.tools || 'linked' }}
 
       - name: Build (java-kotlin)
         if: matrix.language == 'java-kotlin'
         run: ./gradlew compileKotlinJvm --no-daemon --no-build-cache
 
       - name: Perform CodeQL analysis
-        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           category: '/language:${{ matrix.language }}'
