@@ -171,7 +171,8 @@ internal class KableLinkConnection(
     } catch (e: CancellationException) {
         // External cancellation (scope closed) must propagate.
         throw e
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        log.w(KABLE_LINK_TAG, e) { "[${address.redacted()}] connect failed" }
         LinkState.Disconnected(DisconnectReasons.CONNECTION_FAILED)
     }
 

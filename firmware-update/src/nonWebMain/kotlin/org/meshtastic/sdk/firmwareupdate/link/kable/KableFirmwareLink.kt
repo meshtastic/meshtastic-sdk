@@ -108,6 +108,9 @@ internal constructor(
         }
     }
 
+    override val connectsOnlyToScannedPeripherals: Boolean
+        get() = platformConnectsOnlyToScannedPeripherals
+
     override fun open(scope: CoroutineScope, tag: String): LinkConnection =
         KableLinkConnection(scope, setup, ioDispatcher, log, newPeripheral)
 

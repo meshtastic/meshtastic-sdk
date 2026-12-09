@@ -9,6 +9,7 @@ package org.meshtastic.sdk.firmwareupdate.link
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,6 +31,9 @@ internal class FakeFirmwareLink(val connection: FakeLinkConnection = FakeLinkCon
 
     /** Failure the next scans throw, standing in for a platform that refuses to start one. */
     var scanFailure: Throwable? = null
+
+    /** Stands in for a platform that opens a device only from a scanned peripheral. */
+    override var connectsOnlyToScannedPeripherals: Boolean = false
 
     /** Answers a scan from its service UUID instead of replaying [emitDevice]'s peripherals. */
     var scanHandler: ((serviceUuid: Uuid) -> Flow<LinkPeripheral>)? = null
@@ -61,6 +65,9 @@ internal class FakeLinkConnection : LinkConnection {
 
     /** When > 0, the next [failNextN] calls to [connectAndAwait] return [LinkState.Disconnected]. */
     var failNextN: Int = 0
+
+    /** How long a connect that fails through [failNextN] takes before it returns, in the caller's (virtual) time. */
+    var failureDelay: Duration = Duration.ZERO
 
     /** When non-null, [connectAndAwait] throws this exception instead of connecting. */
     var connectException: Exception? = null
@@ -108,6 +115,7 @@ internal class FakeLinkConnection : LinkConnection {
         connectException?.let { throw it }
         if (failNextN > 0) {
             failNextN--
+            delay(failureDelay)
             return LinkState.Disconnected()
         }
         device = peripheral

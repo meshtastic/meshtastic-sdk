@@ -373,9 +373,6 @@ private suspend fun enterDfuMode(
 
 /** What one [SecureDfuHandler.update] run has done so far, for what a cancel or a failure owes the device. */
 private class DfuRun {
-    /** The buttonless trigger went out, so the device may be in its bootloader from here on. */
-    var triggered = false
-
     var detection: BootloaderDetection? = null
 
     /** An upload session connected; from then on its own cleanup sends the RESET. */
@@ -387,9 +384,9 @@ private class DfuRun {
      */
     var resetOwed = false
 
-    /** A cancel must send the RESET itself: the trigger went out and no session is left to send it. */
+    /** A cancel must send the RESET itself: a bootloader may be waiting and no session is left to send it. */
     val owesCancelReset: Boolean
-        get() = triggered && (!bootloaderConnected || resetOwed)
+        get() = (triggerAccepted || bootloaderSeen) && (!bootloaderConnected || resetOwed)
 
     /** A firmware transfer began, so the device may be left without an application. */
     var writeStarted = false
@@ -514,7 +511,6 @@ internal class SecureDfuHandler(
                         run,
                         onEvent,
                     )
-                run.triggered = true
                 delay(sessionTimings.rebootWait)
                 val detection = detectBootloaderProtocol(target, run, onEvent)
                 run.detection = detection

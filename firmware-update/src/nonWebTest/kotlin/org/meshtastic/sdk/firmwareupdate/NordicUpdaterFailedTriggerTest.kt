@@ -7,10 +7,15 @@
  */
 package org.meshtastic.sdk.firmwareupdate
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.sdk.LogSink
@@ -21,6 +26,7 @@ import org.meshtastic.sdk.firmwareupdate.link.FakeLinkConnection
 import org.meshtastic.sdk.firmwareupdate.link.FakeLinkPeripheral
 import org.meshtastic.sdk.firmwareupdate.link.LinkPeripheral
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration
@@ -62,10 +68,14 @@ class NordicUpdaterFailedTriggerTest {
             ),
         )
 
-    /** Every trigger connect is refused; later connects, a DFU session's, succeed. */
-    private fun run(legacyHit: LinkPeripheral): Pair<FakeLinkConnection, List<UpdateEvent>> {
-        val connection = FakeLinkConnection().apply { failNextN = timings.dfu.triggerConnectAttempts }
-        connection.service.enqueueRead(LEGACY_DFU_VERSION_UUID, byteArrayOf(1, 0))
+    /** With [triggerFails], every trigger connect is refused; later connects, a DFU session's, succeed. */
+    private fun run(
+        legacyHit: LinkPeripheral,
+        triggerFails: Boolean = true,
+    ): Pair<FakeLinkConnection, List<UpdateEvent>> {
+        val connection =
+            FakeLinkConnection().apply { if (triggerFails) failNextN = timings.dfu.triggerConnectAttempts }
+        if (triggerFails) connection.service.enqueueRead(LEGACY_DFU_VERSION_UUID, byteArrayOf(1, 0))
         val link =
             FakeFirmwareLink(connection).also {
                 it.scanHandler = { serviceUuid: Uuid ->
@@ -103,5 +113,63 @@ class NordicUpdaterFailedTriggerTest {
         val (_, events) = run(FakeLinkPeripheral(calculateMacPlusOne(target), "AdaDFU"))
 
         assertTrue(events.any { it is UpdateEvent.Streaming })
+    }
+
+    @Test
+    fun aBoardNamedBootloaderAtTheRadiosOwnAddressIsUsedAfterAFailedTrigger() {
+        // A bootloader that takes the bond advertises from the radio's address; its name ends in DFU (3401_DFU).
+        val (_, events) = run(FakeLinkPeripheral(target, "3401_DFU"))
+
+        assertTrue(events.any { it is UpdateEvent.Streaming })
+    }
+
+    @Test
+    fun anUnnamedHitAtTheRadiosOwnAddressIsRefusedAfterAFailedTrigger() {
+        val (connection, events) = run(FakeLinkPeripheral(target, null))
+
+        assertTrue(events.filterIsInstance<UpdateEvent.Failed>().single().notInUpdateMode)
+        assertTrue(connection.service.writes.isEmpty())
+    }
+
+    @Test
+    fun anUnnamedHitAtTheRadiosOwnAddressIsStillABootloaderAfterAnAcceptedTrigger() {
+        // The trigger landed, so the radio left its application and whatever advertises at its address is the loader.
+        val (_, events) = run(FakeLinkPeripheral(target, null), triggerFails = false)
+
+        assertTrue(events.any { it is UpdateEvent.Streaming })
+    }
+
+    @Test
+    fun cancellingAfterAFailedTriggerDoesNotConnectToTheApplicationToSendReset() {
+        // Regression: the cancel connected to the radio's application just to send a RESET its BLEDfu ignores.
+        val connection = FakeLinkConnection().apply { failNextN = timings.dfu.triggerConnectAttempts }
+        val detecting = CompletableDeferred<Unit>()
+        var legacyScans = 0
+        val link =
+            FakeFirmwareLink(connection).also {
+                it.scanHandler = { serviceUuid: Uuid ->
+                    when {
+                        serviceUuid != LegacyDfuUuids.SERVICE -> emptyFlow()
+
+                        legacyScans++ == 0 ->
+                            flow {
+                                detecting.complete(Unit)
+                                awaitCancellation()
+                            }
+
+                        else -> flowOf(FakeLinkPeripheral(target, "Meshtastic_1234"))
+                    }
+                }
+            }
+        val updater = DefaultFirmwareUpdater(link, Dispatchers.Default, Dispatchers.Unconfined, LogSink.Silent, timings)
+
+        runBlocking {
+            val collecting = launch { updater.update(application, target, FakeMeshLink()).collect {} }
+            detecting.await()
+            collecting.cancelAndJoin()
+        }
+
+        assertEquals(timings.dfu.triggerConnectAttempts, connection.connectAndAwaitCalls)
+        assertTrue(connection.service.writes.isEmpty())
     }
 }

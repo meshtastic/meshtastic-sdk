@@ -46,10 +46,13 @@ internal class DfuTransportTimings(
     val streamTimeout: Duration = 15.minutes,
     /**
      * Connects the buttonless trigger tries before giving up. BlueZ refuses a connect for several seconds after the
-     * mesh link is released (HCI 0x3e), so the attempts and [triggerConnectRetryDelay] together span about 10 s.
+     * mesh link is released (HCI 0x3e), so the attempts and [triggerConnectRetryDelay] together span about 10 s. Only
+     * a fast refusal, one that fails in under half of [connectTimeout], is retried; a timeout ends the retries.
      */
     val triggerConnectAttempts: Int = 5,
     val triggerConnectRetryDelay: Duration = 2500.milliseconds,
+    /** Cap on the time the trigger spends on connect retries, whatever the attempts and delay allow. */
+    val triggerConnectBudget: Duration = 15.seconds,
 )
 
 internal class SecureDfuTimings(

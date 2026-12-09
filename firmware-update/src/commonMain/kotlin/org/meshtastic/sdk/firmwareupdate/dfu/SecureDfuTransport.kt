@@ -23,16 +23,23 @@ import org.meshtastic.sdk.LogSink
 import org.meshtastic.sdk.firmwareupdate.FirmwareUpdateTimings
 import org.meshtastic.sdk.firmwareupdate.d
 import org.meshtastic.sdk.firmwareupdate.i
+import org.meshtastic.sdk.firmwareupdate.isAtAny
 import org.meshtastic.sdk.firmwareupdate.link.DEFAULT_LINK_WRITE_LENGTH
 import org.meshtastic.sdk.firmwareupdate.link.FirmwareLink
+import org.meshtastic.sdk.firmwareupdate.link.LinkPeripheral
 import org.meshtastic.sdk.firmwareupdate.link.LinkState
 import org.meshtastic.sdk.firmwareupdate.link.LinkWriteType
+import org.meshtastic.sdk.firmwareupdate.link.isColonMac
+import org.meshtastic.sdk.firmwareupdate.link.normalizeAddress
 import org.meshtastic.sdk.firmwareupdate.otaCatching
 import org.meshtastic.sdk.firmwareupdate.receiveWithin
 import org.meshtastic.sdk.firmwareupdate.redacted
+import org.meshtastic.sdk.firmwareupdate.scanForBleDevice
 import org.meshtastic.sdk.firmwareupdate.w
 import org.meshtastic.sdk.firmwareupdate.withDisconnectTripwire
+import org.meshtastic.sdk.transport.ble.BleConstants
 import kotlin.time.Duration
+import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
 
 private const val TAG = "SecureDfuTransport"
@@ -48,13 +55,15 @@ private const val TAG = "SecureDfuTransport"
  * 5. [close] — tear down the connection.
  */
 internal class SecureDfuTransport(
-    link: FirmwareLink,
+    private val link: FirmwareLink,
     private val address: String,
     dispatcher: CoroutineDispatcher,
     private val log: LogSink,
     timings: FirmwareUpdateTimings = FirmwareUpdateTimings(),
+    private val timeSource: TimeSource = TimeSource.Monotonic,
 ) : DfuUploadTransport {
     private val dfuTimings = timings.dfu
+    private val scanTimings = timings.scan
     private val secureTimings = timings.secureDfu
     private val session =
         DfuControlPointSession(
@@ -125,19 +134,49 @@ internal class SecureDfuTransport(
      * rather than in the link so no other connect (the mesh link, DFU sessions) waits longer.
      */
     private suspend fun connectForTrigger() {
+        val resolved = resolveScannedPeripheral()
         val attempts = dfuTimings.triggerConnectAttempts.coerceAtLeast(1)
+        val started = timeSource.markNow()
         var last: Throwable? = null
-        repeat(attempts) { attempt ->
-            if (attempt > 0) delay(dfuTimings.triggerConnectRetryDelay)
-            val outcome = otaCatching { bleConnection.connectAndAwait(address, dfuTimings.connectTimeout) }
+        var tried = 0
+        while (tried < attempts) {
+            if (tried > 0) delay(dfuTimings.triggerConnectRetryDelay)
+            tried++
+            val attemptStart = timeSource.markNow()
+            val outcome = otaCatching {
+                resolved?.let { bleConnection.connectAndAwait(it, dfuTimings.connectTimeout) }
+                    ?: bleConnection.connectAndAwait(address, dfuTimings.connectTimeout)
+            }
             if (outcome.getOrNull() == LinkState.Connected) return
             last = outcome.exceptionOrNull()
-            log.w(TAG, last) { "DFU: trigger connect attempt ${attempt + 1}/$attempts failed (${outcome.getOrNull()})" }
+            log.w(TAG, last) { "DFU: trigger connect attempt $tried/$attempts failed (${outcome.getOrNull()})" }
+            val refusedFast = attemptStart.elapsedNow() < dfuTimings.connectTimeout / 2
+            val withinBudget =
+                started.elapsedNow() + dfuTimings.triggerConnectRetryDelay <= dfuTimings.triggerConnectBudget
+            if (!refusedFast || !withinBudget) break
         }
         throw DfuException.ConnectionFailed(
-            "Could not connect to ${address.redacted()} to trigger buttonless DFU after $attempts attempts",
+            "Could not connect to ${address.redacted()} to trigger buttonless DFU after $tried attempts",
             last,
         )
+    }
+
+    /**
+     * Where the platform opens a device only from a scanned peripheral (BlueZ), finds the radio by its MAC, as the
+     * ESP32 OTA transport does. Elsewhere, or for an address that already is a platform identifier, returns null and the
+     * connect uses the address as given, so Android connects exactly as before.
+     */
+    private suspend fun resolveScannedPeripheral(): LinkPeripheral? {
+        if (!link.connectsOnlyToScannedPeripherals || !isColonMac(address)) return null
+        val wanted = setOf(normalizeAddress(address))
+        log.i(TAG) { "DFU: Scanning for ${address.redacted()} to connect to it" }
+        val found = scanForBleDevice(link, log, "DFU trigger", BleConstants.MESH_SERVICE_UUID, scanTimings) {
+            it.isAtAny(wanted)
+        }
+        if (found == null) {
+            throw DfuException.ConnectionFailed("Could not find ${address.redacted()} advertising to trigger DFU")
+        }
+        return found
     }
 
     /** Nordic Secure DFU buttonless trigger — INDICATE + write 0x01, then wait for `0x20-01-STATUS` response. */

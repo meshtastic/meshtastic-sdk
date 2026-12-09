@@ -21,6 +21,9 @@ import org.meshtastic.sdk.firmwareupdate.w
 internal actual fun createKablePeripheral(address: String, builderAction: PeripheralBuilder.() -> Unit): Peripheral =
     com.juul.kable.Peripheral(address.toIdentifier(), builderAction)
 
+// Android opens a device from its MAC.
+internal actual val platformConnectsOnlyToScannedPeripherals: Boolean = false
+
 /** ATT protocol header size (opcode + handle) subtracted from MTU to get the usable payload. */
 private const val ATT_HEADER_SIZE = 3
 
