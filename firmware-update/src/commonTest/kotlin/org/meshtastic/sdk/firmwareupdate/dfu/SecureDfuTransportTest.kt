@@ -195,7 +195,7 @@ internal class SecureDfuTransportTest {
     }
 
     private val bluezPath = "/org/bluez/hci0/dev_ED_D2_65_9A_10_F7"
-    private val appRawMac = "xED:D2:65:9A:10:F7"
+    private val appRawMac = "ED:D2:65:9A:10:F7"
 
     @Test
     fun `triggerButtonlessDfu resolves a raw MAC through the scan where the platform needs a scanned peripheral`() =
