@@ -173,6 +173,47 @@ class Esp32UpdaterTest {
     }
 
     @Test
+    fun aWifiConnectionThatFailsIsClosedAndRetriedOnAFreshTransport() = runTest {
+        // Regression: reusing a refused TCP transport retries on a dead socket.
+        val log = mutableListOf<String>()
+        val transports =
+            ArrayDeque(
+                listOf(
+                    FakeOtaTransport("wifi-first", log, connectResult = Result.failure(connectionRefused())),
+                    FakeOtaTransport("wifi-second", log),
+                ),
+            )
+        val environment = TestEsp32Environment().apply { wifiTransport = { transports.removeFirst() } }
+        val events = update(confirming(WIFI_CONFIRMATION), environment, WIFI_ADDRESS)
+
+        assertTrue(log.indexOf("close:wifi-first") in 0 until log.indexOf("connect:wifi-second"))
+        assertTrue(log.contains("close:wifi-second"))
+        assertEquals(UpdateEvent.Completed(lowSpeed = false), events.last())
+    }
+
+    @Test
+    fun aWifiConnectionThatNeverSucceedsFailsAfterTheFullBudgetWithEveryTransportClosed() = runTest {
+        val log = mutableListOf<String>()
+        var made = 0
+        val environment =
+            TestEsp32Environment().apply {
+                wifiTransport = {
+                    made++
+                    FakeOtaTransport("wifi-$made", log, connectResult = Result.failure(connectionRefused()))
+                }
+            }
+        val events = update(confirming(WIFI_CONFIRMATION), environment, WIFI_ADDRESS)
+
+        assertEquals(WIFI_ATTEMPTS, made)
+        repeat(WIFI_ATTEMPTS) {
+            val name = "wifi-${it + 1}"
+            assertTrue(log.indexOf("connect:$name") in 0 until log.indexOf("close:$name"))
+        }
+        assertTrue(log.none { it.startsWith("start:") || it.startsWith("stream:") })
+        assertIs<UpdateEvent.Failed>(events.last())
+    }
+
+    @Test
     fun aRefusalNotificationStopsTheUpdateWithTheRadiosReasonAndKeepsTheMeshLink() = runTest {
         // Regression: releasing the mesh on a refusal strands a radio that never left its firmware.
         val reason = "Cannot start OTA: OTA Loader partition not found."
@@ -259,6 +300,7 @@ class Esp32UpdaterTest {
         const val BLE_CONFIRMATION = "Rebooting to BLE OTA"
         const val WIFI_CONFIRMATION = "Rebooting to WiFi OTA"
         const val BLE_ATTEMPTS = 5
+        const val WIFI_ATTEMPTS = 10
     }
 }
 

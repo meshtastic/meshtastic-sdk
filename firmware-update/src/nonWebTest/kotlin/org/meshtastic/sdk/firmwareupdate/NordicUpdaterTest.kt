@@ -52,21 +52,23 @@ import kotlin.uuid.Uuid
 class NordicUpdaterTest {
     private val target = "AA:BB:CC:DD:EE:FF"
 
-    private val fastTimings =
-        FirmwareUpdateTimings(
-            scan = BleScanTimings(retryCount = 1, retryDelay = Duration.ZERO, timeout = 1.seconds),
-            secureDfu = SecureDfuTimings(buttonlessResponseTimeout = 100.milliseconds),
-            dfuSession =
-            DfuSessionTimings(
-                gattReleaseDelay = Duration.ZERO,
-                rebootWait = Duration.ZERO,
-                connectRetryDelay = Duration.ZERO,
-                detectScanTimeout = 1.seconds,
-                sessionRetryDelay = Duration.ZERO,
-                resetPrimeRebootWait = Duration.ZERO,
-                cancelResetTimeout = 3.seconds,
-            ),
-        )
+    private val fastTimings = timings()
+
+    private fun timings(preStartBudget: Duration = DfuSessionTimings().preStartBudget) = FirmwareUpdateTimings(
+        scan = BleScanTimings(retryCount = 1, retryDelay = Duration.ZERO, timeout = 1.seconds),
+        secureDfu = SecureDfuTimings(buttonlessResponseTimeout = 100.milliseconds),
+        dfuSession =
+        DfuSessionTimings(
+            gattReleaseDelay = Duration.ZERO,
+            rebootWait = Duration.ZERO,
+            connectRetryDelay = Duration.ZERO,
+            detectScanTimeout = 1.seconds,
+            sessionRetryDelay = Duration.ZERO,
+            resetPrimeRebootWait = Duration.ZERO,
+            cancelResetTimeout = 3.seconds,
+            preStartBudget = preStartBudget,
+        ),
+    )
 
     private fun entries(manifest: String, vararg files: Pair<String, Int>): Map<String, ByteString> =
         mapOf("manifest.json" to manifest.encodeToByteArray().toByteString()) +
@@ -102,8 +104,8 @@ class NordicUpdaterTest {
 
     private val upgrade = FirmwareImage.NordicBootloaderUpgrade(application, bootloader, bootloaderTarget)
 
-    private fun updater(link: FakeFirmwareLink) =
-        FirmwareUpdater(link, Dispatchers.Default, Dispatchers.Unconfined, LogSink.Silent, fastTimings)
+    private fun updater(link: FakeFirmwareLink, timings: FirmwareUpdateTimings = fastTimings) =
+        FirmwareUpdater(link, Dispatchers.Default, Dispatchers.Unconfined, LogSink.Silent, timings)
 
     private fun scanning(
         connection: FakeLinkConnection = FakeLinkConnection(),
@@ -117,7 +119,8 @@ class NordicUpdaterTest {
         link: FakeFirmwareLink,
         image: FirmwareImage = application,
         mesh: FakeMeshLink = FakeMeshLink(),
-    ): List<UpdateEvent> = runBlocking { updater(link).update(image, target, mesh).toList() }
+        timings: FirmwareUpdateTimings = fastTimings,
+    ): List<UpdateEvent> = runBlocking { updater(link, timings).update(image, target, mesh).toList() }
 
     private fun List<UpdateEvent>.failure() = filterIsInstance<UpdateEvent.Failed>().single()
 
@@ -305,6 +308,93 @@ class NordicUpdaterTest {
         }
 
         assertEquals(listOf(LegacyDfuOpcode.RESET), connection.controlPointOpcodes())
+    }
+
+    /** Detection's one Legacy scan finds the bootloader; every later scan, a session's, finds nothing. */
+    private fun bootloaderOnlyDetectionSees(connection: FakeLinkConnection = FakeLinkConnection()): FakeFirmwareLink {
+        var legacyScans = 0
+        return scanning(connection) { serviceUuid ->
+            val found = serviceUuid == LegacyDfuUuids.SERVICE && legacyScans++ == 0
+            if (found) flowOf(FakeLinkPeripheral(target)) else emptyFlow()
+        }
+    }
+
+    /** Detection's one Legacy scan finds nothing; every later Legacy scan, a session's, finds the bootloader. */
+    private fun bootloaderOnlySessionsFind(connection: FakeLinkConnection): FakeFirmwareLink {
+        var legacyScans = 0
+        return scanning(connection) { serviceUuid ->
+            val found = serviceUuid == LegacyDfuUuids.SERVICE && legacyScans++ > 0
+            if (found) flowOf(FakeLinkPeripheral(target)) else emptyFlow()
+        }
+    }
+
+    @Test
+    fun aBootloaderSeenOnlyWhileDetectingIsNotReportedAsNotInUpdateMode() {
+        // Regression: a bootloader that was seen is where the radio is, so the host must not tell the user it never left.
+        val failed = run(bootloaderOnlyDetectionSees()).failure()
+
+        assertFalse(failed.notInUpdateMode)
+        assertTrue(failed.leftInLoader)
+    }
+
+    @Test
+    fun aBootloaderASessionFoundButCouldNotConnectToIsNotReportedAsNotInUpdateMode() {
+        val connection = FakeLinkConnection()
+        connection.onDisconnect = { connection.connectException = IllegalStateException("connect refused") }
+        val failed = run(bootloaderOnlySessionsFind(connection)).failure()
+
+        assertFalse(failed.notInUpdateMode)
+        assertTrue(failed.leftInLoader)
+    }
+
+    @Test
+    fun aBootloaderASessionFoundAsTheStartBudgetRanOutIsNotReportedAsNotInUpdateMode() {
+        // The trigger subscribes; every later subscription, the session's, never settles, so the budget ends its connect.
+        val connection = FakeLinkConnection()
+        connection.onDisconnect = {
+            connection.service.observeNeverSubscribeCharacteristics += LegacyDfuUuids.CONTROL_POINT
+        }
+        val failed = run(bootloaderOnlySessionsFind(connection), timings = timings(500.milliseconds)).failure()
+
+        assertFalse(failed.notInUpdateMode)
+        assertTrue(failed.leftInLoader)
+    }
+
+    @Test
+    fun aBootloaderASessionConnectedToIsNotReportedAsNotInUpdateMode() {
+        // The trigger's write lands; every write after it, the session's, fails once it has connected.
+        val connection = FakeLinkConnection()
+        connection.onDisconnect = { connection.service.writeException = IllegalStateException("write failed") }
+        val failed = run(bootloaderOnlySessionsFind(connection)).failure()
+
+        assertFalse(failed.notInUpdateMode)
+        assertTrue(failed.leftInLoader)
+    }
+
+    @Test
+    fun cancellingBeforeDetectionStillResetsASecureBootloaderAfterTheLegacyAttemptRunsOut() {
+        // Regression: a cancel before detection left a Secure bootloader waiting out its own timeout.
+        val connection = FakeLinkConnection()
+        val detecting = CompletableDeferred<Unit>()
+        val link =
+            scanning(connection) { serviceUuid ->
+                if (serviceUuid == SecureDfuUuids.SERVICE) {
+                    flowOf(FakeLinkPeripheral(target))
+                } else {
+                    flow {
+                        detecting.complete(Unit)
+                        awaitCancellation()
+                    }
+                }
+            }
+
+        runBlocking {
+            val collecting = launch { updater(link).update(application, target, FakeMeshLink()).collect {} }
+            detecting.await()
+            collecting.cancelAndJoin()
+        }
+
+        assertTrue(connection.service.writes.any { it.data.contentEquals(byteArrayOf(DfuOpcode.ABORT)) })
     }
 
     @Test
