@@ -393,6 +393,17 @@ private class DfuRun {
     /** A session's scan found the bootloader, even if the start budget then cut its connect short. */
     var sessionFoundBootloader = false
 
+    /** A bootloader was seen in detection or by a session, or a session connected to it. */
+    val bootloaderSeen: Boolean
+        get() =
+            detection == BootloaderDetection.LegacyObserved ||
+                detection == BootloaderDetection.SecureObserved ||
+                sessionFoundBootloader ||
+                bootloaderConnected
+
+    /** The radio may be waiting in its bootloader: one was seen, or the trigger landed and it is not known to be missing. */
+    fun maybeInLoader(notInUpdateMode: Boolean): Boolean = bootloaderSeen || (triggerAccepted && !notInUpdateMode)
+
     /** Took the trigger, but no bootloader was seen in detection or by any session. */
     val neverInUpdateMode: Boolean
         get() =
@@ -500,7 +511,7 @@ internal class SecureDfuHandler(
             onEvent(
                 e.toFailedEvent(
                     writeStarted = run.writeStarted,
-                    triggered = run.triggered,
+                    triggered = run.maybeInLoader(notInUpdateMode),
                     notInUpdateMode = notInUpdateMode,
                 ),
             )

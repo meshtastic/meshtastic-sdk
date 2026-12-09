@@ -101,11 +101,13 @@ public sealed interface UpdateEvent {
      *   the device should boot its firmware.
      * @property notInUpdateMode True when the radio was asked to restart into update mode and no bootloader was ever
      *   seen or connected, so it most likely restarted straight back into its firmware.
-     * @property leftInLoader True when the radio was asked to restart into its Nordic bootloader and the run ended
-     *   without a confirmed return to its application, so it may still sit in the bootloader. It is independent of
+     * @property leftInLoader True when a Nordic bootloader was seen or connected, or the restart request was accepted
+     *   and the radio is not [notInUpdateMode], and the run ended without a confirmed return to its application, so it
+     *   may still sit in the bootloader. A request that failed to reach the radio leaves it in its firmware, so it
+     *   is false. It is independent of
      *   [writeStarted]: a connection that fails before the transfer starts leaves the radio in its loader with
-     *   nothing written. It is false for failures before the request, for a radio that refused an ESP32 OTA request
-     *   (it never left its firmware), and after a confirmed bootloader reset.
+     *   nothing written. It is also false for a radio that refused an ESP32 OTA request (it never left its
+     *   firmware) and after a confirmed bootloader reset.
      */
     public class Failed(
         public val failure: UpdateFailure,
@@ -217,8 +219,9 @@ public sealed interface UpdateFailure {
 }
 
 /**
- * [writeStarted] is whether a transfer began; [leftInLoader] is whether the radio was triggered into its bootloader and
- * has not been confirmed back in its application.
+ * [writeStarted] is whether a transfer began; [leftInLoader] is whether the radio may be waiting in its bootloader:
+ * [triggered] says one was seen or the trigger landed and the radio is not known to be missing, and a confirmed RESET
+ * back to the application clears it.
  */
 internal fun Exception.toFailedEvent(
     writeStarted: Boolean = false,

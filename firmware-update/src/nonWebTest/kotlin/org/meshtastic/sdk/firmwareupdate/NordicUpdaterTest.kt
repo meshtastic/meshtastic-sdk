@@ -254,15 +254,22 @@ class NordicUpdaterTest {
     }
 
     @Test
-    fun aRadioThatNeverShowsUpInUpdateModeIsReportedAsNotInUpdateMode() {
-        assertTrue(run(scanning { emptyFlow() }).failure().notInUpdateMode)
+    fun aRadioThatTookTheTriggerButNeverShowsUpInUpdateModeIsNotReportedAsLeftInItsLoader() {
+        // Regression: the radio most likely restarted into its firmware; the two facts must not both be true.
+        val failed = run(scanning { emptyFlow() }).failure()
+
+        assertTrue(failed.notInUpdateMode)
+        assertFalse(failed.leftInLoader)
     }
 
     @Test
     fun aRadioOutOfReachBeforeTheTriggerIsNotReportedAsNotInUpdateMode() {
         val connection = FakeLinkConnection().apply { connectException = IllegalStateException("out of range") }
 
-        assertFalse(run(scanning(connection) { emptyFlow() }).failure().notInUpdateMode)
+        val failed = run(scanning(connection) { emptyFlow() }).failure()
+
+        assertFalse(failed.notInUpdateMode)
+        assertFalse(failed.leftInLoader, "the trigger never reached the radio, so it is still in its application")
     }
 
     @Test
