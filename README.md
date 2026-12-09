@@ -36,7 +36,7 @@ dependencies {
 }
 ```
 
-Transport modules: `transport-ble`, `transport-tcp`, `transport-serial` (JVM and Android; on Android, jSerialComm or usb-serial-for-android) and `transport-websocket`. Storage: `storage-sqldelight`, `InMemoryStorageProvider` from `core` when nothing has to outlive the process, or your own `StorageProvider`. The `sdk-bom` platform aligns every module version; see [`bom/README.md`](bom/README.md).
+Transport modules: `transport-ble`, `transport-tcp`, `transport-serial` (JVM and Android; on Android, jSerialComm or usb-serial-for-android) and `transport-websocket`. Firmware update: `firmware-update`. Storage: `storage-sqldelight`, `InMemoryStorageProvider` from `core` when nothing has to outlive the process, or your own `StorageProvider`. The `sdk-bom` platform aligns every module version; see [`bom/README.md`](bom/README.md).
 
 ### Snapshot artifacts
 
@@ -170,7 +170,7 @@ The [integration guide](docs/integration-guide.md) has per-platform setup: Andro
 
 ## Targets
 
-Every published module builds `jvm`, `androidTarget` (`minSdk = 26`), `iosArm64`, `iosX64` and `iosSimulatorArm64` through the `meshtastic.kmp.library` convention plugin. `core`, `testing`, `transport-websocket` and `transport-ble` also publish `js` and `wasmJs` klibs through `meshtastic.js.library` ([ADR-017](docs/decisions/017-web-targets.md)). [`docs/architecture/module-graph.md`](docs/architecture/module-graph.md) has the dependency graph.
+Every published module builds `jvm`, `androidTarget` (`minSdk = 26`), `iosArm64`, `iosX64` and `iosSimulatorArm64` through the `meshtastic.kmp.library` convention plugin. `core`, `testing`, `transport-websocket`, `transport-ble` and `firmware-update` also publish `js` and `wasmJs` klibs through `meshtastic.js.library` ([ADR-017](docs/decisions/017-web-targets.md)). [`docs/architecture/module-graph.md`](docs/architecture/module-graph.md) has the dependency graph.
 
 | Module                     | JVM | Android (`minSdk 26`) | iOS Arm64 | iOS Sim Arm64 | iOS X64 | JS  | Wasm | Notes |
 |----------------------------|:---:|:---------------------:|:---------:|:-------------:|:-------:|:---:|:----:|-------|
@@ -179,6 +179,7 @@ Every published module builds `jvm`, `androidTarget` (`minSdk = 26`), `iosArm64`
 | `transport-tcp`            | ✓   | ✓                     | ✓         | ✓             | ✓       | —   | —    | Ktor sockets; mDNS discovery per platform. |
 | `transport-websocket`      | ✓   | ✓                     | ✓         | ✓             | ✓       | ✓   | ✓    | Ktor client (CIO on JVM and Android, Darwin on iOS, the platform `WebSocket` on JS and Wasm). Needs firmware#12412 (ESP32) or #12413 (meshtasticd), both unmerged; plain `ws://` on meshtasticd needs #12414. |
 | `transport-serial`         | ✓   | ✓                     | —         | —             | —       | —   | —    | Android: jSerialComm, or usb-serial-for-android (`compileOnly`, the host adds it). The iOS klibs carry only the common types; iOS has no serial backend. |
+| `firmware-update`          | ✓   | ✓                     | ✓         | ✓             | ✓       | ✓   | ✓    | Firmware update over BLE or Wi-Fi: ESP32 OTA and Nordic DFU on Kable. Web targets compile the engine but have no BLE link: the web updater reports every update as unavailable. |
 | `storage-sqldelight`       | ✓   | ✓                     | ✓         | ✓             | ✓       | ✓   | —    | SQLDelight: JDBC driver on the JVM, Android driver on Android, native driver on iOS, a web worker on `@sqlite.org/sqlite-wasm` (OPFS) in the browser. |
 | `testing`                  | ✓   | ✓                     | ✓         | ✓             | ✓       | ✓   | ✓    | `FakeRadioTransport` and `TestClock` for `commonTest`. |
 

@@ -1,0 +1,302 @@
+public final class org/meshtastic/sdk/firmwareupdate/FirmwareHashesKt {
+	public static final fun firmwareMd5Hex (Lokio/ByteString;)Ljava/lang/String;
+	public static final fun firmwareSha256Hex (Lokio/ByteString;)Ljava/lang/String;
+}
+
+public abstract interface class org/meshtastic/sdk/firmwareupdate/FirmwareImage {
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/FirmwareImage$Esp32 : org/meshtastic/sdk/firmwareupdate/FirmwareImage {
+	public fun <init> (Lokio/ByteString;)V
+	public final fun getFirmware ()Lokio/ByteString;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/FirmwareImage$NordicApplication : org/meshtastic/sdk/firmwareupdate/FirmwareImage {
+	public static final field Companion Lorg/meshtastic/sdk/firmwareupdate/FirmwareImage$NordicApplication$Companion;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/FirmwareImage$NordicApplication$Companion {
+	public final fun fromZipEntries (Ljava/util/Map;Lorg/meshtastic/sdk/LogSink;)Lorg/meshtastic/sdk/firmwareupdate/FirmwareImage$NordicApplication;
+	public static synthetic fun fromZipEntries$default (Lorg/meshtastic/sdk/firmwareupdate/FirmwareImage$NordicApplication$Companion;Ljava/util/Map;Lorg/meshtastic/sdk/LogSink;ILjava/lang/Object;)Lorg/meshtastic/sdk/firmwareupdate/FirmwareImage$NordicApplication;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/FirmwareImage$NordicBootloaderUpgrade : org/meshtastic/sdk/firmwareupdate/FirmwareImage {
+	public fun <init> (Lorg/meshtastic/sdk/firmwareupdate/FirmwareImage$NordicApplication;Lorg/meshtastic/sdk/firmwareupdate/NordicBootloader;Lorg/meshtastic/sdk/firmwareupdate/dfu/BootloaderTarget;)V
+	public final fun getApplication ()Lorg/meshtastic/sdk/firmwareupdate/FirmwareImage$NordicApplication;
+	public final fun getBootloader ()Lorg/meshtastic/sdk/firmwareupdate/NordicBootloader;
+	public final fun getTarget ()Lorg/meshtastic/sdk/firmwareupdate/dfu/BootloaderTarget;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/FirmwareImageException : java/lang/Exception {
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public abstract interface class org/meshtastic/sdk/firmwareupdate/FirmwareUpdater {
+	public abstract fun update (Lorg/meshtastic/sdk/firmwareupdate/FirmwareImage;Ljava/lang/String;Lorg/meshtastic/sdk/firmwareupdate/MeshLink;)Lkotlinx/coroutines/flow/Flow;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/KableFirmwareUpdaterKt {
+	public static final fun createKableFirmwareUpdater (Lorg/meshtastic/sdk/firmwareupdate/link/kable/KableLinkSetup;Lkotlinx/coroutines/CoroutineDispatcher;Lkotlinx/coroutines/CoroutineDispatcher;Lorg/meshtastic/sdk/LogSink;)Lorg/meshtastic/sdk/firmwareupdate/FirmwareUpdater;
+	public static synthetic fun createKableFirmwareUpdater$default (Lorg/meshtastic/sdk/firmwareupdate/link/kable/KableLinkSetup;Lkotlinx/coroutines/CoroutineDispatcher;Lkotlinx/coroutines/CoroutineDispatcher;Lorg/meshtastic/sdk/LogSink;ILjava/lang/Object;)Lorg/meshtastic/sdk/firmwareupdate/FirmwareUpdater;
+}
+
+public abstract interface class org/meshtastic/sdk/firmwareupdate/MeshLink {
+	public abstract fun getNotifications ()Lkotlinx/coroutines/flow/Flow;
+	public abstract fun release (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun requestOta (Lorg/meshtastic/proto/AdminMessage$OTAEvent;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/NordicBootloader {
+	public static final field Companion Lorg/meshtastic/sdk/firmwareupdate/NordicBootloader$Companion;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/NordicBootloader$Companion {
+	public final fun fromZipEntries (Ljava/util/Map;)Lorg/meshtastic/sdk/firmwareupdate/NordicBootloader;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/RadioClientMeshLink : org/meshtastic/sdk/firmwareupdate/MeshLink {
+	public fun <init> (Lorg/meshtastic/sdk/RadioClient;)V
+	public fun getNotifications ()Lkotlinx/coroutines/flow/Flow;
+	public fun release (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun requestOta (Lorg/meshtastic/proto/AdminMessage$OTAEvent;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class org/meshtastic/sdk/firmwareupdate/UpdateEvent {
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/UpdateEvent$BootloaderInstalling : org/meshtastic/sdk/firmwareupdate/UpdateEvent$Phase {
+	public static final field INSTANCE Lorg/meshtastic/sdk/firmwareupdate/UpdateEvent$BootloaderInstalling;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/UpdateEvent$Completed : org/meshtastic/sdk/firmwareupdate/UpdateEvent {
+	public fun <init> (Z)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLowSpeed ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/UpdateEvent$Connecting : org/meshtastic/sdk/firmwareupdate/UpdateEvent$Phase {
+	public fun <init> (II)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAttempt ()I
+	public final fun getAttempts ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/UpdateEvent$EnablingDfu : org/meshtastic/sdk/firmwareupdate/UpdateEvent$Phase {
+	public static final field INSTANCE Lorg/meshtastic/sdk/firmwareupdate/UpdateEvent$EnablingDfu;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/UpdateEvent$Erasing : org/meshtastic/sdk/firmwareupdate/UpdateEvent$Phase {
+	public static final field INSTANCE Lorg/meshtastic/sdk/firmwareupdate/UpdateEvent$Erasing;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/UpdateEvent$Failed : org/meshtastic/sdk/firmwareupdate/UpdateEvent {
+	public fun <init> (Lorg/meshtastic/sdk/firmwareupdate/UpdateFailure;ZZZZZ)V
+	public synthetic fun <init> (Lorg/meshtastic/sdk/firmwareupdate/UpdateFailure;ZZZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFailure ()Lorg/meshtastic/sdk/firmwareupdate/UpdateFailure;
+	public final fun getFirmwareReinstalled ()Z
+	public final fun getLeftInLoader ()Z
+	public final fun getNotInUpdateMode ()Z
+	public final fun getNothingWritten ()Z
+	public final fun getWriteStarted ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class org/meshtastic/sdk/firmwareupdate/UpdateEvent$Phase : org/meshtastic/sdk/firmwareupdate/UpdateEvent {
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/UpdateEvent$PreparingFlash : org/meshtastic/sdk/firmwareupdate/UpdateEvent$Phase {
+	public static final field INSTANCE Lorg/meshtastic/sdk/firmwareupdate/UpdateEvent$PreparingFlash;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/UpdateEvent$Progress : org/meshtastic/sdk/firmwareupdate/UpdateEvent {
+	public fun <init> (FI)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFraction ()F
+	public final fun getTotalBytes ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/UpdateEvent$RetryScheduled : org/meshtastic/sdk/firmwareupdate/UpdateEvent$Phase {
+	public fun <init> (II)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAttempt ()I
+	public final fun getAttempts ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/UpdateEvent$SearchingDevice : org/meshtastic/sdk/firmwareupdate/UpdateEvent$Phase {
+	public static final field INSTANCE Lorg/meshtastic/sdk/firmwareupdate/UpdateEvent$SearchingDevice;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/UpdateEvent$StartingDfu : org/meshtastic/sdk/firmwareupdate/UpdateEvent$Phase {
+	public static final field INSTANCE Lorg/meshtastic/sdk/firmwareupdate/UpdateEvent$StartingDfu;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/UpdateEvent$StartingOta : org/meshtastic/sdk/firmwareupdate/UpdateEvent$Phase {
+	public static final field INSTANCE Lorg/meshtastic/sdk/firmwareupdate/UpdateEvent$StartingOta;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/UpdateEvent$Streaming : org/meshtastic/sdk/firmwareupdate/UpdateEvent {
+	public fun <init> (Lorg/meshtastic/sdk/firmwareupdate/UploadImage;Z)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getImage ()Lorg/meshtastic/sdk/firmwareupdate/UploadImage;
+	public final fun getLowSpeed ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/UpdateEvent$Validating : org/meshtastic/sdk/firmwareupdate/UpdateEvent$Phase {
+	public static final field INSTANCE Lorg/meshtastic/sdk/firmwareupdate/UpdateEvent$Validating;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/UpdateEvent$WaitingForReboot : org/meshtastic/sdk/firmwareupdate/UpdateEvent$Phase {
+	public static final field INSTANCE Lorg/meshtastic/sdk/firmwareupdate/UpdateEvent$WaitingForReboot;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class org/meshtastic/sdk/firmwareupdate/UpdateFailure {
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/UpdateFailure$BootloaderAlreadyCurrent : org/meshtastic/sdk/firmwareupdate/UpdateFailure {
+	public fun <init> (Ljava/lang/String;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getInstalled ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/UpdateFailure$BootloaderMismatch : org/meshtastic/sdk/firmwareupdate/UpdateFailure {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getExpectedModel ()Ljava/lang/String;
+	public final fun getReportedModel ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/UpdateFailure$BootloaderNotBack : org/meshtastic/sdk/firmwareupdate/UpdateFailure {
+	public static final field INSTANCE Lorg/meshtastic/sdk/firmwareupdate/UpdateFailure$BootloaderNotBack;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/UpdateFailure$BootloaderNotUpgraded : org/meshtastic/sdk/firmwareupdate/UpdateFailure {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getExpected ()Ljava/lang/String;
+	public final fun getInstalled ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/UpdateFailure$BootloaderUnverified : org/meshtastic/sdk/firmwareupdate/UpdateFailure {
+	public static final field INSTANCE Lorg/meshtastic/sdk/firmwareupdate/UpdateFailure$BootloaderUnverified;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/UpdateFailure$DeviceRefused : org/meshtastic/sdk/firmwareupdate/UpdateFailure {
+	public fun <init> (Ljava/lang/String;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReason ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/UpdateFailure$HashRejected : org/meshtastic/sdk/firmwareupdate/UpdateFailure {
+	public static final field INSTANCE Lorg/meshtastic/sdk/firmwareupdate/UpdateFailure$HashRejected;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/UpdateFailure$Other : org/meshtastic/sdk/firmwareupdate/UpdateFailure {
+	public fun <init> (Ljava/lang/String;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMessage ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/UpdateFailure$StartTimedOut : org/meshtastic/sdk/firmwareupdate/UpdateFailure {
+	public static final field INSTANCE Lorg/meshtastic/sdk/firmwareupdate/UpdateFailure$StartTimedOut;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/UploadImage : java/lang/Enum {
+	public static final field Application Lorg/meshtastic/sdk/firmwareupdate/UploadImage;
+	public static final field ApplicationAfterBootloader Lorg/meshtastic/sdk/firmwareupdate/UploadImage;
+	public static final field Bootloader Lorg/meshtastic/sdk/firmwareupdate/UploadImage;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lorg/meshtastic/sdk/firmwareupdate/UploadImage;
+	public static fun values ()[Lorg/meshtastic/sdk/firmwareupdate/UploadImage;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/dfu/BootloaderTarget {
+	public fun <init> (Ljava/lang/String;Ljava/util/Set;Ljava/lang/String;Ljava/lang/String;Lkotlin/KotlinVersion;)V
+	public final fun getAcceptedModels ()Ljava/util/Set;
+	public final fun getBleModel ()Ljava/lang/String;
+	public final fun getPlainVersion ()Lkotlin/KotlinVersion;
+	public final fun getSoftDevice ()Ljava/lang/String;
+	public final fun getVersion ()Ljava/lang/String;
+}
+
+public abstract interface class org/meshtastic/sdk/firmwareupdate/link/kable/KableLinkSetup {
+	public abstract fun bluetoothUnsupported (Ljava/lang/IllegalStateException;)Ljava/lang/Throwable;
+	public abstract fun configurePeripheral (Lcom/juul/kable/PeripheralBuilder;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+	public abstract fun configureScanner (Lcom/juul/kable/ScannerBuilder;)V
+	public abstract fun connectionClosed (Lcom/juul/kable/Peripheral;)V
+	public abstract fun connectionOpened (Lcom/juul/kable/Peripheral;Ljava/lang/String;)V
+	public abstract fun scanStartCause (Lorg/meshtastic/sdk/firmwareupdate/link/kable/ScanStartReason;Ljava/lang/Throwable;Ljava/lang/Long;)Ljava/lang/Throwable;
+}
+
+public final class org/meshtastic/sdk/firmwareupdate/link/kable/ScanStartReason : java/lang/Enum {
+	public static final field ApplicationRegistrationFailed Lorg/meshtastic/sdk/firmwareupdate/link/kable/ScanStartReason;
+	public static final field BluetoothDisabled Lorg/meshtastic/sdk/firmwareupdate/link/kable/ScanStartReason;
+	public static final field LocationServicesDisabled Lorg/meshtastic/sdk/firmwareupdate/link/kable/ScanStartReason;
+	public static final field MissingScanPermission Lorg/meshtastic/sdk/firmwareupdate/link/kable/ScanStartReason;
+	public static final field ScanningTooFrequently Lorg/meshtastic/sdk/firmwareupdate/link/kable/ScanStartReason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lorg/meshtastic/sdk/firmwareupdate/link/kable/ScanStartReason;
+	public static fun values ()[Lorg/meshtastic/sdk/firmwareupdate/link/kable/ScanStartReason;
+}
+

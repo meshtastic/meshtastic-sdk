@@ -1,0 +1,354 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64, iosX64, js, wasmJs]
+// Alias: ios => [iosArm64, iosSimulatorArm64, iosX64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <org.meshtastic:firmware-update>
+final enum class org.meshtastic.sdk.firmwareupdate/UploadImage : kotlin/Enum<org.meshtastic.sdk.firmwareupdate/UploadImage> { // org.meshtastic.sdk.firmwareupdate/UploadImage|null[0]
+    enum entry Application // org.meshtastic.sdk.firmwareupdate/UploadImage.Application|null[0]
+    enum entry ApplicationAfterBootloader // org.meshtastic.sdk.firmwareupdate/UploadImage.ApplicationAfterBootloader|null[0]
+    enum entry Bootloader // org.meshtastic.sdk.firmwareupdate/UploadImage.Bootloader|null[0]
+
+    final val entries // org.meshtastic.sdk.firmwareupdate/UploadImage.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<org.meshtastic.sdk.firmwareupdate/UploadImage> // org.meshtastic.sdk.firmwareupdate/UploadImage.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): org.meshtastic.sdk.firmwareupdate/UploadImage // org.meshtastic.sdk.firmwareupdate/UploadImage.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<org.meshtastic.sdk.firmwareupdate/UploadImage> // org.meshtastic.sdk.firmwareupdate/UploadImage.values|values#static(){}[0]
+}
+
+abstract interface org.meshtastic.sdk.firmwareupdate/FirmwareUpdater { // org.meshtastic.sdk.firmwareupdate/FirmwareUpdater|null[0]
+    abstract fun update(org.meshtastic.sdk.firmwareupdate/FirmwareImage, kotlin/String, org.meshtastic.sdk.firmwareupdate/MeshLink): kotlinx.coroutines.flow/Flow<org.meshtastic.sdk.firmwareupdate/UpdateEvent> // org.meshtastic.sdk.firmwareupdate/FirmwareUpdater.update|update(org.meshtastic.sdk.firmwareupdate.FirmwareImage;kotlin.String;org.meshtastic.sdk.firmwareupdate.MeshLink){}[0]
+}
+
+abstract interface org.meshtastic.sdk.firmwareupdate/MeshLink { // org.meshtastic.sdk.firmwareupdate/MeshLink|null[0]
+    abstract val notifications // org.meshtastic.sdk.firmwareupdate/MeshLink.notifications|{}notifications[0]
+        abstract fun <get-notifications>(): kotlinx.coroutines.flow/Flow<org.meshtastic.proto/ClientNotification> // org.meshtastic.sdk.firmwareupdate/MeshLink.notifications.<get-notifications>|<get-notifications>(){}[0]
+
+    abstract suspend fun release() // org.meshtastic.sdk.firmwareupdate/MeshLink.release|release(){}[0]
+    abstract suspend fun requestOta(org.meshtastic.proto/AdminMessage.OTAEvent): org.meshtastic.sdk/AdminResult<kotlin/Unit> // org.meshtastic.sdk.firmwareupdate/MeshLink.requestOta|requestOta(org.meshtastic.proto.AdminMessage.OTAEvent){}[0]
+}
+
+sealed interface org.meshtastic.sdk.firmwareupdate/FirmwareImage { // org.meshtastic.sdk.firmwareupdate/FirmwareImage|null[0]
+    final class Esp32 : org.meshtastic.sdk.firmwareupdate/FirmwareImage { // org.meshtastic.sdk.firmwareupdate/FirmwareImage.Esp32|null[0]
+        constructor <init>(okio/ByteString) // org.meshtastic.sdk.firmwareupdate/FirmwareImage.Esp32.<init>|<init>(okio.ByteString){}[0]
+
+        final val firmware // org.meshtastic.sdk.firmwareupdate/FirmwareImage.Esp32.firmware|{}firmware[0]
+            final fun <get-firmware>(): okio/ByteString // org.meshtastic.sdk.firmwareupdate/FirmwareImage.Esp32.firmware.<get-firmware>|<get-firmware>(){}[0]
+    }
+
+    final class NordicApplication : org.meshtastic.sdk.firmwareupdate/FirmwareImage { // org.meshtastic.sdk.firmwareupdate/FirmwareImage.NordicApplication|null[0]
+        final object Companion { // org.meshtastic.sdk.firmwareupdate/FirmwareImage.NordicApplication.Companion|null[0]
+            final fun fromZipEntries(kotlin.collections/Map<kotlin/String, okio/ByteString>, org.meshtastic.sdk/LogSink = ...): org.meshtastic.sdk.firmwareupdate/FirmwareImage.NordicApplication // org.meshtastic.sdk.firmwareupdate/FirmwareImage.NordicApplication.Companion.fromZipEntries|fromZipEntries(kotlin.collections.Map<kotlin.String,okio.ByteString>;org.meshtastic.sdk.LogSink){}[0]
+        }
+    }
+
+    final class NordicBootloaderUpgrade : org.meshtastic.sdk.firmwareupdate/FirmwareImage { // org.meshtastic.sdk.firmwareupdate/FirmwareImage.NordicBootloaderUpgrade|null[0]
+        constructor <init>(org.meshtastic.sdk.firmwareupdate/FirmwareImage.NordicApplication, org.meshtastic.sdk.firmwareupdate/NordicBootloader, org.meshtastic.sdk.firmwareupdate.dfu/BootloaderTarget) // org.meshtastic.sdk.firmwareupdate/FirmwareImage.NordicBootloaderUpgrade.<init>|<init>(org.meshtastic.sdk.firmwareupdate.FirmwareImage.NordicApplication;org.meshtastic.sdk.firmwareupdate.NordicBootloader;org.meshtastic.sdk.firmwareupdate.dfu.BootloaderTarget){}[0]
+
+        final val application // org.meshtastic.sdk.firmwareupdate/FirmwareImage.NordicBootloaderUpgrade.application|{}application[0]
+            final fun <get-application>(): org.meshtastic.sdk.firmwareupdate/FirmwareImage.NordicApplication // org.meshtastic.sdk.firmwareupdate/FirmwareImage.NordicBootloaderUpgrade.application.<get-application>|<get-application>(){}[0]
+        final val bootloader // org.meshtastic.sdk.firmwareupdate/FirmwareImage.NordicBootloaderUpgrade.bootloader|{}bootloader[0]
+            final fun <get-bootloader>(): org.meshtastic.sdk.firmwareupdate/NordicBootloader // org.meshtastic.sdk.firmwareupdate/FirmwareImage.NordicBootloaderUpgrade.bootloader.<get-bootloader>|<get-bootloader>(){}[0]
+        final val target // org.meshtastic.sdk.firmwareupdate/FirmwareImage.NordicBootloaderUpgrade.target|{}target[0]
+            final fun <get-target>(): org.meshtastic.sdk.firmwareupdate.dfu/BootloaderTarget // org.meshtastic.sdk.firmwareupdate/FirmwareImage.NordicBootloaderUpgrade.target.<get-target>|<get-target>(){}[0]
+    }
+}
+
+sealed interface org.meshtastic.sdk.firmwareupdate/UpdateEvent { // org.meshtastic.sdk.firmwareupdate/UpdateEvent|null[0]
+    sealed interface Phase : org.meshtastic.sdk.firmwareupdate/UpdateEvent // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Phase|null[0]
+
+    final class Completed : org.meshtastic.sdk.firmwareupdate/UpdateEvent { // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Completed|null[0]
+        constructor <init>(kotlin/Boolean) // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Completed.<init>|<init>(kotlin.Boolean){}[0]
+
+        final val lowSpeed // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Completed.lowSpeed|{}lowSpeed[0]
+            final fun <get-lowSpeed>(): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Completed.lowSpeed.<get-lowSpeed>|<get-lowSpeed>(){}[0]
+
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Completed.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Completed.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Completed.toString|toString(){}[0]
+    }
+
+    final class Connecting : org.meshtastic.sdk.firmwareupdate/UpdateEvent.Phase { // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Connecting|null[0]
+        constructor <init>(kotlin/Int, kotlin/Int) // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Connecting.<init>|<init>(kotlin.Int;kotlin.Int){}[0]
+
+        final val attempt // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Connecting.attempt|{}attempt[0]
+            final fun <get-attempt>(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Connecting.attempt.<get-attempt>|<get-attempt>(){}[0]
+        final val attempts // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Connecting.attempts|{}attempts[0]
+            final fun <get-attempts>(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Connecting.attempts.<get-attempts>|<get-attempts>(){}[0]
+
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Connecting.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Connecting.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Connecting.toString|toString(){}[0]
+    }
+
+    final class Failed : org.meshtastic.sdk.firmwareupdate/UpdateEvent { // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Failed|null[0]
+        constructor <init>(org.meshtastic.sdk.firmwareupdate/UpdateFailure, kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ...) // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Failed.<init>|<init>(org.meshtastic.sdk.firmwareupdate.UpdateFailure;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean){}[0]
+
+        final val failure // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Failed.failure|{}failure[0]
+            final fun <get-failure>(): org.meshtastic.sdk.firmwareupdate/UpdateFailure // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Failed.failure.<get-failure>|<get-failure>(){}[0]
+        final val firmwareReinstalled // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Failed.firmwareReinstalled|{}firmwareReinstalled[0]
+            final fun <get-firmwareReinstalled>(): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Failed.firmwareReinstalled.<get-firmwareReinstalled>|<get-firmwareReinstalled>(){}[0]
+        final val leftInLoader // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Failed.leftInLoader|{}leftInLoader[0]
+            final fun <get-leftInLoader>(): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Failed.leftInLoader.<get-leftInLoader>|<get-leftInLoader>(){}[0]
+        final val notInUpdateMode // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Failed.notInUpdateMode|{}notInUpdateMode[0]
+            final fun <get-notInUpdateMode>(): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Failed.notInUpdateMode.<get-notInUpdateMode>|<get-notInUpdateMode>(){}[0]
+        final val nothingWritten // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Failed.nothingWritten|{}nothingWritten[0]
+            final fun <get-nothingWritten>(): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Failed.nothingWritten.<get-nothingWritten>|<get-nothingWritten>(){}[0]
+        final val writeStarted // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Failed.writeStarted|{}writeStarted[0]
+            final fun <get-writeStarted>(): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Failed.writeStarted.<get-writeStarted>|<get-writeStarted>(){}[0]
+
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Failed.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Failed.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Failed.toString|toString(){}[0]
+    }
+
+    final class Progress : org.meshtastic.sdk.firmwareupdate/UpdateEvent { // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Progress|null[0]
+        constructor <init>(kotlin/Float, kotlin/Int) // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Progress.<init>|<init>(kotlin.Float;kotlin.Int){}[0]
+
+        final val fraction // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Progress.fraction|{}fraction[0]
+            final fun <get-fraction>(): kotlin/Float // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Progress.fraction.<get-fraction>|<get-fraction>(){}[0]
+        final val totalBytes // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Progress.totalBytes|{}totalBytes[0]
+            final fun <get-totalBytes>(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Progress.totalBytes.<get-totalBytes>|<get-totalBytes>(){}[0]
+
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Progress.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Progress.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Progress.toString|toString(){}[0]
+    }
+
+    final class RetryScheduled : org.meshtastic.sdk.firmwareupdate/UpdateEvent.Phase { // org.meshtastic.sdk.firmwareupdate/UpdateEvent.RetryScheduled|null[0]
+        constructor <init>(kotlin/Int, kotlin/Int) // org.meshtastic.sdk.firmwareupdate/UpdateEvent.RetryScheduled.<init>|<init>(kotlin.Int;kotlin.Int){}[0]
+
+        final val attempt // org.meshtastic.sdk.firmwareupdate/UpdateEvent.RetryScheduled.attempt|{}attempt[0]
+            final fun <get-attempt>(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateEvent.RetryScheduled.attempt.<get-attempt>|<get-attempt>(){}[0]
+        final val attempts // org.meshtastic.sdk.firmwareupdate/UpdateEvent.RetryScheduled.attempts|{}attempts[0]
+            final fun <get-attempts>(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateEvent.RetryScheduled.attempts.<get-attempts>|<get-attempts>(){}[0]
+
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateEvent.RetryScheduled.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateEvent.RetryScheduled.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateEvent.RetryScheduled.toString|toString(){}[0]
+    }
+
+    final class Streaming : org.meshtastic.sdk.firmwareupdate/UpdateEvent { // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Streaming|null[0]
+        constructor <init>(org.meshtastic.sdk.firmwareupdate/UploadImage, kotlin/Boolean) // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Streaming.<init>|<init>(org.meshtastic.sdk.firmwareupdate.UploadImage;kotlin.Boolean){}[0]
+
+        final val image // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Streaming.image|{}image[0]
+            final fun <get-image>(): org.meshtastic.sdk.firmwareupdate/UploadImage // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Streaming.image.<get-image>|<get-image>(){}[0]
+        final val lowSpeed // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Streaming.lowSpeed|{}lowSpeed[0]
+            final fun <get-lowSpeed>(): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Streaming.lowSpeed.<get-lowSpeed>|<get-lowSpeed>(){}[0]
+
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Streaming.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Streaming.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Streaming.toString|toString(){}[0]
+    }
+
+    final object BootloaderInstalling : org.meshtastic.sdk.firmwareupdate/UpdateEvent.Phase { // org.meshtastic.sdk.firmwareupdate/UpdateEvent.BootloaderInstalling|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateEvent.BootloaderInstalling.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateEvent.BootloaderInstalling.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateEvent.BootloaderInstalling.toString|toString(){}[0]
+    }
+
+    final object EnablingDfu : org.meshtastic.sdk.firmwareupdate/UpdateEvent.Phase { // org.meshtastic.sdk.firmwareupdate/UpdateEvent.EnablingDfu|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateEvent.EnablingDfu.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateEvent.EnablingDfu.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateEvent.EnablingDfu.toString|toString(){}[0]
+    }
+
+    final object Erasing : org.meshtastic.sdk.firmwareupdate/UpdateEvent.Phase { // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Erasing|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Erasing.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Erasing.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Erasing.toString|toString(){}[0]
+    }
+
+    final object PreparingFlash : org.meshtastic.sdk.firmwareupdate/UpdateEvent.Phase { // org.meshtastic.sdk.firmwareupdate/UpdateEvent.PreparingFlash|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateEvent.PreparingFlash.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateEvent.PreparingFlash.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateEvent.PreparingFlash.toString|toString(){}[0]
+    }
+
+    final object SearchingDevice : org.meshtastic.sdk.firmwareupdate/UpdateEvent.Phase { // org.meshtastic.sdk.firmwareupdate/UpdateEvent.SearchingDevice|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateEvent.SearchingDevice.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateEvent.SearchingDevice.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateEvent.SearchingDevice.toString|toString(){}[0]
+    }
+
+    final object StartingDfu : org.meshtastic.sdk.firmwareupdate/UpdateEvent.Phase { // org.meshtastic.sdk.firmwareupdate/UpdateEvent.StartingDfu|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateEvent.StartingDfu.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateEvent.StartingDfu.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateEvent.StartingDfu.toString|toString(){}[0]
+    }
+
+    final object StartingOta : org.meshtastic.sdk.firmwareupdate/UpdateEvent.Phase { // org.meshtastic.sdk.firmwareupdate/UpdateEvent.StartingOta|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateEvent.StartingOta.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateEvent.StartingOta.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateEvent.StartingOta.toString|toString(){}[0]
+    }
+
+    final object Validating : org.meshtastic.sdk.firmwareupdate/UpdateEvent.Phase { // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Validating|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Validating.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Validating.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateEvent.Validating.toString|toString(){}[0]
+    }
+
+    final object WaitingForReboot : org.meshtastic.sdk.firmwareupdate/UpdateEvent.Phase { // org.meshtastic.sdk.firmwareupdate/UpdateEvent.WaitingForReboot|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateEvent.WaitingForReboot.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateEvent.WaitingForReboot.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateEvent.WaitingForReboot.toString|toString(){}[0]
+    }
+}
+
+sealed interface org.meshtastic.sdk.firmwareupdate/UpdateFailure { // org.meshtastic.sdk.firmwareupdate/UpdateFailure|null[0]
+    final class BootloaderAlreadyCurrent : org.meshtastic.sdk.firmwareupdate/UpdateFailure { // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderAlreadyCurrent|null[0]
+        constructor <init>(kotlin/String) // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderAlreadyCurrent.<init>|<init>(kotlin.String){}[0]
+
+        final val installed // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderAlreadyCurrent.installed|{}installed[0]
+            final fun <get-installed>(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderAlreadyCurrent.installed.<get-installed>|<get-installed>(){}[0]
+
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderAlreadyCurrent.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderAlreadyCurrent.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderAlreadyCurrent.toString|toString(){}[0]
+    }
+
+    final class BootloaderMismatch : org.meshtastic.sdk.firmwareupdate/UpdateFailure { // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderMismatch|null[0]
+        constructor <init>(kotlin/String?, kotlin/String) // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderMismatch.<init>|<init>(kotlin.String?;kotlin.String){}[0]
+
+        final val expectedModel // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderMismatch.expectedModel|{}expectedModel[0]
+            final fun <get-expectedModel>(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderMismatch.expectedModel.<get-expectedModel>|<get-expectedModel>(){}[0]
+        final val reportedModel // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderMismatch.reportedModel|{}reportedModel[0]
+            final fun <get-reportedModel>(): kotlin/String? // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderMismatch.reportedModel.<get-reportedModel>|<get-reportedModel>(){}[0]
+
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderMismatch.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderMismatch.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderMismatch.toString|toString(){}[0]
+    }
+
+    final class BootloaderNotUpgraded : org.meshtastic.sdk.firmwareupdate/UpdateFailure { // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderNotUpgraded|null[0]
+        constructor <init>(kotlin/String, kotlin/String) // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderNotUpgraded.<init>|<init>(kotlin.String;kotlin.String){}[0]
+
+        final val expected // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderNotUpgraded.expected|{}expected[0]
+            final fun <get-expected>(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderNotUpgraded.expected.<get-expected>|<get-expected>(){}[0]
+        final val installed // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderNotUpgraded.installed|{}installed[0]
+            final fun <get-installed>(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderNotUpgraded.installed.<get-installed>|<get-installed>(){}[0]
+
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderNotUpgraded.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderNotUpgraded.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderNotUpgraded.toString|toString(){}[0]
+    }
+
+    final class DeviceRefused : org.meshtastic.sdk.firmwareupdate/UpdateFailure { // org.meshtastic.sdk.firmwareupdate/UpdateFailure.DeviceRefused|null[0]
+        constructor <init>(kotlin/String) // org.meshtastic.sdk.firmwareupdate/UpdateFailure.DeviceRefused.<init>|<init>(kotlin.String){}[0]
+
+        final val reason // org.meshtastic.sdk.firmwareupdate/UpdateFailure.DeviceRefused.reason|{}reason[0]
+            final fun <get-reason>(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateFailure.DeviceRefused.reason.<get-reason>|<get-reason>(){}[0]
+
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateFailure.DeviceRefused.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateFailure.DeviceRefused.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateFailure.DeviceRefused.toString|toString(){}[0]
+    }
+
+    final class Other : org.meshtastic.sdk.firmwareupdate/UpdateFailure { // org.meshtastic.sdk.firmwareupdate/UpdateFailure.Other|null[0]
+        constructor <init>(kotlin/String) // org.meshtastic.sdk.firmwareupdate/UpdateFailure.Other.<init>|<init>(kotlin.String){}[0]
+
+        final val message // org.meshtastic.sdk.firmwareupdate/UpdateFailure.Other.message|{}message[0]
+            final fun <get-message>(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateFailure.Other.message.<get-message>|<get-message>(){}[0]
+
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateFailure.Other.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateFailure.Other.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateFailure.Other.toString|toString(){}[0]
+    }
+
+    final object BootloaderNotBack : org.meshtastic.sdk.firmwareupdate/UpdateFailure { // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderNotBack|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderNotBack.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderNotBack.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderNotBack.toString|toString(){}[0]
+    }
+
+    final object BootloaderUnverified : org.meshtastic.sdk.firmwareupdate/UpdateFailure { // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderUnverified|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderUnverified.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderUnverified.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateFailure.BootloaderUnverified.toString|toString(){}[0]
+    }
+
+    final object HashRejected : org.meshtastic.sdk.firmwareupdate/UpdateFailure { // org.meshtastic.sdk.firmwareupdate/UpdateFailure.HashRejected|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateFailure.HashRejected.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateFailure.HashRejected.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateFailure.HashRejected.toString|toString(){}[0]
+    }
+
+    final object StartTimedOut : org.meshtastic.sdk.firmwareupdate/UpdateFailure { // org.meshtastic.sdk.firmwareupdate/UpdateFailure.StartTimedOut|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk.firmwareupdate/UpdateFailure.StartTimedOut.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk.firmwareupdate/UpdateFailure.StartTimedOut.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk.firmwareupdate/UpdateFailure.StartTimedOut.toString|toString(){}[0]
+    }
+}
+
+final class org.meshtastic.sdk.firmwareupdate.dfu/BootloaderTarget { // org.meshtastic.sdk.firmwareupdate.dfu/BootloaderTarget|null[0]
+    constructor <init>(kotlin/String, kotlin.collections/Set<kotlin/String>, kotlin/String, kotlin/String, kotlin/KotlinVersion?) // org.meshtastic.sdk.firmwareupdate.dfu/BootloaderTarget.<init>|<init>(kotlin.String;kotlin.collections.Set<kotlin.String>;kotlin.String;kotlin.String;kotlin.KotlinVersion?){}[0]
+
+    final val acceptedModels // org.meshtastic.sdk.firmwareupdate.dfu/BootloaderTarget.acceptedModels|{}acceptedModels[0]
+        final fun <get-acceptedModels>(): kotlin.collections/Set<kotlin/String> // org.meshtastic.sdk.firmwareupdate.dfu/BootloaderTarget.acceptedModels.<get-acceptedModels>|<get-acceptedModels>(){}[0]
+    final val bleModel // org.meshtastic.sdk.firmwareupdate.dfu/BootloaderTarget.bleModel|{}bleModel[0]
+        final fun <get-bleModel>(): kotlin/String // org.meshtastic.sdk.firmwareupdate.dfu/BootloaderTarget.bleModel.<get-bleModel>|<get-bleModel>(){}[0]
+    final val plainVersion // org.meshtastic.sdk.firmwareupdate.dfu/BootloaderTarget.plainVersion|{}plainVersion[0]
+        final fun <get-plainVersion>(): kotlin/KotlinVersion? // org.meshtastic.sdk.firmwareupdate.dfu/BootloaderTarget.plainVersion.<get-plainVersion>|<get-plainVersion>(){}[0]
+    final val softDevice // org.meshtastic.sdk.firmwareupdate.dfu/BootloaderTarget.softDevice|{}softDevice[0]
+        final fun <get-softDevice>(): kotlin/String // org.meshtastic.sdk.firmwareupdate.dfu/BootloaderTarget.softDevice.<get-softDevice>|<get-softDevice>(){}[0]
+    final val version // org.meshtastic.sdk.firmwareupdate.dfu/BootloaderTarget.version|{}version[0]
+        final fun <get-version>(): kotlin/String // org.meshtastic.sdk.firmwareupdate.dfu/BootloaderTarget.version.<get-version>|<get-version>(){}[0]
+}
+
+final class org.meshtastic.sdk.firmwareupdate/FirmwareImageException : kotlin/Exception { // org.meshtastic.sdk.firmwareupdate/FirmwareImageException|null[0]
+    constructor <init>(kotlin/String, kotlin/Throwable? = ...) // org.meshtastic.sdk.firmwareupdate/FirmwareImageException.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
+}
+
+final class org.meshtastic.sdk.firmwareupdate/NordicBootloader { // org.meshtastic.sdk.firmwareupdate/NordicBootloader|null[0]
+    final object Companion { // org.meshtastic.sdk.firmwareupdate/NordicBootloader.Companion|null[0]
+        final fun fromZipEntries(kotlin.collections/Map<kotlin/String, okio/ByteString>): org.meshtastic.sdk.firmwareupdate/NordicBootloader // org.meshtastic.sdk.firmwareupdate/NordicBootloader.Companion.fromZipEntries|fromZipEntries(kotlin.collections.Map<kotlin.String,okio.ByteString>){}[0]
+    }
+}
+
+final class org.meshtastic.sdk.firmwareupdate/RadioClientMeshLink : org.meshtastic.sdk.firmwareupdate/MeshLink { // org.meshtastic.sdk.firmwareupdate/RadioClientMeshLink|null[0]
+    constructor <init>(org.meshtastic.sdk/RadioClient) // org.meshtastic.sdk.firmwareupdate/RadioClientMeshLink.<init>|<init>(org.meshtastic.sdk.RadioClient){}[0]
+
+    final val notifications // org.meshtastic.sdk.firmwareupdate/RadioClientMeshLink.notifications|{}notifications[0]
+        final fun <get-notifications>(): kotlinx.coroutines.flow/Flow<org.meshtastic.proto/ClientNotification> // org.meshtastic.sdk.firmwareupdate/RadioClientMeshLink.notifications.<get-notifications>|<get-notifications>(){}[0]
+
+    final suspend fun release() // org.meshtastic.sdk.firmwareupdate/RadioClientMeshLink.release|release(){}[0]
+    final suspend fun requestOta(org.meshtastic.proto/AdminMessage.OTAEvent): org.meshtastic.sdk/AdminResult<kotlin/Unit> // org.meshtastic.sdk.firmwareupdate/RadioClientMeshLink.requestOta|requestOta(org.meshtastic.proto.AdminMessage.OTAEvent){}[0]
+}
+
+final fun org.meshtastic.sdk.firmwareupdate/firmwareMd5Hex(okio/ByteString): kotlin/String // org.meshtastic.sdk.firmwareupdate/firmwareMd5Hex|firmwareMd5Hex(okio.ByteString){}[0]
+final fun org.meshtastic.sdk.firmwareupdate/firmwareSha256Hex(okio/ByteString): kotlin/String // org.meshtastic.sdk.firmwareupdate/firmwareSha256Hex|firmwareSha256Hex(okio.ByteString){}[0]
+
+// Targets: [ios]
+final enum class org.meshtastic.sdk.firmwareupdate.link.kable/ScanStartReason : kotlin/Enum<org.meshtastic.sdk.firmwareupdate.link.kable/ScanStartReason> { // org.meshtastic.sdk.firmwareupdate.link.kable/ScanStartReason|null[0]
+    enum entry ApplicationRegistrationFailed // org.meshtastic.sdk.firmwareupdate.link.kable/ScanStartReason.ApplicationRegistrationFailed|null[0]
+    enum entry BluetoothDisabled // org.meshtastic.sdk.firmwareupdate.link.kable/ScanStartReason.BluetoothDisabled|null[0]
+    enum entry LocationServicesDisabled // org.meshtastic.sdk.firmwareupdate.link.kable/ScanStartReason.LocationServicesDisabled|null[0]
+    enum entry MissingScanPermission // org.meshtastic.sdk.firmwareupdate.link.kable/ScanStartReason.MissingScanPermission|null[0]
+    enum entry ScanningTooFrequently // org.meshtastic.sdk.firmwareupdate.link.kable/ScanStartReason.ScanningTooFrequently|null[0]
+
+    final val entries // org.meshtastic.sdk.firmwareupdate.link.kable/ScanStartReason.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<org.meshtastic.sdk.firmwareupdate.link.kable/ScanStartReason> // org.meshtastic.sdk.firmwareupdate.link.kable/ScanStartReason.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): org.meshtastic.sdk.firmwareupdate.link.kable/ScanStartReason // org.meshtastic.sdk.firmwareupdate.link.kable/ScanStartReason.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<org.meshtastic.sdk.firmwareupdate.link.kable/ScanStartReason> // org.meshtastic.sdk.firmwareupdate.link.kable/ScanStartReason.values|values#static(){}[0]
+}
+
+// Targets: [ios]
+abstract interface org.meshtastic.sdk.firmwareupdate.link.kable/KableLinkSetup { // org.meshtastic.sdk.firmwareupdate.link.kable/KableLinkSetup|null[0]
+    abstract fun bluetoothUnsupported(kotlin/IllegalStateException): kotlin/Throwable? // org.meshtastic.sdk.firmwareupdate.link.kable/KableLinkSetup.bluetoothUnsupported|bluetoothUnsupported(kotlin.IllegalStateException){}[0]
+    abstract fun configurePeripheral(com.juul.kable/PeripheralBuilder, kotlin/String, kotlin/Function0<kotlin/Boolean>) // org.meshtastic.sdk.firmwareupdate.link.kable/KableLinkSetup.configurePeripheral|configurePeripheral(com.juul.kable.PeripheralBuilder;kotlin.String;kotlin.Function0<kotlin.Boolean>){}[0]
+    abstract fun configureScanner(com.juul.kable/ScannerBuilder) // org.meshtastic.sdk.firmwareupdate.link.kable/KableLinkSetup.configureScanner|configureScanner(com.juul.kable.ScannerBuilder){}[0]
+    abstract fun connectionClosed(com.juul.kable/Peripheral) // org.meshtastic.sdk.firmwareupdate.link.kable/KableLinkSetup.connectionClosed|connectionClosed(com.juul.kable.Peripheral){}[0]
+    abstract fun connectionOpened(com.juul.kable/Peripheral, kotlin/String) // org.meshtastic.sdk.firmwareupdate.link.kable/KableLinkSetup.connectionOpened|connectionOpened(com.juul.kable.Peripheral;kotlin.String){}[0]
+    abstract fun scanStartCause(org.meshtastic.sdk.firmwareupdate.link.kable/ScanStartReason, kotlin/Throwable, kotlin/Long?): kotlin/Throwable // org.meshtastic.sdk.firmwareupdate.link.kable/KableLinkSetup.scanStartCause|scanStartCause(org.meshtastic.sdk.firmwareupdate.link.kable.ScanStartReason;kotlin.Throwable;kotlin.Long?){}[0]
+}
+
+// Targets: [ios]
+final fun org.meshtastic.sdk.firmwareupdate/createKableFirmwareUpdater(org.meshtastic.sdk.firmwareupdate.link.kable/KableLinkSetup, kotlinx.coroutines/CoroutineDispatcher, kotlinx.coroutines/CoroutineDispatcher = ..., org.meshtastic.sdk/LogSink = ...): org.meshtastic.sdk.firmwareupdate/FirmwareUpdater // org.meshtastic.sdk.firmwareupdate/createKableFirmwareUpdater|createKableFirmwareUpdater(org.meshtastic.sdk.firmwareupdate.link.kable.KableLinkSetup;kotlinx.coroutines.CoroutineDispatcher;kotlinx.coroutines.CoroutineDispatcher;org.meshtastic.sdk.LogSink){}[0]
+
+// Targets: [js, wasmJs]
+final fun org.meshtastic.sdk.firmwareupdate/createUnavailableFirmwareUpdater(kotlinx.coroutines/CoroutineDispatcher, org.meshtastic.sdk/LogSink = ...): org.meshtastic.sdk.firmwareupdate/FirmwareUpdater // org.meshtastic.sdk.firmwareupdate/createUnavailableFirmwareUpdater|createUnavailableFirmwareUpdater(kotlinx.coroutines.CoroutineDispatcher;org.meshtastic.sdk.LogSink){}[0]

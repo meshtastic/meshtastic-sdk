@@ -35,6 +35,8 @@
 /transport-serial/                                      @meshtastic/sdk-maintainers @meshtastic/android @meshtastic/transport-net
 /transport-websocket/                                   @meshtastic/sdk-maintainers @meshtastic/transport-net
 
+/firmware-update/                                       @meshtastic/sdk-maintainers @meshtastic/transport-ble
+
 # Storage
 /storage-sqldelight/                                    @meshtastic/sdk-maintainers @meshtastic/storage
 

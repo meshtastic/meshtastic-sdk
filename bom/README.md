@@ -70,6 +70,7 @@ Each artifact is constrained to the BOM's own version, which axion-release deriv
 | `org.meshtastic:sdk-transport-tcp` | `:transport-tcp` | TCP transport on port 4403 (Ktor) and mDNS discovery. Android, iOS, JVM. |
 | `org.meshtastic:sdk-transport-websocket` | `:transport-websocket` | WebSocket phone API transport (Ktor client). Android, iOS, JVM, JS, Wasm. |
 | `org.meshtastic:sdk-transport-serial` | `:transport-serial` | USB serial transport (jSerialComm, usb-serial-for-android). JVM and Android. |
+| `org.meshtastic:sdk-firmware-update` | `:firmware-update` | Firmware update over BLE (scaffold; no engine yet). Android, iOS, JVM, JS, Wasm. |
 | `org.meshtastic:sdk-storage-sqldelight` | `:storage-sqldelight` | Persistent `StorageProvider` backed by SQLDelight. |
 | `org.meshtastic:sdk-testing` | `:testing` | `FakeRadioTransport` and `TestClock`. |
 

@@ -18,6 +18,7 @@ flowchart TB
     serial[":transport-serial<br/>(jSerialComm; usb-serial-for-android)"]:::pub
     ws[":transport-websocket<br/>(Ktor client)"]:::pub
 
+    fw[":firmware-update<br/>(BLE firmware update)"]:::pub
     storageSql[":storage-sqldelight"]:::pub
 
     testing[":testing<br/>(FakeRadioTransport, TestClock)"]:::pub
@@ -31,6 +32,8 @@ flowchart TB
     core --> tcp
     core --> serial
     core --> ws
+    core --> fw
+    ble --> fw
     core --> storageSql
     core --> testing
 ```
@@ -55,12 +58,13 @@ Read an arrow as "is a dependency of": `:core → :transport-ble` means `:transp
 | `:transport-tcp` | ✓ | ✓ | ✓ | ✓ | ✓ | — | — |
 | `:transport-websocket` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `:transport-serial` | ✓ | ✓ | common only | common only | common only | — | — |
+| `:firmware-update` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `:storage-sqldelight` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `:testing` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `:bom` | n/a (Maven BOM only) | | | | | | |
 
 - iOS: the iOS targets of `:transport-serial` carry only the common code (`SerialFrameAssembler` and the port types), with no port access, because iOS exposes no USB serial without an MFi accessory and its own framing. BLE, TCP and WebSocket work on iOS.
-- Web: `:core`, `:testing`, `:transport-websocket` and `:transport-ble` publish Kotlin/JS and Kotlin/Wasm klibs (`js`, `wasmJs`) through the `meshtastic.js.library` convention plugin; each transport's one platform file is shared between them in `webMain`. Web consumers compile them into their own bundle. `:transport-websocket` reaches a node over its WebSocket phone API, `:transport-ble` over Web Bluetooth in a browser, or the consumer supplies its own `RadioTransport` (Web Serial). Both targets run their tests on Node.js only.
+- Web: `:core`, `:testing`, `:transport-websocket`, `:transport-ble` and `:firmware-update` publish Kotlin/JS and Kotlin/Wasm klibs (`js`, `wasmJs`) through the `meshtastic.js.library` convention plugin (`:firmware-update` has no web BLE link: its web updater reports every update as unavailable); each transport's one platform file is shared between them in `webMain`. Web consumers compile them into their own bundle. `:transport-websocket` reaches a node over its WebSocket phone API, `:transport-ble` over Web Bluetooth in a browser, or the consumer supplies its own `RadioTransport` (Web Serial). Both targets run their tests on Node.js only.
 - JVM: BLE runs on Kable's JVM backend on macOS, Linux and Windows; treat it as best-effort on desktop OSes. Serial uses jSerialComm.
 - Android: `:transport-serial` offers two backends from one artifact: `AndroidSerialPorts` on jSerialComm (bundled, [ADR-010](../decisions/010-jserialcomm-jvm-serial.md)) and `AndroidUsbSerialPorts` on usb-serial-for-android (`compileOnly`; the host adds the library and the JitPack repository, [ADR-016](../decisions/016-usb-serial-for-android-backend.md)).
 

@@ -117,6 +117,7 @@ The `meshtastic.kmp.library` convention plugin ([`KmpLibraryConventionPlugin.kt`
 | `:transport-ble` | ✅ Kable btleplug backend | ✅ | ✅ | ✅ Web Bluetooth | Kable backend per platform. |
 | `:transport-serial` | ✅ | ✅ | common types only | ❌ | jSerialComm in a custom `jvmAndroidMain` group (see [`transport-serial/build.gradle.kts`](../transport-serial/build.gradle.kts)). The iOS klibs carry `SerialFrameAssembler`, `SerialPortInfo` and the vendor ID set, and no backend. |
 | `:transport-websocket` | ✅ CIO | ✅ CIO | ✅ Darwin | ✅ Js engine | Ktor client; CIO shared through a `jvmAndroidMain` group. |
+| `:firmware-update` | ✅ | ✅ | ✅ | ✅ | Scaffold; `nonWebMain` group (jvm, android, native) for code with no web API. |
 | `:testing` | ✅ | ✅ | ✅ | ✅ | Same targets as `:core`. |
 | `:bom` | Java platform | — | — | — | Maven BOM with no Kotlin sources. |
 
@@ -144,6 +145,8 @@ commonMain
 ```
 
 `:transport-serial` and `:transport-websocket` add a `jvmAndroid` group (`jvmMain` and `androidMain` sharing jSerialComm or CIO code) through `applyDefaultHierarchyTemplate { common { group("jvmAndroid") { … } } }` in their build scripts.
+
+`:firmware-update` adds a `nonWeb` group (`jvmMain`, `androidMain` and the native source sets) through the same `common { group(...) }` form, for code that has no `js` or `wasmJs` platform API.
 
 `:storage-sqldelight` puts its `NativeSqliteDriver` factory in `appleMain` rather than `iosMain`, so the code would also compile for a macOS target.
 

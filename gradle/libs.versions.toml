@@ -17,6 +17,7 @@ coroutinesTest              = "1.11.0"           # test-only, so not under the f
 kotlinxDatetime             = "0.8.0-0.6.x-compat"
 atomicfu                    = "0.33.0"
 okio                        = "3.18.2"
+kotlinxSerialization        = "1.13.0"           # firmware-update's DFU manifest parser; matches Meshtastic-Android
 
 # --- Protobuf / Wire ---
 wire                        = "7.2.2"            # wire-runtime version (transitive via protobufs SDK)
@@ -27,7 +28,7 @@ sqldelight                  = "2.4.1"
 sqliteWasm                  = "3.51.2-build9"
 
 # --- Transports ---
-kable                       = "0.46.0"           # tracks Kotlin; klib ABI must match our `kotlin` pin above
+kable                       = "0.46.1"           # tracks Kotlin; klib ABI must match our `kotlin` pin above
 ktor                        = "3.6.2"            # matches Meshtastic-Android
 jSerialComm                 = "2.11.4"
 jmdns                       = "3.6.5"            # Apache-2.0; JVM mDNS discovery in transport-tcp, matches Meshtastic-Android
@@ -74,6 +75,7 @@ coroutinesTest              = { module = "org.jetbrains.kotlinx:kotlinx-coroutin
 kotlinxDatetime             = { module = "org.jetbrains.kotlinx:kotlinx-datetime",               version.ref = "kotlinxDatetime" }
 atomicfu                    = { module = "org.jetbrains.kotlinx:atomicfu",                       version.ref = "atomicfu" }
 okio                        = { module = "com.squareup.okio:okio",                               version.ref = "okio" }
+kotlinxSerializationJson    = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json",     version.ref = "kotlinxSerialization" }
 
 wireMoshiAdapter            = { module = "com.squareup.wire:wire-moshi-adapter",                 version.ref = "wire" }
 meshtasticProtobufs         = { module = "org.meshtastic:protobufs",                             version.ref = "meshtasticProtobufs" }
@@ -139,6 +141,7 @@ applePrivacyManifests       = { id = "org.jetbrains.kotlin.apple-privacy-manifes
 composeCompiler             = { id = "org.jetbrains.kotlin.plugin.compose",                      version.ref = "kotlin" }
 dokka                       = { id = "org.jetbrains.dokka",                                      version.ref = "dokka" }
 powerAssert                 = { id = "org.jetbrains.kotlin.plugin.power-assert",               version.ref = "kotlin" }
+kotlinSerialization         = { id = "org.jetbrains.kotlin.plugin.serialization",              version.ref = "kotlin" }
 spotless                    = { id = "com.diffplug.spotless",                                    version.ref = "spotless" }
 detekt                      = { id = "dev.detekt",                                               version.ref = "detekt" }
 axionRelease                = { id = "pl.allegro.tech.build.axion-release",                      version.ref = "axionRelease" }
