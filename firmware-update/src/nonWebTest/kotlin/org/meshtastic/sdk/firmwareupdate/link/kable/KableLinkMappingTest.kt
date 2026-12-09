@@ -19,19 +19,19 @@ import kotlin.test.assertNull
 
 internal class KableLinkMappingTest {
     @Test
-    fun `connecting connected and disconnecting states map to their link states`() {
+    fun connectingConnectedAndDisconnectingStatesMapToTheirLinkStates() {
         assertEquals(LinkState.Connecting, State.Connecting.Bluetooth.toLinkState(hasStartedConnecting = false))
         assertEquals(LinkState.Connected, State.Connected(TestScope()).toLinkState(hasStartedConnecting = true))
         assertEquals(LinkState.Disconnecting, State.Disconnecting.toLinkState(hasStartedConnecting = true))
     }
 
     @Test
-    fun `the Disconnected a state flow emits on subscription is ignored until a connect starts`() {
+    fun theDisconnectedAStateFlowEmitsOnSubscriptionIsIgnoredUntilAConnectStarts() {
         assertNull(State.Disconnected(status = null).toLinkState(hasStartedConnecting = false))
     }
 
     @Test
-    fun `a disconnect after connecting started carries its reason text`() {
+    fun aDisconnectAfterConnectingStartedCarriesItsReasonText() {
         assertEquals(
             LinkState.Disconnected("Timeout"),
             State.Disconnected(State.Disconnected.Status.Timeout).toLinkState(hasStartedConnecting = true),
@@ -39,7 +39,7 @@ internal class KableLinkMappingTest {
     }
 
     @Test
-    fun `each disconnect status reads as the reason text the engine logs`() {
+    fun eachDisconnectStatusReadsAsTheReasonTextTheEngineLogs() {
         val reasons =
             mapOf(
                 null to "Unknown",
@@ -60,17 +60,17 @@ internal class KableLinkMappingTest {
     }
 
     @Test
-    fun `a lost link is a link loss`() {
+    fun aLostLinkIsALinkLoss() {
         assertEquals(LinkFailureKind.LinkLost, classifyLinkFailure(NotConnectedException("link gone")))
     }
 
     @Test
-    fun `a failure that says nothing about the link is not a link loss`() {
+    fun aFailureThatSaysNothingAboutTheLinkIsNotALinkLoss() {
         assertEquals(LinkFailureKind.Other, classifyLinkFailure(IllegalStateException("write refused")))
     }
 
     @Test
-    fun `GATT link terminations are link losses`() {
+    fun gATTLinkTerminationsAreLinkLosses() {
         listOf(19, 22, 34).forEach { status ->
             assertEquals(
                 LinkFailureKind.LinkLost,
@@ -81,7 +81,7 @@ internal class KableLinkMappingTest {
     }
 
     @Test
-    fun `a GATT status that is not a link termination is not a link loss`() {
+    fun aGATTStatusThatIsNotALinkTerminationIsNotALinkLoss() {
         listOf(5, 8, 15, 62, 133, 137, 147).forEach { status ->
             assertEquals(
                 LinkFailureKind.Other,
@@ -92,7 +92,7 @@ internal class KableLinkMappingTest {
     }
 
     @Test
-    fun `a supervision timeout deeper in the chain outranks a link loss`() {
+    fun aSupervisionTimeoutDeeperInTheChainOutranksALinkLoss() {
         val outOfRange = GattStatusException(message = "supervision", status = 8)
 
         assertEquals(
@@ -102,14 +102,14 @@ internal class KableLinkMappingTest {
     }
 
     @Test
-    fun `a link loss wrapped in an unrelated failure is still a link loss`() {
+    fun aLinkLossWrappedInAnUnrelatedFailureIsStillALinkLoss() {
         val wrapped = RuntimeException("write failed", NotConnectedException("link gone"))
 
         assertEquals(LinkFailureKind.LinkLost, classifyLinkFailure(wrapped))
     }
 
     @Test
-    fun `a missing Bluetooth adapter outranks a link loss`() {
+    fun aMissingBluetoothAdapterOutranksALinkLoss() {
         val unsupported = IllegalStateException("Bluetooth not supported", NotConnectedException("link gone"))
 
         assertEquals(LinkFailureKind.Other, classifyLinkFailure(unsupported))

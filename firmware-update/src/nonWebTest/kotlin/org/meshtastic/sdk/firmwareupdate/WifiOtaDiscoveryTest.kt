@@ -16,20 +16,20 @@ import kotlin.test.assertTrue
 internal class WifiOtaDiscoveryTest {
 
     @Test
-    fun `senderHost extracts host from UDP sender address`() {
+    fun senderHostExtractsHostFromUDPSenderAddress() {
         val address = InetSocketAddress("192.168.1.44", WifiOtaTransport.DEFAULT_PORT)
 
         assertEquals("192.168.1.44", WifiOtaDiscovery.senderHost(address))
     }
 
     @Test
-    fun `Meshtastic OTA discovery beacon is identified`() {
+    fun meshtasticOTADiscoveryBeaconIsIdentified() {
         assertTrue(WifiOtaDiscovery.isOtaDiscoveryBeacon("Meshtastic_ABCD 1.2.3".encodeToByteArray()))
         assertTrue(WifiOtaDiscovery.isOtaDiscoveryBeacon("Meshtastic_01af v1.2-5-g8a2b3c".encodeToByteArray()))
     }
 
     @Test
-    fun `unrelated port 3232 datagrams are ignored`() {
+    fun unrelatedPort3232DatagramsAreIgnored() {
         assertFalse(WifiOtaDiscovery.isOtaDiscoveryBeacon(ByteArray(0)))
         assertFalse(WifiOtaDiscovery.isOtaDiscoveryBeacon("OK".encodeToByteArray()))
         assertFalse(WifiOtaDiscovery.isOtaDiscoveryBeacon("0 3232 1024 abcdef".encodeToByteArray()))

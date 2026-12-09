@@ -16,17 +16,17 @@ import kotlin.test.assertNull
  */
 internal class KableLinkPlatformAndroidTest {
     @Test
-    fun `the default 23-byte MTU leaves a 20-byte payload`() {
+    fun theDefault23ByteMTULeavesA20BytePayload() {
         assertEquals(20, attPayloadLength(23))
     }
 
     @Test
-    fun `an MTU of 517 is clamped to the 512-byte attribute cap`() {
+    fun anMTUOf517IsClampedToThe512ByteAttributeCap() {
         assertEquals(512, attPayloadLength(517))
     }
 
     @Test
-    fun `an MTU with no room past the header has no payload length`() {
+    fun anMTUWithNoRoomPastTheHeaderHasNoPayloadLength() {
         assertNull(attPayloadLength(3))
     }
 }

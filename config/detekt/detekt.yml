@@ -82,19 +82,6 @@ naming:
   # idiomatic; exempt them here.
   FunctionNaming:
     ignoreAnnotated: ['Composable']
-    # detekt's default excludes list does not know the source sets that hold the firmware engine's
-    # backtick-named tests (nonWebTest, androidHostTest).
-    excludes:
-      - '**/test/**'
-      - '**/androidTest/**'
-      - '**/commonTest/**'
-      - '**/jvmTest/**'
-      - '**/androidUnitTest/**'
-      - '**/androidInstrumentedTest/**'
-      - '**/jsTest/**'
-      - '**/iosTest/**'
-      - '**/nonWebTest/**'
-      - '**/androidHostTest/**'
 
 exceptions:
   TooGenericExceptionCaught:

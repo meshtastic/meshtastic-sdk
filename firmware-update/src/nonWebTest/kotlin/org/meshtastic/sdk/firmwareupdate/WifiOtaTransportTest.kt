@@ -40,7 +40,7 @@ import kotlin.test.assertTrue
 internal class WifiOtaTransportTest {
 
     @Test
-    fun `connect succeeds when TCP socket is established`() = runTest {
+    fun connectSucceedsWhenTCPSocketIsEstablished() = runTest {
         val server = TestTcpOtaServer.start()
         val transport =
             WifiOtaTransport(
@@ -62,7 +62,7 @@ internal class WifiOtaTransportTest {
     }
 
     @Test
-    fun `connect fails when device is unreachable`() = runTest {
+    fun connectFailsWhenDeviceIsUnreachable() = runTest {
         val server = TestTcpOtaServer.start()
         val port = server.port
         server.close()
@@ -85,7 +85,7 @@ internal class WifiOtaTransportTest {
     }
 
     @Test
-    fun `startOta sends OTA command and succeeds on OK response`() = runTest {
+    fun startOtaSendsOTACommandAndSucceedsOnOKResponse() = runTest {
         val (transport, server, connection) = createConnectedTransport()
 
         try {
@@ -102,7 +102,7 @@ internal class WifiOtaTransportTest {
     }
 
     @Test
-    fun `startOta reports erasing status before succeeding`() = runTest {
+    fun startOtaReportsErasingStatusBeforeSucceeding() = runTest {
         val (transport, server, connection) = createConnectedTransport()
         val statuses = mutableListOf<OtaHandshakeStatus>()
 
@@ -124,7 +124,7 @@ internal class WifiOtaTransportTest {
     }
 
     @Test
-    fun `startOta fails on hash rejected response`() = runTest {
+    fun startOtaFailsOnHashRejectedResponse() = runTest {
         val (transport, server, connection) = createConnectedTransport()
 
         try {
@@ -143,7 +143,7 @@ internal class WifiOtaTransportTest {
     }
 
     @Test
-    fun `streamFirmware sends 1024-byte chunks and waits for final OK`() = runTest {
+    fun streamFirmwareSends1024ByteChunksAndWaitsForFinalOK() = runTest {
         val (transport, server, connection) = createConnectedTransport()
         val firmware = ByteArray(2500) { (it % 251).toByte() }
         val progressValues = mutableListOf<Float>()
@@ -177,7 +177,7 @@ internal class WifiOtaTransportTest {
     }
 
     @Test
-    fun `streamFirmware fails on hash mismatch verification error`() = runTest {
+    fun streamFirmwareFailsOnHashMismatchVerificationError() = runTest {
         val (transport, server, connection) = createConnectedTransport()
         val firmware = byteArrayOf(0x01, 0x02, 0x03, 0x04)
 
@@ -205,7 +205,7 @@ internal class WifiOtaTransportTest {
     }
 
     @Test
-    fun `close resets transport and closes TCP connection`() = runTest {
+    fun closeResetsTransportAndClosesTCPConnection() = runTest {
         val (transport, server, _) = createConnectedTransport()
 
         try {

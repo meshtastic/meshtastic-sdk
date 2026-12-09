@@ -52,7 +52,7 @@ internal class KableFirmwareLinkScanTest {
         )
 
     @Test
-    fun `a scan result keeps the advertisement it was seen with`() = runTest {
+    fun aScanResultKeepsTheAdvertisementItWasSeenWith() = runTest {
         val advertisement: Advertisement = FakeAdvertisement()
         val link = link(flowOf(KableScanResult("AA:BB:CC:DD:EE:FF", "Meshtastic", advertisement)))
 
@@ -64,7 +64,7 @@ internal class KableFirmwareLinkScanTest {
     }
 
     @Test
-    fun `scan collects advertisements inside one scan quota`() = runTest {
+    fun scanCollectsAdvertisementsInsideOneScanQuota() = runTest {
         val events = mutableListOf<String>()
         val link =
             link(
@@ -79,7 +79,7 @@ internal class KableFirmwareLinkScanTest {
     }
 
     @Test
-    fun `an expired timeout does not enter the scan quota`() = runTest {
+    fun anExpiredTimeoutDoesNotEnterTheScanQuota() = runTest {
         var admissions = 0
         val link = link(emptyFlow(), onAdmit = { admissions += 1 })
 
@@ -89,7 +89,7 @@ internal class KableFirmwareLinkScanTest {
     }
 
     @Test
-    fun `a refused scan quota becomes a scan-start failure with its cooldown`() = runTest {
+    fun aRefusedScanQuotaBecomesAScanStartFailureWithItsCooldown() = runTest {
         val refusal = BleScanQuotaExceededException(retryAfter = 7.seconds)
         var collected = false
         val link = link(flow { collected = true }, onAdmit = { throw refusal })
@@ -105,7 +105,7 @@ internal class KableFirmwareLinkScanTest {
     }
 
     @Test
-    fun `the timeout ends a scan that never finishes`() = runTest {
+    fun theTimeoutEndsAScanThatNeverFinishes() = runTest {
         var cancelled = false
         val link =
             link(
@@ -133,7 +133,7 @@ internal class KableFirmwareLinkScanTest {
         assertFailsWith<FirmwareScanStartException> { link(flow { throw error }).scan(serviceUuid, 1.seconds).toList() }
 
     @Test
-    fun `scanner registration failure is a scan-start failure`() = runTest {
+    fun scannerRegistrationFailureIsAScanStartFailure() = runTest {
         assertEquals(
             "ApplicationRegistrationFailed",
             failureOf(IllegalStateException("Failed to start scan as app cannot be registered")).reason,
@@ -141,7 +141,7 @@ internal class KableFirmwareLinkScanTest {
     }
 
     @Test
-    fun `a nested scanner registration failure is a scan-start failure`() = runTest {
+    fun aNestedScannerRegistrationFailureIsAScanStartFailure() = runTest {
         val inner = IllegalStateException("Failed to start scan as app cannot be registered")
         assertEquals(
             "ApplicationRegistrationFailed",
@@ -150,7 +150,7 @@ internal class KableFirmwareLinkScanTest {
     }
 
     @Test
-    fun `a scanner registration failure four causes deep is still a scan-start failure`() = runTest {
+    fun aScannerRegistrationFailureFourCausesDeepIsStillAScanStartFailure() = runTest {
         val root = IllegalStateException("Failed to start scan as app cannot be registered")
         val deep = IllegalStateException("one", IllegalStateException("two", IllegalStateException("three", root)))
 
@@ -158,7 +158,7 @@ internal class KableFirmwareLinkScanTest {
     }
 
     @Test
-    fun `scanning too frequently is a scan-start failure`() = runTest {
+    fun scanningTooFrequentlyIsAScanStartFailure() = runTest {
         assertEquals(
             "ScanningTooFrequently",
             failureOf(IllegalStateException("Failed. App is scanning too frequently")).reason,
@@ -166,7 +166,7 @@ internal class KableFirmwareLinkScanTest {
     }
 
     @Test
-    fun `a missing scan permission is a scan-start failure`() = runTest {
+    fun aMissingScanPermissionIsAScanStartFailure() = runTest {
         assertEquals(
             "MissingScanPermission",
             failureOf(IllegalStateException("Missing required android.permission.ACCESS_COARSE_LOCATION for scanning"))
@@ -175,7 +175,7 @@ internal class KableFirmwareLinkScanTest {
     }
 
     @Test
-    fun `an unrelated illegal state failure passes through unchanged`() = runTest {
+    fun anUnrelatedIllegalStateFailurePassesThroughUnchanged() = runTest {
         val failure =
             assertFailsWith<IllegalStateException> {
                 link(flow { throw IllegalStateException("Unexpected scanner state") })

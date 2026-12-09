@@ -60,7 +60,7 @@ internal class KableLinkConnectionTest {
     private fun scanned(advertisement: Advertisement?) = KableLinkPeripheral(address, "Meshtastic", advertisement)
 
     @Test
-    fun `connecting a scanned peripheral builds the Kable peripheral from the advertisement that was seen`() = runTest {
+    fun connectingAScannedPeripheralBuildsTheKablePeripheralFromTheAdvertisementThatWasSeen() = runTest {
         val advertisement: Advertisement = FakeAdvertisement()
         val connection = connectionTo(FakePeripheral())
 
@@ -70,7 +70,7 @@ internal class KableLinkConnectionTest {
     }
 
     @Test
-    fun `connecting by address builds an address-only peripheral that starts on autoConnect`() = runTest {
+    fun connectingByAddressBuildsAnAddressOnlyPeripheralThatStartsOnAutoConnect() = runTest {
         val connection = connectionTo(FakePeripheral())
 
         connection.connectAndAwait(address, 5.seconds)
@@ -82,7 +82,7 @@ internal class KableLinkConnectionTest {
     }
 
     @Test
-    fun `a failed direct connect falls back to autoConnect and connects`() = runTest {
+    fun aFailedDirectConnectFallsBackToAutoConnectAndConnects() = runTest {
         val peripheral = FakePeripheral(failConnects = 1)
         val connection = connectionTo(peripheral)
 
@@ -94,7 +94,7 @@ internal class KableLinkConnectionTest {
     }
 
     @Test
-    fun `a direct connect is attempted without autoConnect`() = runTest {
+    fun aDirectConnectIsAttemptedWithoutAutoConnect() = runTest {
         val connection = connectionTo(FakePeripheral())
 
         connection.connectAndAwait(scanned(FakeAdvertisement()), 30.seconds)
@@ -103,7 +103,7 @@ internal class KableLinkConnectionTest {
     }
 
     @Test
-    fun `a connect that fails on both attempts reports a failed connection`() = runTest {
+    fun aConnectThatFailsOnBothAttemptsReportsAFailedConnection() = runTest {
         val peripheral = FakePeripheral(failConnects = 2)
         val connection = connectionTo(peripheral)
 
@@ -115,7 +115,7 @@ internal class KableLinkConnectionTest {
     }
 
     @Test
-    fun `an open connection tells the host which peripheral it owns and disconnecting releases it`() = runTest {
+    fun anOpenConnectionTellsTheHostWhichPeripheralItOwnsAndDisconnectingReleasesIt() = runTest {
         val peripheral = FakePeripheral()
         val connection = connectionTo(peripheral)
 
@@ -131,7 +131,7 @@ internal class KableLinkConnectionTest {
     }
 
     @Test
-    fun `a connection scope that dies during profile setup fails with a lost link`() = runTest {
+    fun aConnectionScopeThatDiesDuringProfileSetupFailsWithALostLink() = runTest {
         val peripheral = FakePeripheral()
         val connection = connectionTo(peripheral)
         connection.connectAndAwait(address, 5.seconds)
@@ -151,7 +151,7 @@ internal class KableLinkConnectionTest {
     }
 
     @Test
-    fun `write types reach Kable as the engine stated them`() = runTest {
+    fun writeTypesReachKableAsTheEngineStatedThem() = runTest {
         val peripheral = FakePeripheral()
         val connection = connectionTo(peripheral)
         connection.connectAndAwait(address, 5.seconds)
@@ -166,7 +166,7 @@ internal class KableLinkConnectionTest {
     }
 
     @Test
-    fun `disconnecting ends the state forwarding before the peripheral reports its own disconnect`() = runTest {
+    fun disconnectingEndsTheStateForwardingBeforeThePeripheralReportsItsOwnDisconnect() = runTest {
         val peripheral = FakePeripheral()
         val connection =
             connectionTo(
@@ -183,7 +183,7 @@ internal class KableLinkConnectionTest {
     }
 
     @Test
-    fun `profile setup waits until the peripheral has discovered its services`() = runTest {
+    fun profileSetupWaitsUntilThePeripheralHasDiscoveredItsServices() = runTest {
         val peripheral = FakePeripheral(servicesDiscovered = false)
         val connection = connectionTo(peripheral)
         connection.connectAndAwait(address, 5.seconds)
@@ -199,7 +199,7 @@ internal class KableLinkConnectionTest {
     }
 
     @Test
-    fun `a connect that outlasts its own timeout reports a timeout`() = runTest {
+    fun aConnectThatOutlastsItsOwnTimeoutReportsATimeout() = runTest {
         val connection = connectionTo(FakePeripheral(hangConnect = true))
 
         val result = connection.connectAndAwait(address, 5.seconds)
