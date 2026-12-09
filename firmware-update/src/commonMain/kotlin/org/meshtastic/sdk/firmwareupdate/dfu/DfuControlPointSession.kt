@@ -91,7 +91,7 @@ internal class DfuControlPointSession(
 
     suspend fun writeControlPoint(payload: ByteArray) {
         connection.profile(ids.serviceUuid) { service ->
-            service.write(ids.controlPoint, payload, LinkWriteType.WITH_RESPONSE)
+            service.writeWithin(timings.dfu.writeTimeout, ids.controlPoint, payload, LinkWriteType.WITH_RESPONSE)
         }
     }
 

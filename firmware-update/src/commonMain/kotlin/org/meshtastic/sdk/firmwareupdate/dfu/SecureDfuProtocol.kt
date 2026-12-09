@@ -338,6 +338,9 @@ internal sealed class DfuException(message: String, cause: Throwable? = null) :
     class ChecksumMismatch(expected: Int, actual: Int) :
         DfuException("CRC-32 mismatch: expected 0x${expected.toHexString()} got 0x${actual.toHexString()}")
 
+    /** A GATT write never completed, so the platform stack is stuck; the attempt ends and the retry restarts it. */
+    class WriteTimedOut(timeout: Duration) : DfuException("A BLE write did not complete within $timeout")
+
     /** A DFU operation did not complete within the expected time window. */
     class Timeout(message: String) : DfuException(message)
 

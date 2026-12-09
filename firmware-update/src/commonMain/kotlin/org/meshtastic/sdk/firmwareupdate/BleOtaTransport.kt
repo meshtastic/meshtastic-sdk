@@ -382,6 +382,18 @@ internal class BleOtaTransport(
         return writeData(data, LinkWriteType.WITH_RESPONSE)
     }
 
+    /** Bounded, since a platform stack can leave a write suspended with no link-state event. */
+    private suspend fun writeChunk(service: LinkService, packet: ByteArray, writeType: LinkWriteType) {
+        val done = withTimeoutOrNull(otaTimings.writeTimeout) { service.write(otaChar, packet, writeType) }
+        if (done ==
+            null
+        ) {
+            throw OtaProtocolException.TransferFailed(
+                "BLE write did not complete within ${otaTimings.writeTimeout}",
+            )
+        }
+    }
+
     private suspend fun writeData(data: ByteArray, writeType: LinkWriteType): Int {
         val service = otaService ?: throw OtaProtocolException.TransferFailed("BLE OTA service is not ready")
         // takeIf { it > 0 }: a non-positive negotiated length would stall the loop (offset never advances); fall
@@ -395,7 +407,7 @@ internal class BleOtaTransport(
                 val chunkSize = minOf(data.size - offset, maxLen)
                 val packet = data.copyOfRange(offset, offset + chunkSize)
 
-                service.write(otaChar, packet, writeType)
+                writeChunk(service, packet, writeType)
 
                 offset += chunkSize
                 packetsSent++

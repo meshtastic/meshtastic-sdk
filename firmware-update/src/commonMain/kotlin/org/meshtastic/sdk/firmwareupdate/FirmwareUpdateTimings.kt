@@ -55,6 +55,8 @@ internal class DfuTransportTimings(
     val triggerConnectRetryDelay: Duration = 2500.milliseconds,
     /** Cap on the time the trigger spends on connect retries, whatever the attempts and delay allow. */
     val triggerConnectBudget: Duration = 15.seconds,
+    /** Bound on one GATT write. A platform stack can leave a write suspended forever, which no link-state event ends. */
+    val writeTimeout: Duration = 5.seconds,
 )
 
 internal class SecureDfuTimings(
@@ -136,6 +138,8 @@ internal class BleOtaTimings(
     val verificationTimeout: Duration = 10.seconds,
     val rebootDelay: Duration = 5.seconds,
     val cacheRefreshReconnectDelay: Duration = 1.seconds,
+    /** Bound on one chunk write; see [DfuTransportTimings.writeTimeout]. */
+    val writeTimeout: Duration = 5.seconds,
 )
 
 /** Timings for an ESP32 OTA run around the transport: entry confirmation, link release and retries. */

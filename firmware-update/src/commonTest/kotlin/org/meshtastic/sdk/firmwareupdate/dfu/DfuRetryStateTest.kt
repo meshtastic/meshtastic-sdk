@@ -15,6 +15,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 internal class DfuRetryStateTest {
 
@@ -30,6 +31,18 @@ internal class DfuRetryStateTest {
         assertIs<DfuRetryStep.StaleCleanup>(step)
         assertEquals(3, step.state.activeAttempts)
         assertEquals(0, step.state.uploadAttempts)
+    }
+
+    @Test
+    fun `a timed-out write consumes one attempt and retries on a fresh session`() {
+        val budget = DfuAttemptBudget(LEGACY_SESSION_ATTEMPTS, LEGACY_SESSION_ATTEMPTS)
+        val upload = DfuRetryState(DfuProtocolKind.LEGACY, budget, MAX_LEGACY_STALE_RESETS).nextUpload()
+
+        val step =
+            upload.state.afterFailure(DfuUploadResult.Failure(DfuException.WriteTimedOut(5.seconds), true))
+
+        val retry = assertIs<DfuRetryStep.Retry>(step)
+        assertEquals(2, retry.nextAttempt)
     }
 
     @Test

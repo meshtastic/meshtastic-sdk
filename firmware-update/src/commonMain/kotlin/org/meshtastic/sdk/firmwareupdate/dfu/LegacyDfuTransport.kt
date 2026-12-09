@@ -423,7 +423,7 @@ internal constructor(
     @Suppress("SuspendFunSwallowedCancellation") // the cancellation is logged, then rethrown
     private suspend fun writeStreamChunk(service: LinkService, packetChar: Uuid, chunk: ByteArray, total: Int) {
         try {
-            service.write(packetChar, chunk, LinkWriteType.WITHOUT_RESPONSE)
+            service.writeWithin(dfuTimings.writeTimeout, packetChar, chunk, LinkWriteType.WITHOUT_RESPONSE)
         } catch (e: CancellationException) {
             log.w(TAG, e) {
                 "Legacy DFU: Write CANCELLED at offset $streamOffset/$total cause=${e.cause}"
@@ -528,7 +528,7 @@ internal constructor(
     private suspend fun writePacket(payload: ByteArray) {
         bleConnection.profile(LegacyDfuUuids.SERVICE) { service ->
             val packetChar = LEGACY_DFU_PACKET_UUID
-            service.write(packetChar, payload, LinkWriteType.WITHOUT_RESPONSE)
+            service.writeWithin(dfuTimings.writeTimeout, packetChar, payload, LinkWriteType.WITHOUT_RESPONSE)
         }
     }
 
@@ -539,7 +539,12 @@ internal constructor(
             var pos = 0
             while (pos < data.size) {
                 val end = minOf(pos + LEGACY_DFU_PACKET_SIZE, data.size)
-                service.write(packetChar, data.copyOfRange(pos, end), LinkWriteType.WITHOUT_RESPONSE)
+                service.writeWithin(
+                    dfuTimings.writeTimeout,
+                    packetChar,
+                    data.copyOfRange(pos, end),
+                    LinkWriteType.WITHOUT_RESPONSE,
+                )
                 pos = end
             }
         }

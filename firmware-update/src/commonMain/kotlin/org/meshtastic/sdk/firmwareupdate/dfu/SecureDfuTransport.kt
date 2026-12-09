@@ -264,7 +264,7 @@ internal class SecureDfuTransport(
                     delay(dfuTimings.subscriptionSettle)
 
                     log.i(TAG) { "DFU: Writing $logLabel buttonless DFU trigger..." }
-                    service.write(char, payload, LinkWriteType.WITH_RESPONSE)
+                    service.writeWithin(dfuTimings.writeTimeout, char, payload, LinkWriteType.WITH_RESPONSE)
 
                     awaitResponse?.invoke(this, channel)
 
@@ -604,7 +604,12 @@ internal class SecureDfuTransport(
                 val packetChar = SecureDfuUuids.PACKET
                 while (pos < until) {
                     val chunkEnd = minOf(pos + mtu, until)
-                    service.write(packetChar, data.copyOfRange(pos, chunkEnd), LinkWriteType.WITHOUT_RESPONSE)
+                    service.writeWithin(
+                        dfuTimings.writeTimeout,
+                        packetChar,
+                        data.copyOfRange(pos, chunkEnd),
+                        LinkWriteType.WITHOUT_RESPONSE,
+                    )
                     pos = chunkEnd
                     packetsSincePrn++
 
