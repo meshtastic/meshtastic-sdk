@@ -44,6 +44,7 @@ kotlin {
             implementation(project(":transport-ble"))
             implementation(libs.kotlinxSerializationJson)
         }
+        commonTest.dependencies { implementation(project(":testing")) }
         // Wi-Fi OTA opens a TCP socket and listens for a UDP broadcast, which a browser cannot; the Kable link
         // scans and connects directly. KableLinkSetup exposes Kable's builder types, so Kable is api here.
         getByName("nonWebMain").dependencies {

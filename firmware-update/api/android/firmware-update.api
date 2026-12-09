@@ -50,6 +50,13 @@ public final class org/meshtastic/sdk/firmwareupdate/NordicBootloader$Companion 
 	public final fun fromZipEntries (Ljava/util/Map;)Lorg/meshtastic/sdk/firmwareupdate/NordicBootloader;
 }
 
+public final class org/meshtastic/sdk/firmwareupdate/RadioClientMeshLink : org/meshtastic/sdk/firmwareupdate/MeshLink {
+	public fun <init> (Lorg/meshtastic/sdk/RadioClient;)V
+	public fun getNotifications ()Lkotlinx/coroutines/flow/Flow;
+	public fun release (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun requestOta (Lorg/meshtastic/proto/AdminMessage$OTAEvent;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public abstract interface class org/meshtastic/sdk/firmwareupdate/UpdateEvent {
 }
 

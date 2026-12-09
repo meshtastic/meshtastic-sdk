@@ -309,6 +309,16 @@ final class org.meshtastic.sdk.firmwareupdate/NordicBootloader { // org.meshtast
     }
 }
 
+final class org.meshtastic.sdk.firmwareupdate/RadioClientMeshLink : org.meshtastic.sdk.firmwareupdate/MeshLink { // org.meshtastic.sdk.firmwareupdate/RadioClientMeshLink|null[0]
+    constructor <init>(org.meshtastic.sdk/RadioClient) // org.meshtastic.sdk.firmwareupdate/RadioClientMeshLink.<init>|<init>(org.meshtastic.sdk.RadioClient){}[0]
+
+    final val notifications // org.meshtastic.sdk.firmwareupdate/RadioClientMeshLink.notifications|{}notifications[0]
+        final fun <get-notifications>(): kotlinx.coroutines.flow/Flow<org.meshtastic.proto/ClientNotification> // org.meshtastic.sdk.firmwareupdate/RadioClientMeshLink.notifications.<get-notifications>|<get-notifications>(){}[0]
+
+    final suspend fun release() // org.meshtastic.sdk.firmwareupdate/RadioClientMeshLink.release|release(){}[0]
+    final suspend fun requestOta(org.meshtastic.proto/AdminMessage.OTAEvent): org.meshtastic.sdk/AdminResult<kotlin/Unit> // org.meshtastic.sdk.firmwareupdate/RadioClientMeshLink.requestOta|requestOta(org.meshtastic.proto.AdminMessage.OTAEvent){}[0]
+}
+
 // Targets: [ios]
 final enum class org.meshtastic.sdk.firmwareupdate.link.kable/ScanStartReason : kotlin/Enum<org.meshtastic.sdk.firmwareupdate.link.kable/ScanStartReason> { // org.meshtastic.sdk.firmwareupdate.link.kable/ScanStartReason|null[0]
     enum entry ApplicationRegistrationFailed // org.meshtastic.sdk.firmwareupdate.link.kable/ScanStartReason.ApplicationRegistrationFailed|null[0]
