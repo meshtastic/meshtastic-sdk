@@ -10,6 +10,7 @@ plugins {
     id("meshtastic.publishing")
     id("meshtastic.js.library")
     id("meshtastic.ios.framework")
+    alias(libs.plugins.kotlinSerialization)
 }
 
 kotlin {
@@ -30,6 +31,7 @@ kotlin {
         commonMain.dependencies {
             api(project(":core"))
             implementation(project(":transport-ble"))
+            implementation(libs.kotlinxSerializationJson)
         }
     }
 }
