@@ -56,6 +56,7 @@ class NordicUpdaterTest {
 
     private fun timings(preStartBudget: Duration = DfuSessionTimings().preStartBudget) = FirmwareUpdateTimings(
         scan = BleScanTimings(retryCount = 1, retryDelay = Duration.ZERO, timeout = 1.seconds),
+        dfu = DfuTransportTimings(triggerConnectAttempts = 2, triggerConnectRetryDelay = Duration.ZERO),
         secureDfu = SecureDfuTimings(buttonlessResponseTimeout = 100.milliseconds),
         dfuSession =
         DfuSessionTimings(
@@ -112,8 +113,15 @@ class NordicUpdaterTest {
         scan: (serviceUuid: Uuid) -> Flow<LinkPeripheral>,
     ) = FakeFirmwareLink(connection).also { it.scanHandler = scan }
 
-    private fun legacyBootloaderLink(connection: FakeLinkConnection) =
-        scanning(connection) { if (it == LegacyDfuUuids.SERVICE) flowOf(FakeLinkPeripheral(target)) else emptyFlow() }
+    private fun legacyBootloaderLink(connection: FakeLinkConnection) = scanning(connection) {
+        if (it ==
+            LegacyDfuUuids.SERVICE
+        ) {
+            flowOf(FakeLinkPeripheral(target, "AdaDFU"))
+        } else {
+            emptyFlow()
+        }
+    }
 
     private fun run(
         link: FakeFirmwareLink,
@@ -147,7 +155,7 @@ class NordicUpdaterTest {
         val link =
             scanning(connection) {
                 val advertised = it == SecureDfuUuids.SERVICE && (resetConnects || secureScans++ == 0)
-                if (advertised) flowOf(FakeLinkPeripheral(target)) else emptyFlow()
+                if (advertised) flowOf(FakeLinkPeripheral(target, "AdaDFU")) else emptyFlow()
             }
         return run(link, upgrade, mesh).failure()
     }

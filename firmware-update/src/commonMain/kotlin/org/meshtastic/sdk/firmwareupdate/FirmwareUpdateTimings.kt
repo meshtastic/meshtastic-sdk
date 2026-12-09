@@ -44,6 +44,12 @@ internal class DfuTransportTimings(
     val subscriptionSettle: Duration = 500.milliseconds,
     /** Bound on a whole firmware stream, the longest operation either transport runs. */
     val streamTimeout: Duration = 15.minutes,
+    /**
+     * Connects the buttonless trigger tries before giving up. BlueZ refuses a connect for several seconds after the
+     * mesh link is released (HCI 0x3e), so the attempts and [triggerConnectRetryDelay] together span about 10 s.
+     */
+    val triggerConnectAttempts: Int = 5,
+    val triggerConnectRetryDelay: Duration = 2500.milliseconds,
 )
 
 internal class SecureDfuTimings(

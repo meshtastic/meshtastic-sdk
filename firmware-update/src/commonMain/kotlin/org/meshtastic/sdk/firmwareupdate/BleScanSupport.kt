@@ -48,6 +48,18 @@ internal fun updateModeAddresses(address: String): Set<String> =
 internal fun LinkPeripheral.isAtAny(addresses: Set<String>): Boolean = normalizeAddress(address) in addresses
 
 /**
+ * True when this device is a Nordic bootloader of the radio at [target], not the radio's own application, which also
+ * exposes the DFU services for buttonless entry. The application advertises from [target] under its own name. The
+ * bootloader advertises from MAC+1, or from [target] when it takes the bond; either way its name ends in `DFU`
+ * (`AdaDFU`, `<board>_DFU`: `DEVICE_NAME` in `nRF52_Bootloader`'s `dfu_transport_ble.c` and the board makefiles).
+ */
+internal fun LinkPeripheral.isBootloaderOf(target: String): Boolean {
+    val own = normalizeAddress(target)
+    val seen = normalizeAddress(address)
+    return seen == calculateMacPlusOne(own) || (seen == own && name?.endsWith("DFU", ignoreCase = true) == true)
+}
+
+/**
  * Scan for a BLE device matching [predicate] with retry logic.
  *
  * Shared by both [BleOtaTransport] and

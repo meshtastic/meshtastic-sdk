@@ -305,6 +305,13 @@ internal sealed class DfuException(message: String, cause: Throwable? = null) :
             get() = true
     }
 
+    /** The restart request failed and no bootloader is advertising, so the radio is still in its application. */
+    class NoBootloaderAfterFailedTrigger :
+        DfuException("Restart request failed and no bootloader is advertising; the radio is still in its app") {
+        override val nothingWritten: Boolean
+            get() = true
+    }
+
     /** The bootloader in DFU mode speaks Secure DFU, so the Legacy-only bootloader package was not sent. */
     class BootloaderNotLegacy :
         DfuException("Bootloader speaks Secure DFU; only Legacy DFU bootloaders take this package") {

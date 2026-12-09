@@ -25,6 +25,7 @@ import org.meshtastic.sdk.firmwareupdate.d
 import org.meshtastic.sdk.firmwareupdate.i
 import org.meshtastic.sdk.firmwareupdate.link.DEFAULT_LINK_WRITE_LENGTH
 import org.meshtastic.sdk.firmwareupdate.link.FirmwareLink
+import org.meshtastic.sdk.firmwareupdate.link.LinkState
 import org.meshtastic.sdk.firmwareupdate.link.LinkWriteType
 import org.meshtastic.sdk.firmwareupdate.otaCatching
 import org.meshtastic.sdk.firmwareupdate.receiveWithin
@@ -101,7 +102,7 @@ internal class SecureDfuTransport(
         // unreliable because the device may not have resumed advertising in the brief window after we released the
         // mesh-service GATT.
         log.i(TAG) { "DFU: Connecting to ${address.redacted()} to trigger buttonless DFU..." }
-        bleConnection.connectAndAwait(address, dfuTimings.connectTimeout)
+        connectForTrigger()
 
         // Try the Nordic Secure DFU service (FE59) first — used when the firmware is built with BLE_DFU_SECURE.
         // If it isn't exposed, fall back to the Legacy DFU service (1530) used by Meshtastic builds that rely on
@@ -116,6 +117,27 @@ internal class SecureDfuTransport(
         // Device will disconnect and reboot — expected, not an error.
         log.i(TAG) { "DFU: Buttonless DFU triggered, device is rebooting..." }
         bleConnection.disconnect()
+    }
+
+    /**
+     * Connects to the radio, retrying after a refused attempt. BlueZ refuses connects for several seconds after the
+     * mesh link is released, so the first attempt can fail on a radio that a later one reaches. The retry lives here
+     * rather than in the link so no other connect (the mesh link, DFU sessions) waits longer.
+     */
+    private suspend fun connectForTrigger() {
+        val attempts = dfuTimings.triggerConnectAttempts.coerceAtLeast(1)
+        var last: Throwable? = null
+        repeat(attempts) { attempt ->
+            if (attempt > 0) delay(dfuTimings.triggerConnectRetryDelay)
+            val outcome = otaCatching { bleConnection.connectAndAwait(address, dfuTimings.connectTimeout) }
+            if (outcome.getOrNull() == LinkState.Connected) return
+            last = outcome.exceptionOrNull()
+            log.w(TAG, last) { "DFU: trigger connect attempt ${attempt + 1}/$attempts failed (${outcome.getOrNull()})" }
+        }
+        throw DfuException.ConnectionFailed(
+            "Could not connect to ${address.redacted()} to trigger buttonless DFU after $attempts attempts",
+            last,
+        )
     }
 
     /** Nordic Secure DFU buttonless trigger — INDICATE + write 0x01, then wait for `0x20-01-STATUS` response. */

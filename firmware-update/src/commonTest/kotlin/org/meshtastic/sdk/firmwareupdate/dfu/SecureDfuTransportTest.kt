@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.sdk.LogSink
+import org.meshtastic.sdk.firmwareupdate.FirmwareUpdateTimings
 import org.meshtastic.sdk.firmwareupdate.link.FakeFirmwareLink
 import org.meshtastic.sdk.firmwareupdate.link.FakeLinkConnection
 import org.meshtastic.sdk.firmwareupdate.link.FakeLinkPeripheral
@@ -98,6 +99,45 @@ internal class SecureDfuTransportTest {
         assertContentEquals(byteArrayOf(0x01, 0x04), legacyWrites.single().data)
         assertEquals(LinkWriteType.WITH_RESPONSE, legacyWrites.single().writeType)
         assertEquals(1, connection.disconnectCalls)
+    }
+
+    @Test
+    fun `triggerButtonlessDfu retries a connect BlueZ refuses right after the mesh link is released`() = runTest {
+        // Regression: the first two connects failed (HCI 0x3e) and the trigger went on without a connection, so the
+        // radio never left its application. A later connect reaches it.
+        val link = FakeFirmwareLink()
+        val connection = link.connection.apply { failNextN = 2 }
+        val timings = FirmwareUpdateTimings()
+        val transport =
+            SecureDfuTransport(link, address, kotlinx.coroutines.Dispatchers.Unconfined, LogSink.Silent, timings)
+
+        val result = transport.triggerButtonlessDfu()
+
+        assertTrue(result.isSuccess)
+        assertEquals(3, connection.connectAndAwaitCalls)
+        assertEquals(1, connection.service.writes.count { it.characteristic == SecureDfuUuids.BUTTONLESS_NO_BONDS })
+        assertTrue(testScheduler.currentTime >= 2 * timings.dfu.triggerConnectRetryDelay.inWholeMilliseconds)
+    }
+
+    @Test
+    fun `triggerButtonlessDfu fails without writing when every connect is refused`() = runTest {
+        // Regression: a refused connect fell through to the trigger write on a link that was never up.
+        val link = FakeFirmwareLink()
+        val connection = link.connection.apply { failNextN = Int.MAX_VALUE }
+        val timings = FirmwareUpdateTimings()
+        val transport =
+            SecureDfuTransport(link, address, kotlinx.coroutines.Dispatchers.Unconfined, LogSink.Silent, timings)
+
+        val result = transport.triggerButtonlessDfu()
+
+        assertIs<DfuException.ConnectionFailed>(result.exceptionOrNull())
+        assertEquals(timings.dfu.triggerConnectAttempts, connection.connectAndAwaitCalls)
+        assertTrue(connection.service.writes.isEmpty())
+        // Retries span BlueZ's post-release window of about 10 s.
+        assertEquals(
+            (timings.dfu.triggerConnectAttempts - 1) * timings.dfu.triggerConnectRetryDelay.inWholeMilliseconds,
+            testScheduler.currentTime,
+        )
     }
 
     @Test

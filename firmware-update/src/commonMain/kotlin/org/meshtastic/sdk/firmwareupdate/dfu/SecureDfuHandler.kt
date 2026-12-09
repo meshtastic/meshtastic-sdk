@@ -26,6 +26,7 @@ import org.meshtastic.sdk.firmwareupdate.UploadImage
 import org.meshtastic.sdk.firmwareupdate.e
 import org.meshtastic.sdk.firmwareupdate.i
 import org.meshtastic.sdk.firmwareupdate.isAtAny
+import org.meshtastic.sdk.firmwareupdate.isBootloaderOf
 import org.meshtastic.sdk.firmwareupdate.link.FirmwareLink
 import org.meshtastic.sdk.firmwareupdate.link.FirmwareScanStartException
 import org.meshtastic.sdk.firmwareupdate.link.LinkPeripheral
@@ -399,6 +400,9 @@ private class DfuRun {
      */
     var triggerAccepted = false
 
+    /** Detection saw the radio's own application advertising a DFU service, after a trigger that failed. */
+    var applicationSeen = false
+
     /** A session's connect failed for a reason other than finding no bootloader, such as a refused connection. */
     var connectFailedOtherwise = false
 
@@ -412,6 +416,10 @@ private class DfuRun {
                 detection == BootloaderDetection.SecureObserved ||
                 sessionFoundBootloader ||
                 bootloaderConnected
+
+    /** No bootloader was ever seen: the trigger landed with none showing, or the radio's own application answered. */
+    val notInUpdateMode: Boolean
+        get() = neverInUpdateMode || (applicationSeen && !bootloaderSeen)
 
     /** The radio may be waiting in its bootloader: one was seen, or the trigger landed and it is not known to be missing. */
     fun maybeInLoader(notInUpdateMode: Boolean): Boolean = bootloaderSeen || (triggerAccepted && !notInUpdateMode)
@@ -508,8 +516,12 @@ internal class SecureDfuHandler(
                     )
                 run.triggered = true
                 delay(sessionTimings.rebootWait)
-                val detection = detectBootloaderProtocol(target, onEvent)
+                val detection = detectBootloaderProtocol(target, run, onEvent)
                 run.detection = detection
+                // A failed trigger leaves the radio in its application unless a bootloader is already advertising.
+                if (!run.triggerAccepted && detection == BootloaderDetection.Unknown) {
+                    throw DfuException.NoBootloaderAfterFailedTrigger()
+                }
                 when (job) {
                     is DfuJob.Application -> runApplication(detection, job.pkg, target, preStart, run, onEvent)
                     is DfuJob.BootloaderUpgrade -> runBootloaderUpgrade(detection, job, target, preStart, run, onEvent)
@@ -519,7 +531,7 @@ internal class SecureDfuHandler(
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             log.e(TAG, e) { if (job is DfuJob.BootloaderUpgrade) "Bootloader DFU: failed" else "DFU: update failed" }
-            val notInUpdateMode = job is DfuJob.Application && run.neverInUpdateMode
+            val notInUpdateMode = job is DfuJob.Application && run.notInUpdateMode
             onEvent(
                 e.toFailedEvent(
                     writeStarted = run.writeStarted,
@@ -682,17 +694,35 @@ internal class SecureDfuHandler(
      * both protocols are tried (Legacy first) before the update is declared failed. `Unknown` means neither service was
      * observed in the detection windows.
      */
-    private suspend fun detectBootloaderProtocol(target: String, onEvent: (UpdateEvent) -> Unit): BootloaderDetection {
+    private suspend fun detectBootloaderProtocol(
+        target: String,
+        run: DfuRun,
+        onEvent: (UpdateEvent) -> Unit,
+    ): BootloaderDetection {
         onEvent(UpdateEvent.WaitingForReboot)
         val targetAddresses = updateModeAddresses(target)
         log.i(TAG) { "DFU: detect — predicate matches original MAC and MAC+1" }
+        // The application exposes the DFU services too. When the trigger did not land, a hit counts only if it is a
+        // bootloader; the radio's own application at its own address is recorded and ignored.
+        val isBootloader: (LinkPeripheral) -> Boolean = { peripheral ->
+            when {
+                !peripheral.isAtAny(targetAddresses) -> false
+
+                run.triggerAccepted || peripheral.isBootloaderOf(target) -> true
+
+                else -> {
+                    run.applicationSeen = true
+                    false
+                }
+            }
+        }
 
         log.i(TAG) { "DFU: detect — scanning for Legacy DFU service (${LegacyDfuUuids.SERVICE})" }
         val legacyHit =
             scanForBleDeviceTolerant(
                 tag = "DFU detect (legacy)",
                 serviceUuid = LegacyDfuUuids.SERVICE,
-                predicate = { it.isAtAny(targetAddresses) },
+                predicate = isBootloader,
             )
 
         if (legacyHit != null) {
@@ -707,7 +737,7 @@ internal class SecureDfuHandler(
             scanForBleDeviceTolerant(
                 tag = "DFU detect (secure)",
                 serviceUuid = SecureDfuUuids.SERVICE,
-                predicate = { it.isAtAny(targetAddresses) },
+                predicate = isBootloader,
             )
 
         val detection = if (secureHit != null) BootloaderDetection.SecureObserved else BootloaderDetection.Unknown

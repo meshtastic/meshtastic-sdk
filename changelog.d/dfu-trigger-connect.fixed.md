@@ -1,0 +1,1 @@
+- A Nordic update retries the buttonless trigger's connect for about 10 s, and no longer runs DFU against the radio's own application when the trigger failed; it ends with `notInUpdateMode` and `leftInLoader` false.
