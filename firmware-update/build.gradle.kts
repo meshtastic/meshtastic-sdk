@@ -14,6 +14,17 @@ plugins {
 }
 
 kotlin {
+    // The engine's tests drive virtual time with runTest and TestScope.
+    targets.configureEach {
+        compilations.configureEach {
+            if (name != "main") {
+                compileTaskProvider.configure {
+                    compilerOptions.optIn.add("kotlinx.coroutines.ExperimentalCoroutinesApi")
+                }
+            }
+        }
+    }
+
     // The default hierarchy template has webMain but no nonWebMain.
     applyDefaultHierarchyTemplate {
         common {
@@ -32,6 +43,12 @@ kotlin {
             api(project(":core"))
             implementation(project(":transport-ble"))
             implementation(libs.kotlinxSerializationJson)
+        }
+        // Wi-Fi OTA opens a TCP socket and listens for a UDP broadcast, which a browser cannot; the Kable link
+        // scans and connects directly. KableLinkSetup exposes Kable's builder types, so Kable is api here.
+        getByName("nonWebMain").dependencies {
+            implementation(libs.ktorNetwork)
+            api(libs.kable)
         }
     }
 }

@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:DfuZipParser.kt:sdSize == null || blSize == null || sdSize &lt;= 0 || blSize &lt;= 0</ID>
+    <ID>LargeClass:LegacyDfuRetryPolicyTest.kt:LegacyDfuRetryPolicyTest</ID>
+    <ID>ThrowsCount:LegacyDfuTransport.kt:LegacyDfuTransport$@Suppress("CyclomaticComplexMethod", "NestedBlockDepth", "LongMethod", "SuspendFunSwallowedCancellation") private suspend fun streamFirmware</ID>
+    <ID>ThrowsCount:LegacyDfuTransport.kt:LegacyDfuTransport$private fun requireSuccess</ID>
+    <ID>ThrowsCount:SecureDfuTransport.kt:SecureDfuTransport$@Suppress("CyclomaticComplexMethod", "LongMethod", "NestedBlockDepth") private suspend fun transferObject</ID>
+    <ID>ThrowsCount:SecureDfuTransport.kt:SecureDfuTransport$private fun DfuResponse.requireSuccess</ID>
+  </CurrentIssues>
+</SmellBaseline>
