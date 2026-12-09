@@ -75,6 +75,16 @@ class SfppFrameAssemblerTest {
             assertNotNull(kept.offer(itemFrame(hash, parts[1], packFrame(1, 2), envelope = false), archiveA, false, 2))
         assertEquals(true, keptReplay.envelopeAttested)
         assertEquals(archiveB, keptReplay.archive)
+
+        // Among attested copies, one carrying origin_verified outranks one without it.
+        val verified = SfppFrameAssembler()
+        assertNull(verified.offer(itemFrame(hash, parts[0], packFrame(0, 2)), archiveA, true, 0))
+        assertNull(verified.offer(signed, archiveB, true, 1))
+        val verifiedReplay =
+            assertNotNull(
+                verified.offer(itemFrame(hash, parts[1], packFrame(1, 2), envelope = false), archiveA, false, 2),
+            )
+        assertEquals(true, verifiedReplay.originVerified)
     }
 
     @Test

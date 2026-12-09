@@ -118,6 +118,14 @@ class SfppReplayClientTest {
             40_000L,
             assertNotNull(client.onFrame(tail, archive, false, primary(byteArrayOf(1)), 130_000)).placedAtMs,
         )
+
+        // Frame 0 arriving last still sets the time: not when the first slice opened the slot.
+        val late = SfppReplayClient()
+        assertNull(late.onFrame(tail, archive, false, primary(byteArrayOf(1)), 100_000))
+        assertEquals(
+            70_000L,
+            assertNotNull(late.onFrame(head, archive, false, primary(byteArrayOf(1)), 130_000)).placedAtMs,
+        )
     }
 
     private fun otherText(
@@ -156,6 +164,8 @@ class SfppReplayClientTest {
         val real = assertNotNull(fresh.copy(1_000_000, 90, attested = true, verified = false))
         assertEquals(SfppVector.TEXT, real.text)
         assertEquals(false, real.senderVerified)
+        // Other text at equal trust does not displace the held message.
+        assertNull(otherText("forged", attested = true, verified = false, client = fresh))
     }
 
     @Test
