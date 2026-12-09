@@ -7,7 +7,7 @@ Bump rationale: MAJOR. Principle II redefines how protobuf types
 
 Modified principles:
   - I: the canonical target set adds js and wasmJs for :core,
-    :testing and :transport-websocket (ADR-017).
+    :testing, :transport-websocket and :firmware-update (ADR-017).
   - II: protobuf types come from org.meshtastic:protobufs; the
     device, not the SDK, decrypts mesh traffic.
   - IV: :core depends only on the protobufs artifact; transports
@@ -39,8 +39,8 @@ All published modules MUST compile for the canonical target set
 (`jvm`, `androidTarget`, `iosArm64`, `iosX64`,
 `iosSimulatorArm64`) unless a transport has no platform API on a
 given target (e.g., USB-serial on iOS), in which case an empty
-actual is acceptable. `:core`, `:testing` and
-`:transport-websocket` MUST also compile for `js` and `wasmJs`,
+actual is acceptable. `:core`, `:testing`, `:transport-websocket`
+and `:firmware-update` MUST also compile for `js` and `wasmJs`,
 where a web host runs the engine in-process (ADR-017).
 
 **Rationale**: A single canonical KMP implementation prevents

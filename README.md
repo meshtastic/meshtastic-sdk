@@ -36,7 +36,7 @@ dependencies {
 }
 ```
 
-Transport modules: `transport-ble`, `transport-tcp`, `transport-serial` (JVM and Android; on Android, jSerialComm or usb-serial-for-android) and `transport-websocket`. Storage: `storage-sqldelight`, `InMemoryStorageProvider` from `core` when nothing has to outlive the process, or your own `StorageProvider`. The `sdk-bom` platform aligns every module version; see [`bom/README.md`](bom/README.md).
+Transport modules: `transport-ble`, `transport-tcp`, `transport-serial` (JVM and Android; on Android, jSerialComm or usb-serial-for-android) and `transport-websocket`. Firmware update: `firmware-update`. Storage: `storage-sqldelight`, `InMemoryStorageProvider` from `core` when nothing has to outlive the process, or your own `StorageProvider`. The `sdk-bom` platform aligns every module version; see [`bom/README.md`](bom/README.md).
 
 ### Snapshot artifacts
 
@@ -179,7 +179,7 @@ Every published module builds `jvm`, `androidTarget` (`minSdk = 26`), `iosArm64`
 | `transport-tcp`            | ✓   | ✓                     | ✓         | ✓             | ✓       | —   | —    | Ktor sockets; mDNS discovery per platform. |
 | `transport-websocket`      | ✓   | ✓                     | ✓         | ✓             | ✓       | ✓   | ✓    | Ktor client (CIO on JVM and Android, Darwin on iOS, the platform `WebSocket` on JS and Wasm). Needs firmware#12412 (ESP32) or #12413 (meshtasticd), both unmerged; plain `ws://` on meshtasticd needs #12414. |
 | `transport-serial`         | ✓   | ✓                     | —         | —             | —       | —   | —    | Android: jSerialComm, or usb-serial-for-android (`compileOnly`, the host adds it). The iOS klibs carry only the common types; iOS has no serial backend. |
-| `firmware-update`          | ✓   | ✓                     | ✓         | ✓             | ✓       | ✓   | ✓    | Firmware update over BLE (scaffold; no engine yet). Depends on `core` and `transport-ble`. |
+| `firmware-update`          | ✓   | ✓                     | ✓         | ✓             | ✓       | ✓   | ✓    | Firmware update over BLE or Wi-Fi: ESP32 OTA and Nordic DFU on Kable. Web targets compile the engine but have no BLE link: the web updater reports every update as unavailable. |
 | `storage-sqldelight`       | ✓   | ✓                     | ✓         | ✓             | ✓       | ✓   | —    | SQLDelight: JDBC driver on the JVM, Android driver on Android, native driver on iOS, a web worker on `@sqlite.org/sqlite-wasm` (OPFS) in the browser. |
 | `testing`                  | ✓   | ✓                     | ✓         | ✓             | ✓       | ✓   | ✓    | `FakeRadioTransport` and `TestClock` for `commonTest`. |
 
