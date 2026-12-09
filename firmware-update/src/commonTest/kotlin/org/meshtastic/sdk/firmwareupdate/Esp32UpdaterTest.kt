@@ -214,6 +214,20 @@ class Esp32UpdaterTest {
     }
 
     @Test
+    fun aTransportThatCannotBeBuiltFailsTheUpdateAsAnEventNotAnException() = runTest {
+        // Regression: the web build throws UnsupportedOperationException for Wi-Fi OTA; update() promises events only.
+        val environment =
+            TestEsp32Environment().apply {
+                wifiTransport =
+                    { throw UnsupportedOperationException("no TCP in a browser") }
+            }
+        val events = update(confirming(WIFI_CONFIRMATION), environment, WIFI_ADDRESS)
+
+        val failed = assertIs<UpdateEvent.Failed>(events.last())
+        assertIs<UpdateFailure.Other>(failed.failure)
+    }
+
+    @Test
     fun aRefusalNotificationStopsTheUpdateWithTheRadiosReasonAndKeepsTheMeshLink() = runTest {
         // Regression: releasing the mesh on a refusal strands a radio that never left its firmware.
         val reason = "Cannot start OTA: OTA Loader partition not found."

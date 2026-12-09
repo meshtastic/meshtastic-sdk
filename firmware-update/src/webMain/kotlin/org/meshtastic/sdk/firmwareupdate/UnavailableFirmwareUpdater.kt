@@ -20,8 +20,8 @@ import kotlin.time.Duration
 import kotlin.uuid.Uuid
 
 /**
- * A [FirmwareUpdater] for a browser, which has no Bluetooth LE update: its BLE paths fail, and Wi-Fi OTA runs as on
- * other platforms. [ioDispatcher] runs transfers; [defaultDispatcher] runs the transports. [log] receives the
+ * A [FirmwareUpdater] for a browser, which has neither a Bluetooth LE update nor the TCP socket Wi-Fi OTA needs: every
+ * update ends with [UpdateEvent.Failed]. [ioDispatcher] runs transfers; [defaultDispatcher] runs the transports. [log] receives the
  * engine's log lines.
  */
 public fun createUnavailableFirmwareUpdater(
