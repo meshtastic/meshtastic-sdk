@@ -34,6 +34,7 @@ public sealed interface FirmwareImage {
              *
              * @throws FirmwareImageException when the package is not a flashable application.
              */
+            @Throws(FirmwareImageException::class)
             public fun fromZipEntries(
                 entries: Map<String, ByteString>,
                 log: LogSink = LogSink.Silent,
@@ -65,6 +66,7 @@ public class NordicBootloader internal constructor(internal val pkg: DfuZipPacka
          *
          * @throws FirmwareImageException when the package carries anything else or its sizes do not match.
          */
+        @Throws(FirmwareImageException::class)
         public fun fromZipEntries(entries: Map<String, ByteString>): NordicBootloader = NordicBootloader(
             guardPackage {
                 parseBootloaderDfuZipEntries(entries.mapValues { it.value.toByteArray() })
