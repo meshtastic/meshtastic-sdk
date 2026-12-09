@@ -183,6 +183,9 @@ internal class FakeLinkService : LinkService {
      */
     var beforeWrite: (suspend (Uuid, ByteArray) -> Unit)? = null
 
+    /** Optional suspend hook invoked at the start of every [read]. */
+    var beforeRead: (suspend (Uuid) -> Unit)? = null
+
     /** When non-null, [read] throws this exception instead of returning data. Reset to null before throwing. */
     var readException: Exception? = null
 
@@ -237,6 +240,7 @@ internal class FakeLinkService : LinkService {
     }
 
     override suspend fun read(characteristic: Uuid): ByteArray {
+        beforeRead?.invoke(characteristic)
         readException?.let {
             readException = null
             throw it

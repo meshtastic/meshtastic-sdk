@@ -13,6 +13,7 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.meshtastic.sdk.LogSink
@@ -294,8 +295,9 @@ internal constructor(
         log.i(TAG) { "Legacy DFU: Sending ACTIVATE_AND_RESET (disconnect during write is expected)" }
         otaCatching { writeControlPoint(byteArrayOf(LegacyDfuOpcode.ACTIVATE_AND_RESET)) }
             .onFailure {
-                // A write the stack rejected while the link is still up never reached the device: not a reset race.
-                if (linkLossState(it) == null) throw it
+                // The bootloader disconnects right after answering, so the state can trail the write error; a write
+                // that fails with the link still up after the wait never reached the device.
+                if (!awaitLinkLoss(it)) throw it
                 log.i(TAG, it) { "Legacy DFU: ACTIVATE write reported failure (expected on reset)" }
             }
 
@@ -451,6 +453,16 @@ internal constructor(
     private fun linkLossState(error: Throwable): LinkState.Disconnected? =
         bleConnection.currentState as? LinkState.Disconnected
             ?: LinkState.Disconnected().takeIf { bleConnection.classifyFailure(error) == LinkFailureKind.LinkLost }
+
+    /** True when the link is gone, or goes within [LegacyDfuTimings.activateLinkLossWait] of [error]. */
+    private suspend fun awaitLinkLoss(error: Throwable): Boolean {
+        if (linkLossState(error) != null) return true
+        val dropped =
+            withTimeoutOrNull(legacyTimings.activateLinkLossWait) {
+                bleConnection.connectionState.first { it is LinkState.Disconnected }
+            }
+        return dropped != null
+    }
 
     private fun midStreamDrop(totalBytes: Int, state: LinkState, cause: Throwable?) =
         LegacyDfuException.MidStreamDisconnect(

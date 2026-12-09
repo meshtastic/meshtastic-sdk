@@ -13,16 +13,20 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.meshtastic.sdk.LogSink
+import org.meshtastic.sdk.firmwareupdate.LegacyDfuTimings
 import org.meshtastic.sdk.firmwareupdate.link.FakeFirmwareLink
 import org.meshtastic.sdk.firmwareupdate.link.FakeLinkConnection
 import org.meshtastic.sdk.firmwareupdate.link.FakeLinkLossException
@@ -46,6 +50,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
@@ -392,9 +397,14 @@ internal class LegacyDfuTransportTest {
     fun `transferFirmware tolerates ACTIVATE_AND_RESET write failure - disconnect race`() = runTest {
         val env = createConnectedTransport()
         env.responder.scheme = LegacyResponderScheme.HappyPath
-        // The device resets before the write is acknowledged, so the link is gone when the write fails.
+        // The bootloader answers the write, then disconnects; the state trails the write error by a second.
         env.responder.failOnActivateWrite = true
-        env.responder.onActivateWriteFailure = { env.connection.simulateRemoteDisconnect() }
+        env.responder.onActivateWriteFailure = {
+            launch {
+                delay(1.seconds)
+                env.connection.simulateRemoteDisconnect()
+            }
+        }
 
         env.transport.transferInitPacket(ByteArray(14)).getOrThrow()
         val result = env.transport.transferFirmware(ByteArray(40)) {}
@@ -406,15 +416,78 @@ internal class LegacyDfuTransportTest {
     }
 
     @Test
-    fun `transferFirmware fails when ACTIVATE_AND_RESET write is rejected while the link is up`() = runTest {
+    fun `transferFirmware tolerates a GATT 133 style ACTIVATE write error when the link then drops`() = runTest {
         val env = createConnectedTransport()
         env.responder.scheme = LegacyResponderScheme.HappyPath
         env.responder.failOnActivateWrite = true
+        env.responder.activateWriteError = IllegalStateException("GATT_ERROR (133)")
+        env.responder.onActivateWriteFailure = {
+            launch {
+                delay(500.milliseconds)
+                env.connection.simulateRemoteDisconnect()
+            }
+        }
 
         env.transport.transferInitPacket(ByteArray(14)).getOrThrow()
         val result = env.transport.transferFirmware(ByteArray(40)) {}
 
-        assertTrue(result.isFailure, "A rejected ACTIVATE write never reset the device; it must not report success")
+        assertTrue(
+            result.isSuccess,
+            "A write error that the link loss follows must count as the reset: ${result.exceptionOrNull()}",
+        )
+    }
+
+    @Test
+    fun `transferFirmware fails when ACTIVATE_AND_RESET write is rejected and the link stays up past the wait`() =
+        runTest {
+            val env = createConnectedTransport()
+            env.responder.scheme = LegacyResponderScheme.HappyPath
+            env.responder.failOnActivateWrite = true
+
+            env.transport.transferInitPacket(ByteArray(14)).getOrThrow()
+            val start = testScheduler.currentTime
+            val result = env.transport.transferFirmware(ByteArray(40)) {}
+
+            assertTrue(result.isFailure, "A rejected ACTIVATE write never reset the device; it must not report success")
+            assertTrue(testScheduler.currentTime - start >= LegacyDfuTimings().activateLinkLossWait.inWholeMilliseconds)
+        }
+
+    @Test
+    fun `GATT setup timeout while connecting is a retryable ConnectionFailed`() = runTest {
+        val link = FakeFirmwareLink()
+        val timeout = localTimeout()
+        link.connection.profileServiceProvider = { throw timeout }
+        val transport = LegacyDfuTransport(link, address, Dispatchers.Unconfined, log = LogSink.Silent)
+        link.emitDevice(FakeLinkPeripheral(dfuAddress))
+
+        val result = transport.connectToDfuMode()
+
+        assertIs<DfuException.ConnectionFailed>(result.exceptionOrNull())
+    }
+
+    @Test
+    fun `caller cancellation during GATT setup propagates instead of becoming ConnectionFailed`() = runTest {
+        val link = FakeFirmwareLink()
+        val timeout = localTimeout()
+        var job: Job? = null
+        link.connection.profileServiceProvider = {
+            job?.cancel()
+            throw timeout
+        }
+        val transport = LegacyDfuTransport(link, address, Dispatchers.Unconfined, log = LogSink.Silent)
+        link.emitDevice(FakeLinkPeripheral(dfuAddress))
+        var result: Result<Unit>? = null
+
+        job = launch { result = transport.connectToDfuMode() }
+        job.join()
+
+        assertEquals(null, result, "a cancelled caller must see cancellation, not a failure result")
+    }
+
+    private suspend fun localTimeout(): TimeoutCancellationException = try {
+        withTimeout(1) { awaitCancellation() }
+    } catch (e: TimeoutCancellationException) {
+        e
     }
 
     // -----------------------------------------------------------------------
@@ -573,6 +646,9 @@ internal class LegacyDfuTransportTest {
         /** Runs just before the failing ACTIVATE write throws, to model the link dropping with the reset. */
         var onActivateWriteFailure: (() -> Unit)? = null
 
+        /** What the failing ACTIVATE write throws. */
+        var activateWriteError: Exception = IllegalStateException("Simulated disconnect during ACTIVATE write")
+
         /**
          * Optional suspend hook invoked after each firmware-packet write with the cumulative byte count, while
          * [AutoRespondingLegacyService.write] is still in progress. Tests use this to hold a write in flight (e.g. via
@@ -639,7 +715,7 @@ internal class LegacyDfuTransportTest {
                 LegacyDfuOpcode.ACTIVATE_AND_RESET -> {
                     if (failOnActivateWrite) {
                         onActivateWriteFailure?.invoke()
-                        throw IllegalStateException("Simulated disconnect during ACTIVATE write")
+                        throw activateWriteError
                     }
                     null
                 }

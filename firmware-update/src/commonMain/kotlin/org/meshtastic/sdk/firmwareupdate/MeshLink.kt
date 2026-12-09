@@ -27,8 +27,8 @@ public interface MeshLink {
 
     /**
      * Asks the radio to reboot into the OTA loader that [event] names. A non-success result is a request the radio
-     * never accepted; the update stops with the mesh connection intact. [AdminResult.Timeout] is not final, because
-     * a radio that reboots may never acknowledge, so the update keeps waiting for the radio's notification. A host
+     * never accepted; the update stops with the mesh connection intact. [AdminResult.Timeout] and [AdminResult.NodeUnreachable] are not final,
+     * because a radio that reboots may never acknowledge or may report itself unreachable, so the update keeps waiting for the radio's notification. A host
      * that has no radio to ask, such as one whose node number is unknown, returns [AdminResult.Success].
      */
     public suspend fun requestOta(event: AdminMessage.OTAEvent): AdminResult<Unit>

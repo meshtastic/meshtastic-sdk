@@ -39,6 +39,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class WifiOtaTransportTest {
@@ -210,6 +211,21 @@ internal class WifiOtaTransportTest {
     }
 
     @Test
+    fun streamFirmwareFailsWhenTheDeviceStopsReading() = runTest(timeout = 20.seconds) {
+        val (transport, server, _) = createConnectedTransport(writeTimeoutMs = 300)
+
+        try {
+            // The server never reads, so the socket buffers fill and a write stalls; 64 MiB far exceeds them.
+            val result = transport.streamFirmware(ByteArray(64 * 1024 * 1024), chunkSize = 1024 * 1024) {}
+
+            assertIs<OtaProtocolException.TransferFailed>(result.exceptionOrNull())
+        } finally {
+            transport.close()
+            server.close()
+        }
+    }
+
+    @Test
     fun closeResetsTransportAndClosesTCPConnection() = runTest {
         val (transport, server, _) = createConnectedTransport()
 
@@ -224,7 +240,9 @@ internal class WifiOtaTransportTest {
         }
     }
 
-    private suspend fun createConnectedTransport(): Triple<WifiOtaTransport, TestTcpOtaServer, TestTcpOtaConnection> {
+    private suspend fun createConnectedTransport(
+        writeTimeoutMs: Long = 30_000L,
+    ): Triple<WifiOtaTransport, TestTcpOtaServer, TestTcpOtaConnection> {
         val server = TestTcpOtaServer.start()
         val transport =
             WifiOtaTransport(
@@ -232,6 +250,7 @@ internal class WifiOtaTransportTest {
                 port = server.port,
                 log = LogSink.Silent,
                 ioDispatcher = Dispatchers.Default,
+                writeTimeoutMs = writeTimeoutMs,
             )
         val result = transport.connect()
         assertTrue(result.isSuccess, "connect() must succeed: ${result.exceptionOrNull()}")

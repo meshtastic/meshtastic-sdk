@@ -251,7 +251,7 @@ internal class Esp32OtaUpdateHandler(
 
     /**
      * Sends the OTA request without waiting for its result, so the confirmation wait starts at once. A result that is
-     * neither success nor [AdminResult.Timeout] completes [requestRefused].
+     * neither success, [AdminResult.Timeout] nor [AdminResult.NodeUnreachable] completes [requestRefused].
      */
     private fun CoroutineScope.triggerRebootOta(
         mode: Int,
@@ -270,8 +270,11 @@ internal class Esp32OtaUpdateHandler(
             when (val result = meshLink.requestOta(event)) {
                 is AdminResult.Success -> Unit
 
-                // A radio that reboots may never acknowledge, so only its notification or the preflight bound decides.
-                is AdminResult.Timeout -> log.w(TAG) { "ESP32 OTA: OTA request was not acknowledged in time" }
+                // A radio that reboots may never acknowledge, or report itself unreachable while it does, so only its
+                // notification or the preflight bound decides.
+                is AdminResult.Timeout,
+                is AdminResult.NodeUnreachable,
+                -> log.w(TAG) { "ESP32 OTA: OTA request was not acknowledged ($result)" }
 
                 else -> requestRefused.complete(result)
             }

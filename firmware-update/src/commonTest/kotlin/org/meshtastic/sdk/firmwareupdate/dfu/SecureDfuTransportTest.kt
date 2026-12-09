@@ -384,6 +384,51 @@ internal class SecureDfuTransportTest {
         assertTrue(result.isSuccess, "transferFirmware failed: ${result.exceptionOrNull()}")
     }
 
+    private fun List<FakeLinkWrite>.prnValues() = filter { it.data[0] == DfuOpcode.SET_PRN }
+        .map { (it.data[1].toInt() and 0xFF) or ((it.data[2].toInt() and 0xFF) shl 8) }
+
+    @Test
+    fun `transferFirmware sets the device PRN to 1 before resending lost bytes`() = runTest {
+        val env = createConnectedTransport()
+        val firmware = ByteArray(256) { it.toByte() }
+        env.configureResponder(
+            DfuResponder(totalSize = firmware.size, totalCrc = DfuCrc32.calculate(firmware), firmwareData = firmware),
+        )
+        env.service.bytesToLose = 40
+
+        val result = env.transport.transferFirmware(firmware) {}
+
+        // Without SET_PRN(1) the device keeps PRN=10 and never sends the receipts the host now waits for.
+        assertTrue(result.isSuccess, "recovery failed: ${result.exceptionOrNull()}")
+        assertEquals(listOf(10, 1), env.controlPointWrites().prnValues())
+    }
+
+    @Test
+    fun `transferFirmware sets the device PRN again when a DATA retry starts`() = runTest {
+        val env = createConnectedTransport()
+        val firmware = ByteArray(256) { it.toByte() }
+        var checksums = 0
+        env.configureResponder(
+            DfuResponder(
+                totalSize = firmware.size,
+                totalCrc = DfuCrc32.calculate(firmware),
+                firmwareData = firmware,
+            ) { opcode ->
+                if (opcode == DfuOpcode.CALCULATE_CHECKSUM && ++checksums == 1) {
+                    buildChecksumResponse(firmware.size, 0x1234)
+                } else {
+                    null
+                }
+            },
+        )
+
+        val result = env.transport.transferFirmware(firmware) {}
+
+        // A retry can follow a recovery that tightened the device to PRN 1, so the host's interval must be re-sent.
+        assertTrue(result.isSuccess, "retry failed: ${result.exceptionOrNull()}")
+        assertEquals(listOf(10, 10), env.controlPointWrites().prnValues())
+    }
+
     // -----------------------------------------------------------------------
     // Packet writing: MTU and write type
     // -----------------------------------------------------------------------
@@ -539,6 +584,9 @@ internal class SecureDfuTransportTest {
         /** The offset of the last executed (committed) object boundary. */
         private var executedOffset = 0
 
+        /** Bytes the device drops before the next CALCULATE_CHECKSUM, then 0. */
+        var bytesToLose = 0
+
         /** Tracks packets since last PRN response for flow control simulation. */
         private var packetsSincePrn = 0
 
@@ -619,6 +667,12 @@ internal class SecureDfuTransportTest {
                 // to the current accumulated position.
                 if (opcode == DfuOpcode.EXECUTE) {
                     executedOffset = accumulatedPacketBytes
+                }
+
+                // The BLE stack lost these bytes: the device never received them, so it reports a lower offset once.
+                if (opcode == DfuOpcode.CALCULATE_CHECKSUM && bytesToLose > 0) {
+                    accumulatedPacketBytes -= bytesToLose
+                    bytesToLose = 0
                 }
 
                 val resp = responder ?: return

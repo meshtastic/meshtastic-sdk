@@ -475,6 +475,11 @@ internal class SecureDfuTransport(
         checksumResult: DfuResponse.ChecksumResult,
         expectedCrc: Int,
     ): Int {
+        if (checksumResult.offset < objectStart) {
+            throw DfuException.TransferFailed(
+                "Device reports offset ${checksumResult.offset}, before the object at $objectStart",
+            )
+        }
         // Verify CRC up to the device's offset is valid
         val partialCrc =
             DfuCrc32.calculate(
@@ -492,18 +497,20 @@ internal class SecureDfuTransport(
         setPrn(PRN_TIGHTENED)
         writePackets(data, checksumResult.offset, objectEnd, PRN_TIGHTENED, partialCrc)
 
-        val recheckResult = sendCalculateChecksum()
-        if (recheckResult.offset != objectEnd || recheckResult.crc32 != expectedCrc) {
-            val expectedHex = expectedCrc.toUInt().toString(16)
-            val actualHex = recheckResult.crc32.toUInt().toString(16)
-            throw DfuException.TransferFailed(
-                "Recovery failed after bytes-lost: " +
-                    "expected offset=$objectEnd crc=0x$expectedHex, " +
-                    "got offset=${recheckResult.offset} crc=0x$actualHex",
-            )
-        }
+        verifyRecovered(sendCalculateChecksum(), objectEnd, expectedCrc)
         log.i(TAG) { "DFU: Recovery successful, continuing with PRN=1" }
         return PRN_TIGHTENED
+    }
+
+    private fun verifyRecovered(recheckResult: DfuResponse.ChecksumResult, objectEnd: Int, expectedCrc: Int) {
+        if (recheckResult.offset == objectEnd && recheckResult.crc32 == expectedCrc) return
+        val expectedHex = expectedCrc.toUInt().toString(16)
+        val actualHex = recheckResult.crc32.toUInt().toString(16)
+        throw DfuException.TransferFailed(
+            "Recovery failed after bytes-lost: " +
+                "expected offset=$objectEnd crc=0x$expectedHex, " +
+                "got offset=${recheckResult.offset} crc=0x$actualHex",
+        )
     }
 
     // ---------------------------------------------------------------------------

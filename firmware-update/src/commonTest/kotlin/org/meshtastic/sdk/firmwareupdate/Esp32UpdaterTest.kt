@@ -292,6 +292,23 @@ class Esp32UpdaterTest {
     }
 
     @Test
+    fun aNodeUnreachableResultBeforeTheConfirmationDoesNotEndTheUpdate() = runTest {
+        // Regression: a radio rebooting into OTA answers NodeUnreachable (26 ms to 1.3 s around its confirmation); it
+        // is not a refusal, and the update must still complete.
+        val mesh = FakeMeshLink()
+        mesh.onRequest = {
+            launch {
+                delay(1)
+                mesh.publish(BLE_CONFIRMATION)
+            }
+            AdminResult.NodeUnreachable
+        }
+        val events = update(mesh, TestEsp32Environment().apply { bleTransport = { FakeOtaTransport("ble") } })
+
+        assertEquals(UpdateEvent.Completed(lowSpeed = false), events.last())
+    }
+
+    @Test
     fun aHashTheLoaderRejectsFailsWithHashRejectedAndNeverClaimsTheRadioIsInItsLoader() = runTest {
         // An ESP32 loader that rejects the hash left the application untouched; only a Nordic trigger leaves a loader.
         val environment =

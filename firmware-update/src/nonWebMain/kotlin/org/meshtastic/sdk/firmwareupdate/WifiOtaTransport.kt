@@ -44,6 +44,7 @@ internal class WifiOtaTransport(
     private val log: LogSink,
     private val ioDispatcher: CoroutineDispatcher,
     private val port: Int = DEFAULT_PORT,
+    private val writeTimeoutMs: Long = WRITE_TIMEOUT_MS,
 ) : UnifiedOtaProtocol {
 
     private var selectorManager: SelectorManager? = null
@@ -140,13 +141,13 @@ internal class WifiOtaTransport(
                 // Write chunk directly to TCP stream — no per-chunk ACK needed over TCP.
                 // Ktor writeFully uses (startIndex, endIndex), NOT (offset, length).
                 try {
-                    withTimeout(WRITE_TIMEOUT_MS) {
+                    withTimeout(writeTimeoutMs) {
                         wc.writeFully(data, sentBytes, sentBytes + currentChunkSize)
                         wc.flush()
                     }
                 } catch (e: TimeoutCancellationException) {
                     throw OtaProtocolException.TransferFailed(
-                        "Device stopped reading firmware: write stalled for $WRITE_TIMEOUT_MS ms at $sentBytes of " +
+                        "Device stopped reading firmware: write stalled for $writeTimeoutMs ms at $sentBytes of " +
                             "$totalBytes bytes",
                         e,
                     )

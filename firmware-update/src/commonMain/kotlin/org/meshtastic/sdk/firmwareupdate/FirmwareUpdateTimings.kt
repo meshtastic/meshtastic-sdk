@@ -76,6 +76,11 @@ internal class LegacyDfuTimings(
     val startResponseTimeout: Duration = 90.seconds,
     val validateTimeout: Duration = 60.seconds,
     val disReadTimeout: Duration = 5.seconds,
+    /**
+     * How long a failed `ACTIVATE_AND_RESET` write waits for the link to drop. The bootloader answers the write, then
+     * disconnects and activates, so a stack may report the write as failed (GATT 8 or 133) before the state follows.
+     */
+    val activateLinkLossWait: Duration = 2.seconds,
 )
 
 /** Timings and attempt budgets for a whole nRF52 DFU run across reboots, detection and retries. */
