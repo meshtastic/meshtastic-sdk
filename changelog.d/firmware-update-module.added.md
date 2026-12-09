@@ -1,2 +1,1 @@
-- `:firmware-update` (`org.meshtastic:sdk-firmware-update`) is a new, empty module for firmware
-  updates over BLE; it holds only a placeholder type until the engine moves in.
+- `:firmware-update` (`org.meshtastic:sdk-firmware-update`) updates radio firmware over BLE or Wi-Fi: ESP32 OTA and Nordic Legacy and Secure DFU, through `FirmwareUpdater.update`, which streams `UpdateEvent`s and reports `writeStarted` and `leftInLoader` as separate facts.
