@@ -202,6 +202,28 @@ internal class DfuZipParserTest {
         assertTrue(packageResult.initPacket.contentEquals(byteArrayOf(0x03)))
     }
 
+    @Test
+    fun failsWhenFirmwareOrInitPacketIsEmpty() {
+        val manifestJson =
+            """{"manifest": {"application": {"bin_file": "app.bin", "dat_file": "app.dat"}}}"""
+        val manifest = "manifest.json" to manifestJson.encodeToByteArray()
+
+        val emptyBin = mapOf(manifest, "app.bin" to ByteArray(0), "app.dat" to byteArrayOf(0x01))
+        val binEx = assertFailsWith<DfuException.InvalidPackage> { parseDfuZipEntries(emptyBin, LogSink.Silent) }
+        assertEquals("'app.bin' is empty", binEx.message)
+
+        val emptyDat = mapOf(manifest, "app.bin" to byteArrayOf(0x01), "app.dat" to ByteArray(0))
+        val datEx = assertFailsWith<DfuException.InvalidPackage> { parseDfuZipEntries(emptyDat, LogSink.Silent) }
+        assertEquals("'app.dat' is empty", datEx.message)
+    }
+
+    @Test
+    fun bootloaderParserRefusesAnEmptyInitPacket() {
+        val entries = sdBlEntries(sdBlManifest) + ("sd_bl.dat" to ByteArray(0))
+        val ex = assertFailsWith<DfuException.InvalidPackage> { parseBootloaderDfuZipEntries(entries) }
+        assertEquals("'sd_bl.dat' is empty", ex.message)
+    }
+
     private fun sdBlEntries(manifest: String, bin: ByteArray = ByteArray(10)) = mapOf(
         "manifest.json" to manifest.trimIndent().encodeToByteArray(),
         "sd_bl.bin" to bin,

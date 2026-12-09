@@ -289,11 +289,15 @@ internal constructor(
 
         // ── 8. ACTIVATE_AND_RESET ──────────────────────────────────────────
         // The device may reset before the GATT write ACK lands; an ordinary disconnect/write Exception is expected
-        // because of that reset — otaCatching treats it as success. Structured cancellation and Error subtypes
+        // because of that reset — it is treated as success only once the link is gone. Structured cancellation and Error subtypes
         // still propagate.
         log.i(TAG) { "Legacy DFU: Sending ACTIVATE_AND_RESET (disconnect during write is expected)" }
         otaCatching { writeControlPoint(byteArrayOf(LegacyDfuOpcode.ACTIVATE_AND_RESET)) }
-            .onFailure { log.i(TAG, it) { "Legacy DFU: ACTIVATE write reported failure (expected on reset)" } }
+            .onFailure {
+                // A write the stack rejected while the link is still up never reached the device: not a reset race.
+                if (linkLossState(it) == null) throw it
+                log.i(TAG, it) { "Legacy DFU: ACTIVATE write reported failure (expected on reset)" }
+            }
 
         onProgress(1f)
         log.i(TAG) { "Legacy DFU: Upload complete, device rebooting into new firmware." }

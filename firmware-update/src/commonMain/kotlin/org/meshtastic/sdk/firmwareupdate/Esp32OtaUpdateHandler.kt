@@ -43,6 +43,10 @@ private const val OTA_CONFIRM_PREFIX = "Rebooting to"
 // — keeps an IPv6 WiFi target (which also has colons) from being misrouted to the BLE path.
 private val MAC_ADDRESS_REGEX = Regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")
 
+// An Apple BLE identifier is a CoreBluetooth UUID, never a MAC or an IP address.
+private val BLE_UUID_REGEX =
+    Regex("[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}")
+
 private data class TransportFactoryResolution(
     val factory: () -> UnifiedOtaProtocol,
     val readinessAlreadyWaited: Boolean,
@@ -108,13 +112,31 @@ internal class Esp32OtaUpdateHandler(
     private val timings: FirmwareUpdateTimings = FirmwareUpdateTimings(),
 ) {
 
+    /** Set once a firmware write may have reached the radio, so any later failure reports [UpdateEvent.Failed.writeStarted]. */
+    private var writeStarted = false
+
     /** Sends [firmware] to [target]: over BLE when it is a MAC address, otherwise over WiFi. */
-    internal suspend fun startUpdate(firmware: ByteArray, target: String, onEvent: (UpdateEvent) -> Unit) =
+    internal suspend fun startUpdate(firmware: ByteArray, target: String, onEvent: (UpdateEvent) -> Unit) {
+        writeStarted = false
+        if (BLE_UUID_REGEX.matches(target)) {
+            // Reported before any reboot request: reading it as a Wi-Fi address would reboot the radio into a loader
+            // this target can never reach.
+            onEvent(
+                UpdateEvent.Failed(
+                    UpdateFailure.Other(
+                        "ESP32 BLE OTA needs the radio's MAC address; '$target' is an Apple BLE identifier",
+                    ),
+                    nothingWritten = true,
+                ),
+            )
+            return
+        }
         if (isBleMacAddress(target)) {
             startBleUpdate(firmware, target, onEvent)
         } else {
             startWifiUpdate(firmware, target, onEvent)
         }
+    }
 
     private suspend fun startBleUpdate(firmware: ByteArray, address: String, onEvent: (UpdateEvent) -> Unit) =
         performUpdate(
@@ -164,10 +186,10 @@ internal class Esp32OtaUpdateHandler(
             onEvent(UpdateEvent.Failed(UpdateFailure.HashRejected))
         } catch (e: OtaProtocolException) {
             log.e(TAG, e) { "ESP32 OTA: Protocol error" }
-            onEvent(UpdateEvent.Failed(UpdateFailure.Other(e.message.orEmpty())))
+            onEvent(UpdateEvent.Failed(UpdateFailure.Other(e.message.orEmpty()), writeStarted = writeStarted))
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             log.e(TAG, e) { "ESP32 OTA: Unexpected error" }
-            onEvent(UpdateEvent.Failed(UpdateFailure.Other(e.message.orEmpty())))
+            onEvent(UpdateEvent.Failed(UpdateFailure.Other(e.message.orEmpty()), writeStarted = writeStarted))
         }
     }
 
@@ -411,6 +433,8 @@ internal class Esp32OtaUpdateHandler(
 
         // Stream firmware data
         onEvent(UpdateEvent.Streaming(UploadImage.Application, lowSpeed = false))
+        // Set before the first write: a chunk can reach the radio even when its acknowledgment is lost.
+        writeStarted = true
         val chunkSize =
             if (rebootMode == REBOOT_MODE_BLE) {
                 BleOtaTransport.RECOMMENDED_CHUNK_SIZE

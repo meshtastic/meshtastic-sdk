@@ -19,6 +19,7 @@ import io.ktor.utils.io.readLine
 import io.ktor.utils.io.writeFully
 import io.ktor.utils.io.writeStringUtf8
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -138,8 +139,18 @@ internal class WifiOtaTransport(
 
                 // Write chunk directly to TCP stream — no per-chunk ACK needed over TCP.
                 // Ktor writeFully uses (startIndex, endIndex), NOT (offset, length).
-                wc.writeFully(data, sentBytes, sentBytes + currentChunkSize)
-                wc.flush()
+                try {
+                    withTimeout(WRITE_TIMEOUT_MS) {
+                        wc.writeFully(data, sentBytes, sentBytes + currentChunkSize)
+                        wc.flush()
+                    }
+                } catch (e: TimeoutCancellationException) {
+                    throw OtaProtocolException.TransferFailed(
+                        "Device stopped reading firmware: write stalled for $WRITE_TIMEOUT_MS ms at $sentBytes of " +
+                            "$totalBytes bytes",
+                        e,
+                    )
+                }
 
                 sentBytes += currentChunkSize
                 onProgress(sentBytes.toFloat() / totalBytes)
@@ -175,7 +186,8 @@ internal class WifiOtaTransport(
     }
 
     override suspend fun close() {
-        withContext(ioDispatcher) {
+        // Cleanup must still run when the transfer was cancelled, which leaves the caller's Job cancelled.
+        withContext(NonCancellable + ioDispatcher) {
             otaCatching {
                 socket?.close()
                 selectorManager?.close()
@@ -216,6 +228,7 @@ internal class WifiOtaTransport(
         private const val COMMAND_TIMEOUT_MS = 10_000L
         private const val ERASING_TIMEOUT_MS = 60_000L
         private const val VERIFICATION_TIMEOUT_MS = 10_000L
+        private const val WRITE_TIMEOUT_MS = 30_000L
         private const val WRITE_DELAY_MS = 10L // Shorter than BLE
     }
 }

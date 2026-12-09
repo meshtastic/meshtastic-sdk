@@ -324,6 +324,8 @@ internal class SecureDfuTransport(
         val attempts = secureTimings.objectRetryCount
         repeat(attempts) { attempt ->
             try {
+                // A retry may follow a lost-bytes recovery that tightened the device's PRN to 1.
+                if (attempt > 0 && objectType == DfuObjectType.DATA) setPrn(PRN_INTERVAL)
                 transferObject(objectType, data, onProgress)
                 return
             } catch (e: CancellationException) {
@@ -345,6 +347,9 @@ internal class SecureDfuTransport(
         var isFirstChunk = true
         var currentPrnInterval = if (objectType == DfuObjectType.COMMAND) 0 else PRN_INTERVAL
 
+        // CRC of data[0, offset), carried forward so each object and PRN only checksums the bytes it sent.
+        var offsetCrc = 0
+
         // Resume logic — per Nordic DFU spec, distinguish between executed objects and partial current object.
         if (selectResult.offset in 1..totalBytes) {
             val expectedCrc = DfuCrc32.calculate(data, length = selectResult.offset)
@@ -364,8 +369,7 @@ internal class SecureDfuTransport(
                     executeResumedObject()
                     offset = executedBytes
                     isFirstChunk = false
-                    offset = executedBytes
-                    isFirstChunk = false
+                    offsetCrc = DfuCrc32.calculate(data, length = offset)
                 } else if (pendingBytes > 0) {
                     // Partial object in progress — skip to the start of the current object and resume from there.
                     // We resume from the executed boundary because the partial object needs to be re-sent if we can't
@@ -375,6 +379,7 @@ internal class SecureDfuTransport(
                     }
                     offset = executedBytes
                     isFirstChunk = false
+                    offsetCrc = DfuCrc32.calculate(data, length = offset)
                 }
             } else {
                 log.w(TAG) { "DFU: Offset ${selectResult.offset} CRC mismatch — restarting from 0" }
@@ -393,10 +398,10 @@ internal class SecureDfuTransport(
             }
 
             val objectEnd = offset + objectSize
-            writePackets(data, offset, objectEnd, currentPrnInterval)
+            writePackets(data, offset, objectEnd, currentPrnInterval, offsetCrc)
 
             val checksumResult = sendCalculateChecksum()
-            val expectedCrc = DfuCrc32.calculate(data, length = objectEnd)
+            val expectedCrc = DfuCrc32.calculate(data, offset = offset, length = objectSize, seed = offsetCrc)
 
             // Bytes-lost detection: if the device reports fewer bytes than we sent, some packets were lost in
             // the BLE stack. Rather than throwing immediately, tighten PRN to 1 and retry the remaining bytes.
@@ -405,7 +410,7 @@ internal class SecureDfuTransport(
                 log.w(TAG) {
                     "DFU: $bytesLost bytes lost in BLE stack (sent to $objectEnd, device at ${checksumResult.offset})"
                 }
-                currentPrnInterval = recoverLostBytes(data, objectEnd, checksumResult, expectedCrc)
+                currentPrnInterval = recoverLostBytes(data, offset, offsetCrc, objectEnd, checksumResult, expectedCrc)
             } else {
                 objectChecksumFailure(checksumResult, objectEnd, expectedCrc)?.let { throw it }
             }
@@ -413,6 +418,7 @@ internal class SecureDfuTransport(
             executeObject(isFinal = offset + objectSize >= totalBytes)
 
             offset = objectEnd
+            offsetCrc = expectedCrc
             onProgress?.invoke(offset.toFloat() / totalBytes)
             log.d(TAG) { "DFU: Object complete. Progress: $offset/$totalBytes" }
         }
@@ -463,18 +469,28 @@ internal class SecureDfuTransport(
     /** Resends what the BLE stack lost, with PRN tightened to 1; returns that PRN interval. */
     private suspend fun recoverLostBytes(
         data: ByteArray,
+        objectStart: Int,
+        objectStartCrc: Int,
         objectEnd: Int,
         checksumResult: DfuResponse.ChecksumResult,
         expectedCrc: Int,
     ): Int {
         // Verify CRC up to the device's offset is valid
-        val partialCrc = DfuCrc32.calculate(data, length = checksumResult.offset)
+        val partialCrc =
+            DfuCrc32.calculate(
+                data,
+                offset = objectStart,
+                length = checksumResult.offset - objectStart,
+                seed = objectStartCrc,
+            )
         if (checksumResult.crc32 != partialCrc) {
             throw DfuException.ChecksumMismatch(expected = partialCrc, actual = checksumResult.crc32)
         }
         // Tighten PRN to maximum flow control and resend the lost portion
         log.i(TAG) { "DFU: Forcing PRN=1 and resending from offset ${checksumResult.offset}" }
-        writePackets(data, checksumResult.offset, objectEnd, PRN_TIGHTENED)
+        // The bootloader still has the old interval; without this it would not send the receipts the host now awaits.
+        setPrn(PRN_TIGHTENED)
+        writePackets(data, checksumResult.offset, objectEnd, PRN_TIGHTENED, partialCrc)
 
         val recheckResult = sendCalculateChecksum()
         if (recheckResult.offset != objectEnd || recheckResult.crc32 != expectedCrc) {
@@ -501,9 +517,11 @@ internal class SecureDfuTransport(
      * the running CRC-32. This prevents the device's receive buffer from overflowing and detects corruption early. Pass
      * 0 to disable PRN (used for init packets).
      */
-    private suspend fun writePackets(data: ByteArray, from: Int, until: Int, prnInterval: Int) {
+    private suspend fun writePackets(data: ByteArray, from: Int, until: Int, prnInterval: Int, fromCrc: Int) {
         val mtu = bleConnection.maximumWriteValueLength(LinkWriteType.WITHOUT_RESPONSE) ?: DEFAULT_LINK_WRITE_LENGTH
         var pos = from
+        var runningCrc = fromCrc
+        var crcPos = from
 
         bleConnection.withDisconnectTripwire(
             onDrop = { state ->
@@ -520,10 +538,19 @@ internal class SecureDfuTransport(
                     pos = chunkEnd
                     packetsSincePrn++
 
-                    if (prnInterval > 0 && packetsSincePrn >= prnInterval && pos < until) {
+                    // The bootloader owes a receipt on the packet that ends an object too; leaving it queued would be
+                    // read as the reply to CALCULATE_CHECKSUM and then EXECUTE.
+                    if (prnInterval > 0 && packetsSincePrn >= prnInterval) {
                         val response = awaitNotification(dfuTimings.commandTimeout)
                         if (response is DfuResponse.ChecksumResult) {
-                            val expectedCrc = DfuCrc32.calculate(data, length = pos)
+                            val expectedCrc = DfuCrc32.calculate(
+                                data,
+                                offset = crcPos,
+                                length = pos - crcPos,
+                                seed = runningCrc,
+                            )
+                            runningCrc = expectedCrc
+                            crcPos = pos
                             if (response.offset != pos || response.crc32 != expectedCrc) {
                                 throw DfuException.ChecksumMismatch(expected = expectedCrc, actual = response.crc32)
                             }

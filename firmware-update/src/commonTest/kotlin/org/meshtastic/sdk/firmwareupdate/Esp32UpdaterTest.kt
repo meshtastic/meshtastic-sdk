@@ -311,6 +311,37 @@ class Esp32UpdaterTest {
         assertEquals(false, failed.writeStarted)
     }
 
+    @Test
+    fun aFailureAfterStreamingBeganReportsThatWritingStarted() = runTest {
+        // Regression: the failure mapping left writeStarted false, so a half-written radio looked untouched.
+        val environment =
+            TestEsp32Environment().apply {
+                bleTransport = {
+                    FakeOtaTransport(
+                        "ble",
+                        streamResult = Result.failure(OtaProtocolException.TransferFailed("link dropped")),
+                    )
+                }
+            }
+        val events = update(confirming(), environment)
+
+        val failed = assertIs<UpdateEvent.Failed>(events.last())
+        assertEquals(UpdateFailure.Other("link dropped"), failed.failure)
+        assertEquals(true, failed.writeStarted)
+    }
+
+    @Test
+    fun anAppleBleIdentifierFailsBeforeAnyRebootRequestOrMeshRelease() = runTest {
+        // Regression: a CoreBluetooth UUID was read as a Wi-Fi address, so the radio rebooted into an unreachable loader.
+        val mesh = confirming()
+        val events = update(mesh, TestEsp32Environment(), address = "0A1B2C3D-4E5F-6789-ABCD-0123456789EF")
+
+        assertTrue(mesh.requests.isEmpty())
+        assertEquals(false, mesh.released)
+        val failed = assertIs<UpdateEvent.Failed>(events.single())
+        assertEquals(true, failed.nothingWritten)
+    }
+
     private fun connectionRefused() = OtaProtocolException.ConnectionFailed("OTA service missing")
 
     private companion object {
@@ -353,6 +384,7 @@ internal class FakeOtaTransport(
     private val log: MutableList<String> = mutableListOf(),
     private val connectResult: Result<Unit> = Result.success(Unit),
     private val startResult: Result<Unit> = Result.success(Unit),
+    private val streamResult: Result<Unit> = Result.success(Unit),
 ) : UnifiedOtaProtocol {
     override suspend fun connect(): Result<Unit> {
         log += "connect:$name"
@@ -375,7 +407,7 @@ internal class FakeOtaTransport(
     ): Result<Unit> {
         log += "stream:$name"
         onProgress(1f)
-        return Result.success(Unit)
+        return streamResult
     }
 
     override suspend fun close() {

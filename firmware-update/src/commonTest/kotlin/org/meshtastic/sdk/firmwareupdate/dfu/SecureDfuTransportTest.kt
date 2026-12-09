@@ -355,10 +355,9 @@ internal class SecureDfuTransportTest {
     fun `transferFirmware fails on CRC mismatch after object`() = runTest {
         val env = createConnectedTransport()
 
-        // Use exactly 200 bytes: with default MTU=20 that's 10 packets.
-        // PRN=10 fires at packet 10 but pos==until so the PRN wait is skipped,
-        // and the explicit CALCULATE_CHECKSUM will get the wrong CRC.
-        val firmware = ByteArray(200) { it.toByte() }
+        // 180 bytes at the default MTU of 20 is 9 packets, so no PRN is due and the explicit CALCULATE_CHECKSUM
+        // gets the wrong CRC.
+        val firmware = ByteArray(180) { it.toByte() }
 
         // Use a wrong CRC so the checksum after transfer won't match.
         env.configureResponder(DfuResponder(totalSize = firmware.size, totalCrc = 0xDEADBEEF.toInt()))
@@ -368,6 +367,21 @@ internal class SecureDfuTransportTest {
         assertTrue(result.isFailure, "Should fail on CRC mismatch")
         val exception = result.exceptionOrNull()
         assertIs<DfuException.ChecksumMismatch>(exception, "Should throw ChecksumMismatch, got: $exception")
+    }
+
+    @Test
+    fun `transferFirmware consumes the PRN due on the last packet of an object`() = runTest {
+        val env = createConnectedTransport()
+
+        // 200 bytes at the default MTU of 20 is exactly 10 packets, so the PRN=10 receipt is owed on the last one.
+        val firmware = ByteArray(200) { it.toByte() }
+        env.configureResponder(
+            DfuResponder(totalSize = firmware.size, totalCrc = DfuCrc32.calculate(firmware), firmwareData = firmware),
+        )
+
+        val result = env.transport.transferFirmware(firmware) {}
+
+        assertTrue(result.isSuccess, "transferFirmware failed: ${result.exceptionOrNull()}")
     }
 
     // -----------------------------------------------------------------------
@@ -531,12 +545,6 @@ internal class SecureDfuTransportTest {
         /** Current PRN interval — set when SET_PRN is received. 0 = disabled. */
         private var prnInterval = 0
 
-        /** Current object size target from the last CREATE command. */
-        private var currentObjectSize = 0
-
-        /** Bytes written in the current object (resets on CREATE). */
-        private var currentObjectBytesWritten = 0
-
         /** The firmware data being transferred, for computing partial CRCs in PRN responses. */
         var firmwareData: ByteArray? = null
 
@@ -556,15 +564,12 @@ internal class SecureDfuTransportTest {
 
             if (characteristic == SecureDfuUuids.PACKET) {
                 accumulatedPacketBytes += data.size
-                currentObjectBytesWritten += data.size
                 packetsSincePrn++
 
                 // Simulate device-side PRN flow control: emit a ChecksumResult notification
                 // every prnInterval packets, just like a real BLE DFU target would.
-                // Skip if this is the last packet in the current object (pos == until),
-                // matching the transport's `pos < until` guard.
-                val objectComplete = currentObjectBytesWritten >= currentObjectSize
-                if (prnInterval > 0 && packetsSincePrn >= prnInterval && !objectComplete) {
+                // The interval counts the packet that ends an object too: Nordic's client waits for that receipt.
+                if (prnInterval > 0 && packetsSincePrn >= prnInterval) {
                     packetsSincePrn = 0
                     val crc =
                         firmwareData?.let { DfuCrc32.calculate(it, length = minOf(accumulatedPacketBytes, it.size)) }
@@ -595,7 +600,6 @@ internal class SecureDfuTransportTest {
                     val resp = responder
                     if (resp != null) {
                         accumulatedPacketBytes = resp.selectOffset
-                        currentObjectBytesWritten = 0
                         packetsSincePrn = 0
                     }
                 }
@@ -608,8 +612,6 @@ internal class SecureDfuTransportTest {
                 // - Multi-object: executedOffset=4096 → resets to 4096 (keeps executed data)
                 if (opcode == DfuOpcode.CREATE && data.size >= 6) {
                     accumulatedPacketBytes = executedOffset
-                    currentObjectSize = data.drop(2).toByteArray().readIntLe(0)
-                    currentObjectBytesWritten = 0
                     packetsSincePrn = 0
                 }
 

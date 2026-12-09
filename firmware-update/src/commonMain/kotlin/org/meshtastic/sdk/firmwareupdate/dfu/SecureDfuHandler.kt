@@ -243,6 +243,10 @@ internal fun dfuUploadPhaseEvent(phase: DfuUploadPhase, image: UploadImage, lowS
         -> UpdateEvent.Streaming(image, lowSpeed)
     }
 
+/** A failure after which cleanup sends no RESET: the session is stale or the link already dropped. */
+private val Throwable?.skipsAbort: Boolean
+    get() = this is LegacyDfuException.StaleSessionReset || this is LegacyDfuException.MidStreamDisconnect
+
 /**
  * Cleanup policy for a DFU upload session's transport. Extracted from [SecureDfuHandler.runUploadSession]'s finally
  * block so the skip-abort / always-close contract can be tested directly.
@@ -271,9 +275,7 @@ internal suspend fun cleanupDfuSessionTransport(
     completed: Boolean,
     sessionFailure: Throwable?,
 ): Boolean = withContext(NonCancellable) {
-    val skipAbort =
-        sessionFailure is LegacyDfuException.StaleSessionReset ||
-            sessionFailure is LegacyDfuException.MidStreamDisconnect
+    val skipAbort = sessionFailure.skipsAbort
     try {
         completed || skipAbort || transport.abort()
     } finally {
@@ -377,6 +379,16 @@ private class DfuRun {
 
     /** An upload session connected; from then on its own cleanup sends the RESET. */
     var bootloaderConnected = false
+
+    /**
+     * A session ended without sending the RESET (a stale session or a dropped link) and no later RESET has gone out, so
+     * a cancel before the next session connects must still send one.
+     */
+    var resetOwed = false
+
+    /** A cancel must send the RESET itself: the trigger went out and no session is left to send it. */
+    val owesCancelReset: Boolean
+        get() = triggered && (!bootloaderConnected || resetOwed)
 
     /** A firmware transfer began, so the device may be left without an application. */
     var writeStarted = false
@@ -518,7 +530,7 @@ internal class SecureDfuHandler(
         } finally {
             // Before a session connects there is no cleanup to send the RESET, so a cancel would leave the device
             // waiting out its bootloader's own timeout.
-            if (!currentCoroutineContext().isActive && run.triggered && !run.bootloaderConnected) {
+            if (!currentCoroutineContext().isActive && run.owesCancelReset) {
                 withContext(NonCancellable) {
                     returnToApplication(log, run.detection, sessionTimings.cancelResetTimeout) {
                         sendBootloaderReset(log, createTransport(it, target), it)
@@ -763,7 +775,7 @@ internal class SecureDfuHandler(
         runUploadSession = { profile ->
             runUploadSession(protocol, target, pkg, profile, preStart, run, onEvent, session)
         },
-        resetStaleBootloader = { resetStaleBootloader(protocol, target, preStart) },
+        resetStaleBootloader = { resetStaleBootloader(protocol, target, preStart, run) },
         interAttemptDelay = { delay(sessionTimings.sessionRetryDelay) },
         onRetryScheduled = { next, total -> onEvent(UpdateEvent.RetryScheduled(next, total)) },
     )
@@ -801,10 +813,12 @@ internal class SecureDfuHandler(
         protocol: DfuProtocolKind,
         target: String,
         preStart: PreStartBudget,
+        run: DfuRun? = null,
     ): Boolean {
         var resetSent = false
         log.i(TAG) { "DFU: reset-priming stale bootloader before retry" }
         preStart.bounded { resetSent = sendBootloaderReset(log, createTransport(protocol, target), protocol) }
+        if (resetSent) run?.resetOwed = false
         delay(sessionTimings.resetPrimeRebootWait)
         return resetSent
     }
@@ -834,6 +848,7 @@ internal class SecureDfuHandler(
             }
             protocolEngaged = true
             run.bootloaderConnected = true
+            run.resetOwed = false
             session.beforeUpload?.let { check -> preStart.bounded { check(transport) } }
 
             onEvent(UpdateEvent.StartingDfu)
@@ -852,7 +867,8 @@ internal class SecureDfuHandler(
                 .transferFirmware(
                     pkg.firmware,
                     onPhase = { phase ->
-                        if (phase != DfuUploadPhase.PREPARING) preStart.markStarted()
+                        // PREPARING is reported just before START is sent, after the DIS read spent more of the budget.
+                        if (phase == DfuUploadPhase.PREPARING) preStart.check() else preStart.markStarted()
                         onEvent(dfuUploadPhaseEvent(phase, session.image, lowSpeed))
                     },
                 ) { progress ->
@@ -887,6 +903,7 @@ internal class SecureDfuHandler(
             return DfuUploadResult.Failure(e, protocolEngaged)
         } finally {
             if (!cleanedUp) cleanupDfuSessionTransport(transport, completed, sessionFailure)
+            if (sessionFailure.skipsAbort) run.resetOwed = true
         }
     }
 

@@ -392,8 +392,9 @@ internal class LegacyDfuTransportTest {
     fun `transferFirmware tolerates ACTIVATE_AND_RESET write failure - disconnect race`() = runTest {
         val env = createConnectedTransport()
         env.responder.scheme = LegacyResponderScheme.HappyPath
-        // After VALIDATE response is sent, ACTIVATE write should be treated as success even if the device throws.
+        // The device resets before the write is acknowledged, so the link is gone when the write fails.
         env.responder.failOnActivateWrite = true
+        env.responder.onActivateWriteFailure = { env.connection.simulateRemoteDisconnect() }
 
         env.transport.transferInitPacket(ByteArray(14)).getOrThrow()
         val result = env.transport.transferFirmware(ByteArray(40)) {}
@@ -402,6 +403,18 @@ internal class LegacyDfuTransportTest {
             result.isSuccess,
             "ACTIVATE write failure must be treated as success; got: ${result.exceptionOrNull()}",
         )
+    }
+
+    @Test
+    fun `transferFirmware fails when ACTIVATE_AND_RESET write is rejected while the link is up`() = runTest {
+        val env = createConnectedTransport()
+        env.responder.scheme = LegacyResponderScheme.HappyPath
+        env.responder.failOnActivateWrite = true
+
+        env.transport.transferInitPacket(ByteArray(14)).getOrThrow()
+        val result = env.transport.transferFirmware(ByteArray(40)) {}
+
+        assertTrue(result.isFailure, "A rejected ACTIVATE write never reset the device; it must not report success")
     }
 
     // -----------------------------------------------------------------------
@@ -557,6 +570,9 @@ internal class LegacyDfuTransportTest {
         var scheme: LegacyResponderScheme = LegacyResponderScheme.HappyPath
         var failOnActivateWrite: Boolean = false
 
+        /** Runs just before the failing ACTIVATE write throws, to model the link dropping with the reset. */
+        var onActivateWriteFailure: (() -> Unit)? = null
+
         /**
          * Optional suspend hook invoked after each firmware-packet write with the cumulative byte count, while
          * [AutoRespondingLegacyService.write] is still in progress. Tests use this to hold a write in flight (e.g. via
@@ -622,6 +638,7 @@ internal class LegacyDfuTransportTest {
 
                 LegacyDfuOpcode.ACTIVATE_AND_RESET -> {
                     if (failOnActivateWrite) {
+                        onActivateWriteFailure?.invoke()
                         throw IllegalStateException("Simulated disconnect during ACTIVATE write")
                     }
                     null

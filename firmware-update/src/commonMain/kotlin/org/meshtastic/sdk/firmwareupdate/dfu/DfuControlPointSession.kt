@@ -11,8 +11,11 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -147,24 +150,37 @@ private suspend fun LinkConnection.connectToDfuControlPoint(
         throw DfuException.ConnectionFailed("Failed to connect to DFU device ${device.address.redacted()}")
     }
 
-    profile(serviceUuid) { service ->
-        // launchIn(this) runs on the connection scope, so the subscription outlives this block.
-        val subscribed = CompletableDeferred<Unit>()
-        service
-            .observe(controlPoint) {
-                log.d(TAG) { "$tag: Control Point subscribed" }
-                subscribed.complete(Unit)
-            }
-            .onEach(onNotification)
-            .catch { e ->
-                if (!subscribed.isCompleted) subscribed.completeExceptionally(e)
-                log.e(TAG, e) { "$tag: Control Point notification error" }
-            }
-            .launchIn(this)
-        subscribed.await()
-        delay(timings.subscriptionSettle)
-        ready(service)
-        log.i(TAG) { "$tag: Connected and ready (${device.address.redacted()})" }
+    translateGattSetupTimeout(device) {
+        profile(serviceUuid) { service ->
+            // launchIn(this) runs on the connection scope, so the subscription outlives this block.
+            val subscribed = CompletableDeferred<Unit>()
+            service
+                .observe(controlPoint) {
+                    log.d(TAG) { "$tag: Control Point subscribed" }
+                    subscribed.complete(Unit)
+                }
+                .onEach(onNotification)
+                .catch { e ->
+                    if (!subscribed.isCompleted) subscribed.completeExceptionally(e)
+                    log.e(TAG, e) { "$tag: Control Point notification error" }
+                }
+                .launchIn(this)
+            subscribed.await()
+            delay(timings.subscriptionSettle)
+            ready(service)
+            log.i(TAG) { "$tag: Connected and ready (${device.address.redacted()})" }
+        }
     }
     return device
+}
+
+/**
+ * Runs [block], turning the profile deadline into a retryable [DfuException.ConnectionFailed]. The deadline is a local
+ * timeout that [otaCatching] rethrows as cancellation, so only the caller's own cancellation may propagate.
+ */
+private suspend inline fun <T> translateGattSetupTimeout(device: LinkPeripheral, block: () -> T): T = try {
+    block()
+} catch (e: TimeoutCancellationException) {
+    currentCoroutineContext().ensureActive()
+    throw DfuException.ConnectionFailed("GATT setup on DFU device ${device.address.redacted()} timed out", e)
 }

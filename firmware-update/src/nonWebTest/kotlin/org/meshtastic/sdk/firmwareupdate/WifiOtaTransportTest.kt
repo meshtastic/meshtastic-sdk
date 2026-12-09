@@ -8,6 +8,7 @@
 package org.meshtastic.sdk.firmwareupdate
 
 import io.ktor.network.selector.SelectorManager
+import io.ktor.network.sockets.InetSocketAddress
 import io.ktor.network.sockets.ServerSocket
 import io.ktor.network.sockets.Socket
 import io.ktor.network.sockets.aSocket
@@ -26,8 +27,11 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.meshtastic.sdk.LogSink
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -66,6 +70,7 @@ internal class WifiOtaTransportTest {
         val server = TestTcpOtaServer.start()
         val port = server.port
         server.close()
+        awaitPortRefusing(port)
 
         val transport =
             WifiOtaTransport(
@@ -231,6 +236,31 @@ internal class WifiOtaTransportTest {
         val result = transport.connect()
         assertTrue(result.isSuccess, "connect() must succeed: ${result.exceptionOrNull()}")
         return Triple(transport, server, server.awaitConnection())
+    }
+
+    /**
+     * Closing a Ktor server socket is asynchronous: the listening fd can outlive close() until the selector thread
+     * releases it, and a connect in that window succeeds. Wait for the real refusal so the test is deterministic.
+     */
+    private suspend fun awaitPortRefusing(port: Int) = withContext(Dispatchers.Default) {
+        val selector = SelectorManager(Dispatchers.Default)
+        try {
+            val refused =
+                withTimeoutOrNull(5_000) {
+                    while (acceptsConnection(selector, port)) delay(20)
+                    true
+                }
+            assertEquals(true, refused, "port $port still accepts connections 5s after the server closed")
+        } finally {
+            selector.close()
+        }
+    }
+
+    private suspend fun acceptsConnection(selector: SelectorManager, port: Int): Boolean {
+        val attempt = runCatching { aSocket(selector).tcp().connect(InetSocketAddress(LOCALHOST, port)) }
+        val socket = attempt.getOrNull() ?: return false
+        val _ = runCatching { socket.close() }
+        return true
     }
 
     private class TestTcpOtaServer

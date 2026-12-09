@@ -61,6 +61,9 @@ internal fun parseDfuZipEntries(entries: Map<String, ByteArray>, log: LogSink): 
     val firmware =
         entries[entry.binFile] ?: throw DfuException.InvalidPackage("Firmware '${entry.binFile}' not found in zip")
 
+    requireNonEmpty(entry.datFile, initPacket)
+    requireNonEmpty(entry.binFile, firmware)
+
     log.i(TAG) { "DFU: Extracted zip — init packet ${initPacket.size}B, firmware ${firmware.size}B" }
     return DfuZipPackage(initPacket = initPacket, firmware = firmware)
 }
@@ -91,12 +94,17 @@ internal fun parseBootloaderDfuZipEntries(entries: Map<String, ByteArray>): DfuZ
         entries[entry.datFile] ?: throw DfuException.InvalidPackage("Init packet '${entry.datFile}' not found in zip")
     val firmware =
         entries[entry.binFile] ?: throw DfuException.InvalidPackage("Firmware '${entry.binFile}' not found in zip")
+    requireNonEmpty(entry.datFile, initPacket)
     if (sdSize.toLong() + blSize != firmware.size.toLong()) {
         throw DfuException.InvalidPackage(
             "sd_size $sdSize + bl_size $blSize does not match '${entry.binFile}' (${firmware.size} bytes)",
         )
     }
     return DfuZipPackage(initPacket, firmware, DfuImage.SoftDeviceBootloader(sdSize, blSize))
+}
+
+private fun requireNonEmpty(name: String, bytes: ByteArray) {
+    if (bytes.isEmpty()) throw DfuException.InvalidPackage("'$name' is empty")
 }
 
 private fun decodeDfuManifest(entries: Map<String, ByteArray>): DfuManifest {
