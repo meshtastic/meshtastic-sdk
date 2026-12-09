@@ -14,6 +14,9 @@ import org.meshtastic.sdk.LogSink
 /** Platform-specific instantiation of a Kable [Peripheral] for a device that has no advertisement. */
 internal expect fun createKablePeripheral(address: String, builderAction: PeripheralBuilder.() -> Unit): Peripheral
 
+/** True on platforms whose Kable peripheral cannot be built from a raw MAC, so a connect needs a scanned device. */
+internal expect val platformConnectsOnlyToScannedPeripherals: Boolean
+
 /**
  * The negotiated maximum write payload length in bytes (ATT MTU minus its 3-byte header), or `null` if the platform has
  * not negotiated one. [atConnect] is Kable's `maximumWriteValueLengthForType`, read once after the last connect, for

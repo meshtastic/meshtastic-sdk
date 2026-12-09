@@ -305,6 +305,13 @@ internal sealed class DfuException(message: String, cause: Throwable? = null) :
             get() = true
     }
 
+    /** The restart request failed and no bootloader is advertising, so the radio is still in its application. */
+    class NoBootloaderAfterFailedTrigger :
+        DfuException("Restart request failed and no bootloader is advertising; the radio is still in its app") {
+        override val nothingWritten: Boolean
+            get() = true
+    }
+
     /** The bootloader in DFU mode speaks Secure DFU, so the Legacy-only bootloader package was not sent. */
     class BootloaderNotLegacy :
         DfuException("Bootloader speaks Secure DFU; only Legacy DFU bootloaders take this package") {
@@ -330,6 +337,9 @@ internal sealed class DfuException(message: String, cause: Throwable? = null) :
     /** CRC-32 of the transferred data does not match the device's computed checksum. */
     class ChecksumMismatch(expected: Int, actual: Int) :
         DfuException("CRC-32 mismatch: expected 0x${expected.toHexString()} got 0x${actual.toHexString()}")
+
+    /** A GATT write never completed, so the platform stack is stuck; the attempt ends and the retry restarts it. */
+    class WriteTimedOut(timeout: Duration) : DfuException("A BLE write did not complete within $timeout")
 
     /** A DFU operation did not complete within the expected time window. */
     class Timeout(message: String) : DfuException(message)

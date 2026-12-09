@@ -15,6 +15,8 @@ import org.meshtastic.sdk.LogSink
 internal actual fun createKablePeripheral(address: String, builderAction: PeripheralBuilder.() -> Unit): Peripheral =
     throw UnsupportedOperationException("iOS Peripheral not yet implemented")
 
+internal actual val platformConnectsOnlyToScannedPeripherals: Boolean = false
+
 internal actual fun Peripheral.negotiatedMaxWriteLength(atConnect: Int?): Int? = null
 
 // CoreBluetooth has no connection-priority or GATT-cache API to drive.

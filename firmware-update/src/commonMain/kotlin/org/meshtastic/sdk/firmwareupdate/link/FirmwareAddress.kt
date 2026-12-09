@@ -13,6 +13,8 @@ private const val BYTE_MASK = 0xFF
 
 private val BLUEZ_DEVICE_SEGMENT = Regex("""/dev_([0-9A-Fa-f]{2}(?:_[0-9A-Fa-f]{2}){5})""", RegexOption.IGNORE_CASE)
 
+private val COLON_MAC = Regex("""([0-9A-F]{2}:){5}[0-9A-F]{2}""")
+
 /**
  * Reduces a BLE address to a comparable form. On Linux the scanned identifier is the BlueZ D-Bus object path (for
  * example `/org/bluez/hci0/dev_34_B7_DA_62_18_C5`), not the MAC, so its `dev_` segment is rewritten to the
@@ -22,6 +24,9 @@ internal fun normalizeAddress(address: String): String {
     val device = BLUEZ_DEVICE_SEGMENT.find(address)?.groupValues?.get(1)
     return (device?.replace('_', ':') ?: address).trim().uppercase()
 }
+
+/** True when [address] is a colon-separated MAC, not a platform identifier such as a BlueZ object path. */
+internal fun isColonMac(address: String): Boolean = COLON_MAC.matches(normalizeAddress(address))
 
 /**
  * The address a device advertises from once it reboots into its update mode: the last byte of [macAddress] plus one,

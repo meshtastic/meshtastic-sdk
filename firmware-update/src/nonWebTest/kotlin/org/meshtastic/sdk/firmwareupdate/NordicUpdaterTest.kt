@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okio.ByteString
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.sdk.LogSink
@@ -56,7 +57,10 @@ class NordicUpdaterTest {
 
     private fun timings(preStartBudget: Duration = DfuSessionTimings().preStartBudget) = FirmwareUpdateTimings(
         scan = BleScanTimings(retryCount = 1, retryDelay = Duration.ZERO, timeout = 1.seconds),
+        dfu = DfuTransportTimings(triggerConnectAttempts = 2, triggerConnectRetryDelay = Duration.ZERO),
         secureDfu = SecureDfuTimings(buttonlessResponseTimeout = 100.milliseconds),
+        // A session that reaches START against a bootloader that never answers must give up quickly.
+        legacyDfu = LegacyDfuTimings(startResponseTimeout = 1.seconds),
         dfuSession =
         DfuSessionTimings(
             gattReleaseDelay = Duration.ZERO,
@@ -112,15 +116,24 @@ class NordicUpdaterTest {
         scan: (serviceUuid: Uuid) -> Flow<LinkPeripheral>,
     ) = FakeFirmwareLink(connection).also { it.scanHandler = scan }
 
-    private fun legacyBootloaderLink(connection: FakeLinkConnection) =
-        scanning(connection) { if (it == LegacyDfuUuids.SERVICE) flowOf(FakeLinkPeripheral(target)) else emptyFlow() }
+    private fun legacyBootloaderLink(connection: FakeLinkConnection) = scanning(connection) {
+        if (it ==
+            LegacyDfuUuids.SERVICE
+        ) {
+            flowOf(FakeLinkPeripheral(target, "AdaDFU"))
+        } else {
+            emptyFlow()
+        }
+    }
 
     private fun run(
         link: FakeFirmwareLink,
         image: FirmwareImage = application,
         mesh: FakeMeshLink = FakeMeshLink(),
         timings: FirmwareUpdateTimings = fastTimings,
-    ): List<UpdateEvent> = runBlocking { updater(link, timings).update(image, target, mesh).toList() }
+    ): List<UpdateEvent> = runBlocking {
+        withTimeout(60.seconds) { updater(link, timings).update(image, target, mesh).toList() }
+    }
 
     private fun List<UpdateEvent>.failure() = filterIsInstance<UpdateEvent.Failed>().single()
 
@@ -147,7 +160,7 @@ class NordicUpdaterTest {
         val link =
             scanning(connection) {
                 val advertised = it == SecureDfuUuids.SERVICE && (resetConnects || secureScans++ == 0)
-                if (advertised) flowOf(FakeLinkPeripheral(target)) else emptyFlow()
+                if (advertised) flowOf(FakeLinkPeripheral(target, "AdaDFU")) else emptyFlow()
             }
         return run(link, upgrade, mesh).failure()
     }

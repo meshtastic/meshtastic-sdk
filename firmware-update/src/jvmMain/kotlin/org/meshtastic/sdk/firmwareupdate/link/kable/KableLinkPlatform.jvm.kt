@@ -15,6 +15,9 @@ import org.meshtastic.sdk.LogSink
 internal actual fun createKablePeripheral(address: String, builderAction: PeripheralBuilder.() -> Unit): Peripheral =
     com.juul.kable.Peripheral(address.toIdentifier(), builderAction)
 
+// BlueZ identifies a device by its object path, so a raw MAC is not a peripheral identifier.
+internal actual val platformConnectsOnlyToScannedPeripherals: Boolean = true
+
 // btleplug reports the negotiated MTU only through Kable's suspend maximumWriteValueLengthForType.
 internal actual fun Peripheral.negotiatedMaxWriteLength(atConnect: Int?): Int? = atConnect
 

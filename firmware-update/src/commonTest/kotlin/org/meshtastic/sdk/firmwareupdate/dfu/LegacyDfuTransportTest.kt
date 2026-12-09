@@ -22,10 +22,12 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.meshtastic.sdk.LogSink
+import org.meshtastic.sdk.firmwareupdate.DfuTransportTimings
 import org.meshtastic.sdk.firmwareupdate.LegacyDfuTimings
 import org.meshtastic.sdk.firmwareupdate.link.FakeFirmwareLink
 import org.meshtastic.sdk.firmwareupdate.link.FakeLinkConnection
@@ -965,6 +967,23 @@ internal class LegacyDfuTransportTest {
         assertIs<LinkState.Disconnected>(error.connectionState)
         assertNull(error.bootloaderVersion, "an empty DIS firmware revision leaves the version unknown")
     }
+
+    @Test
+    fun `a packet write the platform never completes fails the stream within the write timeout`() =
+        runTest(timeout = 30.seconds) {
+            // Regression: on CoreBluetooth a WithoutResponse write suspended forever mid-stream with no link-state event, so
+            // the upload sat for minutes. The write is now bounded and surfaces as a typed failure for the retry loop.
+            val env = createConnectedTransport()
+            env.responder.scheme = LegacyResponderScheme.HappyPath
+            env.responder.onFirmwarePacketWrite = { bytes -> if (bytes >= 60L) awaitCancellation() }
+            env.transport.transferInitPacket(ByteArray(14)).getOrThrow()
+
+            val startedAt = currentTime
+            val result = env.transport.transferFirmware(ByteArray(200)) {}
+
+            assertIs<DfuException.WriteTimedOut>(result.exceptionOrNull())
+            assertEquals(DfuTransportTimings().writeTimeout.inWholeMilliseconds, currentTime - startedAt)
+        }
 
     @Test
     fun `mid-stream disconnect carries the bootloader version read from DIS`() = runTest {

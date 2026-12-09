@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okio.ByteString
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.sdk.LogSink
@@ -101,26 +102,21 @@ class NordicUpdaterRecoveryTest {
             }
         }
         val resetPriming = CompletableDeferred<Unit>()
-        var legacyScans = 0
-        val link =
-            scanning(connection) { serviceUuid ->
-                when {
-                    serviceUuid != LegacyDfuUuids.SERVICE -> emptyFlow()
-
-                    // Scans 0 and 1 are detection and the stale session; scan 2 is the reset-prime connect.
-                    legacyScans++ == 2 ->
-                        flow {
-                            resetPriming.complete(Unit)
-                            awaitCancellation()
-                        }
-
-                    else -> flowOf(FakeLinkPeripheral(target))
-                }
+        // Sessions reuse the bootloader detection resolved, so none scans. Connect 1 is the trigger, 2 the stale
+        // session and 3 the reset-prime connect, which never completes.
+        connection.beforeConnect = { call ->
+            if (call == 3) {
+                resetPriming.complete(Unit)
+                awaitCancellation()
             }
+        }
+        val link = scanning(connection) { serviceUuid ->
+            if (serviceUuid == LegacyDfuUuids.SERVICE) flowOf(FakeLinkPeripheral(target)) else emptyFlow()
+        }
 
         runBlocking {
             val collecting = launch { updater(link).update(application, target, FakeMeshLink()).collect {} }
-            resetPriming.await()
+            withTimeout(30.seconds) { resetPriming.await() }
             collecting.cancelAndJoin()
         }
 

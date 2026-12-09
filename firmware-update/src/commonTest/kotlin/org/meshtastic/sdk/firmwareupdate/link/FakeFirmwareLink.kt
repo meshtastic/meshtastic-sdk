@@ -9,6 +9,7 @@ package org.meshtastic.sdk.firmwareupdate.link
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,7 +22,7 @@ import kotlin.uuid.Uuid
 /** What [FakeLinkConnection.classifyFailure] reads as a link loss. */
 internal class FakeLinkLossException(message: String) : RuntimeException(message)
 
-internal class FakeLinkPeripheral(override val address: String, override val name: String? = "Fake Device") :
+internal class FakeLinkPeripheral(override val address: String, override val name: String? = "AdaDFU") :
     LinkPeripheral
 
 /** A scan that replays the peripherals given to [emitDevice] and opens [connection] for every link. */
@@ -30,6 +31,9 @@ internal class FakeFirmwareLink(val connection: FakeLinkConnection = FakeLinkCon
 
     /** Failure the next scans throw, standing in for a platform that refuses to start one. */
     var scanFailure: Throwable? = null
+
+    /** Stands in for a platform that opens a device only from a scanned peripheral. */
+    override var connectsOnlyToScannedPeripherals: Boolean = false
 
     /** Answers a scan from its service UUID instead of replaying [emitDevice]'s peripherals. */
     var scanHandler: ((serviceUuid: Uuid) -> Flow<LinkPeripheral>)? = null
@@ -62,6 +66,9 @@ internal class FakeLinkConnection : LinkConnection {
     /** When > 0, the next [failNextN] calls to [connectAndAwait] return [LinkState.Disconnected]. */
     var failNextN: Int = 0
 
+    /** How long a connect that fails through [failNextN] takes before it returns, in the caller's (virtual) time. */
+    var failureDelay: Duration = Duration.ZERO
+
     /** When non-null, [connectAndAwait] throws this exception instead of connecting. */
     var connectException: Exception? = null
 
@@ -87,6 +94,9 @@ internal class FakeLinkConnection : LinkConnection {
     /** Addresses passed to the by-address [connectAndAwait], in call order. */
     val connectedAddresses = mutableListOf<String>()
 
+    /** Addresses of the scanned peripherals passed to the peripheral [connectAndAwait], in call order. */
+    val connectedPeripheralAddresses = mutableListOf<String>()
+
     /** Externally simulate a remote disconnect (e.g. node power-cycle) for tests that exercise reconnect. */
     fun simulateRemoteDisconnect(reason: String = "Timeout") {
         state.value = LinkState.Disconnected(reason)
@@ -104,10 +114,20 @@ internal class FakeLinkConnection : LinkConnection {
     var profileServiceProvider: (profileCall: Int) -> LinkService = { service }
 
     override suspend fun connectAndAwait(peripheral: LinkPeripheral, timeout: Duration): LinkState {
+        connectedPeripheralAddresses += peripheral.address
+        return connect(peripheral)
+    }
+
+    /** Optional hook run at the start of each connect, given the 1-based call number. */
+    var beforeConnect: (suspend (call: Int) -> Unit)? = null
+
+    private suspend fun connect(peripheral: LinkPeripheral): LinkState {
         connectAndAwaitCalls++
+        beforeConnect?.invoke(connectAndAwaitCalls)
         connectException?.let { throw it }
         if (failNextN > 0) {
             failNextN--
+            delay(failureDelay)
             return LinkState.Disconnected()
         }
         device = peripheral
@@ -117,7 +137,7 @@ internal class FakeLinkConnection : LinkConnection {
 
     override suspend fun connectAndAwait(address: String, timeout: Duration): LinkState {
         connectedAddresses += address
-        return connectAndAwait(FakeLinkPeripheral(address), timeout)
+        return connect(FakeLinkPeripheral(address))
     }
 
     override suspend fun disconnect() {

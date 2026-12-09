@@ -34,6 +34,8 @@ internal class BleScanTimings(
     val retryCount: Int = 3,
     val retryDelay: Duration = 2.seconds,
     val timeout: Duration = 10.seconds,
+    /** How long a scan keeps collecting candidates after the first bootloader-shaped one, so a better one can rank. */
+    val candidateSettle: Duration = 1.seconds,
 )
 
 /** Timings both DFU transports share. */
@@ -44,6 +46,17 @@ internal class DfuTransportTimings(
     val subscriptionSettle: Duration = 500.milliseconds,
     /** Bound on a whole firmware stream, the longest operation either transport runs. */
     val streamTimeout: Duration = 15.minutes,
+    /**
+     * Connects the buttonless trigger tries before giving up. BlueZ refuses a connect for several seconds after the
+     * mesh link is released (HCI 0x3e), so the attempts and [triggerConnectRetryDelay] together span about 10 s. Only
+     * a fast refusal, one that fails in under half of [connectTimeout], is retried; a timeout ends the retries.
+     */
+    val triggerConnectAttempts: Int = 5,
+    val triggerConnectRetryDelay: Duration = 2500.milliseconds,
+    /** Cap on the time the trigger spends on connect retries, whatever the attempts and delay allow. */
+    val triggerConnectBudget: Duration = 15.seconds,
+    /** Bound on one GATT write. A platform stack can leave a write suspended forever, which no link-state event ends. */
+    val writeTimeout: Duration = 5.seconds,
 )
 
 internal class SecureDfuTimings(
@@ -125,6 +138,8 @@ internal class BleOtaTimings(
     val verificationTimeout: Duration = 10.seconds,
     val rebootDelay: Duration = 5.seconds,
     val cacheRefreshReconnectDelay: Duration = 1.seconds,
+    /** Bound on one chunk write; see [DfuTransportTimings.writeTimeout]. */
+    val writeTimeout: Duration = 5.seconds,
 )
 
 /** Timings for an ESP32 OTA run around the transport: entry confirmation, link release and retries. */

@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.meshtastic.sdk.LogLevel
 import org.meshtastic.sdk.LogSink
 import org.meshtastic.sdk.firmwareupdate.link.LinkState
 import org.meshtastic.sdk.firmwareupdate.link.LinkWriteType
@@ -43,13 +44,14 @@ internal class KableLinkConnectionTest {
     private fun TestScope.connectionTo(
         peripheral: FakePeripheral,
         scope: CoroutineScope = backgroundScope,
+        log: LogSink = LogSink.Silent,
     ): KableLinkConnection {
         peripheral.onConnect = { autoConnectAtConnect += requests.last().autoConnect() }
         return KableLinkConnection(
             scope = scope,
             setup = setup,
             ioDispatcher = UnconfinedTestDispatcher(testScheduler),
-            log = LogSink.Silent,
+            log = log,
             newPeripheral = { address, advertisement, autoConnect ->
                 requests += PeripheralRequest(address, advertisement, autoConnect)
                 peripheral
@@ -112,6 +114,23 @@ internal class KableLinkConnectionTest {
         assertEquals(LinkState.Disconnected("ConnectionFailed"), result)
         assertEquals(LinkState.Disconnected("ConnectionFailed"), connection.currentState)
         assertEquals(2, peripheral.connectCalls)
+    }
+
+    @Test
+    fun aFailedConnectLogsItsCauseWithTheAddressRedacted() = runTest {
+        // Regression: the cause of a failed connect was swallowed, so a connect that never reached the radio looked
+        // like a refusal.
+        val logged = mutableListOf<Triple<LogLevel, String, Throwable?>>()
+        val connection =
+            connectionTo(FakePeripheral(failConnects = 2), log = { level, _, message, cause ->
+                logged += Triple(level, message, cause)
+            })
+
+        connection.connectAndAwait(address, 30.seconds)
+
+        val failure = logged.single { it.first == LogLevel.WARN && it.second.endsWith("connect failed") }
+        assertTrue(failure.third != null)
+        assertFalse(address in failure.second)
     }
 
     @Test

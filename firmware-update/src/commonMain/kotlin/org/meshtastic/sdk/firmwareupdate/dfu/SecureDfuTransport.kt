@@ -23,15 +23,23 @@ import org.meshtastic.sdk.LogSink
 import org.meshtastic.sdk.firmwareupdate.FirmwareUpdateTimings
 import org.meshtastic.sdk.firmwareupdate.d
 import org.meshtastic.sdk.firmwareupdate.i
+import org.meshtastic.sdk.firmwareupdate.isAtAny
 import org.meshtastic.sdk.firmwareupdate.link.DEFAULT_LINK_WRITE_LENGTH
 import org.meshtastic.sdk.firmwareupdate.link.FirmwareLink
+import org.meshtastic.sdk.firmwareupdate.link.LinkPeripheral
+import org.meshtastic.sdk.firmwareupdate.link.LinkState
 import org.meshtastic.sdk.firmwareupdate.link.LinkWriteType
+import org.meshtastic.sdk.firmwareupdate.link.isColonMac
+import org.meshtastic.sdk.firmwareupdate.link.normalizeAddress
 import org.meshtastic.sdk.firmwareupdate.otaCatching
 import org.meshtastic.sdk.firmwareupdate.receiveWithin
 import org.meshtastic.sdk.firmwareupdate.redacted
+import org.meshtastic.sdk.firmwareupdate.scanForBleDevice
 import org.meshtastic.sdk.firmwareupdate.w
 import org.meshtastic.sdk.firmwareupdate.withDisconnectTripwire
+import org.meshtastic.sdk.transport.ble.BleConstants
 import kotlin.time.Duration
+import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
 
 private const val TAG = "SecureDfuTransport"
@@ -47,13 +55,16 @@ private const val TAG = "SecureDfuTransport"
  * 5. [close] — tear down the connection.
  */
 internal class SecureDfuTransport(
-    link: FirmwareLink,
+    private val link: FirmwareLink,
     private val address: String,
     dispatcher: CoroutineDispatcher,
     private val log: LogSink,
     timings: FirmwareUpdateTimings = FirmwareUpdateTimings(),
+    private val timeSource: TimeSource = TimeSource.Monotonic,
+    locator: DfuLocator? = null,
 ) : DfuUploadTransport {
     private val dfuTimings = timings.dfu
+    private val scanTimings = timings.scan
     private val secureTimings = timings.secureDfu
     private val session =
         DfuControlPointSession(
@@ -69,6 +80,7 @@ internal class SecureDfuTransport(
             ),
             timings = timings,
             log = log,
+            locator = locator,
         )
     private val bleConnection = session.connection
 
@@ -101,7 +113,7 @@ internal class SecureDfuTransport(
         // unreliable because the device may not have resumed advertising in the brief window after we released the
         // mesh-service GATT.
         log.i(TAG) { "DFU: Connecting to ${address.redacted()} to trigger buttonless DFU..." }
-        bleConnection.connectAndAwait(address, dfuTimings.connectTimeout)
+        connectForTrigger()
 
         // Try the Nordic Secure DFU service (FE59) first — used when the firmware is built with BLE_DFU_SECURE.
         // If it isn't exposed, fall back to the Legacy DFU service (1530) used by Meshtastic builds that rely on
@@ -116,6 +128,57 @@ internal class SecureDfuTransport(
         // Device will disconnect and reboot — expected, not an error.
         log.i(TAG) { "DFU: Buttonless DFU triggered, device is rebooting..." }
         bleConnection.disconnect()
+    }
+
+    /**
+     * Connects to the radio, retrying after a refused attempt. BlueZ refuses connects for several seconds after the
+     * mesh link is released, so the first attempt can fail on a radio that a later one reaches. The retry lives here
+     * rather than in the link so no other connect (the mesh link, DFU sessions) waits longer.
+     */
+    private suspend fun connectForTrigger() {
+        val resolved = resolveScannedPeripheral()
+        val attempts = dfuTimings.triggerConnectAttempts.coerceAtLeast(1)
+        val started = timeSource.markNow()
+        var last: Throwable? = null
+        var tried = 0
+        while (tried < attempts) {
+            if (tried > 0) delay(dfuTimings.triggerConnectRetryDelay)
+            tried++
+            val attemptStart = timeSource.markNow()
+            val outcome = otaCatching {
+                resolved?.let { bleConnection.connectAndAwait(it, dfuTimings.connectTimeout) }
+                    ?: bleConnection.connectAndAwait(address, dfuTimings.connectTimeout)
+            }
+            if (outcome.getOrNull() == LinkState.Connected) return
+            last = outcome.exceptionOrNull()
+            log.w(TAG, last) { "DFU: trigger connect attempt $tried/$attempts failed (${outcome.getOrNull()})" }
+            val refusedFast = attemptStart.elapsedNow() < dfuTimings.connectTimeout / 2
+            val withinBudget =
+                started.elapsedNow() + dfuTimings.triggerConnectRetryDelay <= dfuTimings.triggerConnectBudget
+            if (!refusedFast || !withinBudget) break
+        }
+        throw DfuException.ConnectionFailed(
+            "Could not connect to ${address.redacted()} to trigger buttonless DFU after $tried attempts",
+            last,
+        )
+    }
+
+    /**
+     * Where the platform opens a device only from a scanned peripheral (BlueZ), finds the radio by its MAC, as the
+     * ESP32 OTA transport does. Elsewhere, or for an address that already is a platform identifier, returns null and the
+     * connect uses the address as given, so Android connects exactly as before.
+     */
+    private suspend fun resolveScannedPeripheral(): LinkPeripheral? {
+        if (!link.connectsOnlyToScannedPeripherals || !isColonMac(address)) return null
+        val wanted = setOf(normalizeAddress(address))
+        log.i(TAG) { "DFU: Scanning for ${address.redacted()} to connect to it" }
+        val found = scanForBleDevice(link, log, "DFU trigger", BleConstants.MESH_SERVICE_UUID, scanTimings) {
+            it.isAtAny(wanted)
+        }
+        if (found == null) {
+            throw DfuException.ConnectionFailed("Could not find ${address.redacted()} advertising to trigger DFU")
+        }
+        return found
     }
 
     /** Nordic Secure DFU buttonless trigger — INDICATE + write 0x01, then wait for `0x20-01-STATUS` response. */
@@ -201,7 +264,7 @@ internal class SecureDfuTransport(
                     delay(dfuTimings.subscriptionSettle)
 
                     log.i(TAG) { "DFU: Writing $logLabel buttonless DFU trigger..." }
-                    service.write(char, payload, LinkWriteType.WITH_RESPONSE)
+                    service.writeWithin(dfuTimings.writeTimeout, char, payload, LinkWriteType.WITH_RESPONSE)
 
                     awaitResponse?.invoke(this, channel)
 
@@ -541,7 +604,12 @@ internal class SecureDfuTransport(
                 val packetChar = SecureDfuUuids.PACKET
                 while (pos < until) {
                     val chunkEnd = minOf(pos + mtu, until)
-                    service.write(packetChar, data.copyOfRange(pos, chunkEnd), LinkWriteType.WITHOUT_RESPONSE)
+                    service.writeWithin(
+                        dfuTimings.writeTimeout,
+                        packetChar,
+                        data.copyOfRange(pos, chunkEnd),
+                        LinkWriteType.WITHOUT_RESPONSE,
+                    )
                     pos = chunkEnd
                     packetsSincePrn++
 

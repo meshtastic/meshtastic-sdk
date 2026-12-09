@@ -21,6 +21,13 @@ internal interface FirmwareLink {
      */
     fun scan(serviceUuid: Uuid, timeout: Duration): Flow<LinkPeripheral>
 
+    /**
+     * True where a connect needs the peripheral a scan returned, because the platform cannot open a device from a raw
+     * MAC (BlueZ names a device by its object path). Elsewhere a connect by MAC works and no scan is needed first.
+     */
+    val connectsOnlyToScannedPeripherals: Boolean
+        get() = false
+
     /** Opens a link that is not connected yet. [scope] bounds its connection monitoring and [tag] names it in logs. */
     fun open(scope: CoroutineScope, tag: String): LinkConnection
 }
@@ -31,6 +38,10 @@ internal interface LinkPeripheral {
     val address: String
 
     val name: String?
+
+    /** The signal strength the scan saw, or [Int.MIN_VALUE] when the platform reported none (a replayed cache entry). */
+    val rssi: Int
+        get() = Int.MIN_VALUE
 }
 
 /** One BLE link to a device. */

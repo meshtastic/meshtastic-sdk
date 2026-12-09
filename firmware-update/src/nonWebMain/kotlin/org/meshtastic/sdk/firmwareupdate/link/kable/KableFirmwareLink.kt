@@ -27,16 +27,23 @@ import org.meshtastic.sdk.firmwareupdate.link.LinkPeripheral
 import org.meshtastic.sdk.transport.ble.BleScanQuota
 import org.meshtastic.sdk.transport.ble.BleScanQuotaExceededException
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 private const val MAX_SCAN_START_FAILURE_CAUSE_DEPTH = 10
+
+/** How soon to retry a scan BlueZ refused because another was still running. */
+private val SCAN_IN_PROGRESS_RETRY = 1.seconds
 
 /** A device a Kable scan found. [advertisement] is kept so a connect to it can use the advertisement that was seen. */
 internal class KableLinkPeripheral(
     override val address: String,
     override val name: String?,
     val advertisement: Advertisement?,
-) : LinkPeripheral
+) : LinkPeripheral {
+    override val rssi: Int
+        get() = advertisement?.rssi ?: Int.MIN_VALUE
+}
 
 /** A scan result as the link reads it, apart from Kable's [Advertisement] so the scan can be driven in tests. */
 internal data class KableScanResult(val identifier: String, val name: String?, val advertisement: Advertisement?)
@@ -98,15 +105,26 @@ internal constructor(
                 // Kable models "Bluetooth is off" and "location services are off" as an IOException.
                 throw scanStartFailure(ex.reason.toScanStartReason(), ex)
             } catch (ex: IllegalStateException) {
-                val reason = ex.scanStartReasonOrNull()
+                val reason =
+                    ex.scanStartReasonOrNull() ?: ScanStartReason.ScanningTooFrequently.takeIf { ex.isScanInProgress() }
                 throw if (reason != null) {
-                    scanStartFailure(reason, ex)
+                    scanStartFailure(reason, ex, ex.scanInProgressRetryAfter())
                 } else {
                     setup.bluetoothUnsupported(ex) ?: ex
+                }
+            } catch (ex: Exception) {
+                // BlueZ refuses a scan start with org.bluez.Error.InProgress while another scan still runs.
+                throw if (ex.isScanInProgress()) {
+                    scanStartFailure(ScanStartReason.ScanningTooFrequently, ex, SCAN_IN_PROGRESS_RETRY)
+                } else {
+                    ex
                 }
             }
         }
     }
+
+    override val connectsOnlyToScannedPeripherals: Boolean
+        get() = platformConnectsOnlyToScannedPeripherals
 
     override fun open(scope: CoroutineScope, tag: String): LinkConnection =
         KableLinkConnection(scope, setup, ioDispatcher, log, newPeripheral)
@@ -134,6 +152,23 @@ private fun Advertisement.toScanResult(): KableScanResult =
 internal fun UnmetRequirementReason.toScanStartReason(): ScanStartReason = when (this) {
     UnmetRequirementReason.BluetoothDisabled -> ScanStartReason.BluetoothDisabled
     UnmetRequirementReason.LocationServicesDisabled -> ScanStartReason.LocationServicesDisabled
+}
+
+private fun Throwable.scanInProgressRetryAfter(): Duration? = if (isScanInProgress()) SCAN_IN_PROGRESS_RETRY else null
+
+/** BlueZ's `org.bluez.Error.InProgress` ("Operation already in progress") anywhere in the cause chain. */
+internal fun Throwable.isScanInProgress(): Boolean {
+    var current: Throwable? = this
+    var depth = 0
+    while (current != null && depth < MAX_SCAN_START_FAILURE_CAUSE_DEPTH) {
+        val text = current.message.orEmpty()
+        if (text.contains("InProgress", ignoreCase = true) || text.contains("already in progress", ignoreCase = true)) {
+            return true
+        }
+        current = current.cause
+        depth++
+    }
+    return false
 }
 
 internal fun Throwable.scanStartReasonOrNull(): ScanStartReason? {

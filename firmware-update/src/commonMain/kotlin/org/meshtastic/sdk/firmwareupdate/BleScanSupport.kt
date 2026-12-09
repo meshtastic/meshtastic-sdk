@@ -7,6 +7,7 @@
  */
 package org.meshtastic.sdk.firmwareupdate
 
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -18,12 +19,14 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.meshtastic.sdk.LogSink
 import org.meshtastic.sdk.firmwareupdate.link.FirmwareLink
 import org.meshtastic.sdk.firmwareupdate.link.LinkConnection
 import org.meshtastic.sdk.firmwareupdate.link.LinkPeripheral
 import org.meshtastic.sdk.firmwareupdate.link.LinkState
 import org.meshtastic.sdk.firmwareupdate.link.bootloaderAddress
+import org.meshtastic.sdk.firmwareupdate.link.isColonMac
 import org.meshtastic.sdk.firmwareupdate.link.normalizeAddress
 import kotlin.time.Duration
 
@@ -46,6 +49,96 @@ internal fun updateModeAddresses(address: String): Set<String> =
 
 /** True when this device is at one of [addresses], as [updateModeAddresses] returns them. */
 internal fun LinkPeripheral.isAtAny(addresses: Set<String>): Boolean = normalizeAddress(address) in addresses
+
+/**
+ * True when this device is a Nordic bootloader of the radio at [target], not the radio's own application, which also
+ * exposes the DFU services for buttonless entry. The application advertises from [target] under its own name. The
+ * bootloader advertises from MAC+1, or from [target] when it takes the bond; either way its name ends in `DFU`
+ * (`AdaDFU`, `<board>_DFU`: `DEVICE_NAME` in `nRF52_Bootloader`'s `dfu_transport_ble.c` and the board makefiles).
+ */
+internal fun LinkPeripheral.isBootloaderOf(target: String): Boolean {
+    val own = normalizeAddress(target)
+    val seen = normalizeAddress(address)
+    return if (isColonMac(own)) {
+        seen == calculateMacPlusOne(own) || (seen == own && hasDfuName())
+    } else {
+        // A platform that identifies peripherals by a per-host id (CoreBluetooth) gives the bootloader a new id, so
+        // only its name tells it from the application.
+        hasDfuName()
+    }
+}
+
+private fun LinkPeripheral.hasDfuName(): Boolean = name?.endsWith("DFU", ignoreCase = true) == true
+
+/**
+ * True when this device may be the update-mode device of the radio at [target]: at one of [addresses] for a MAC target,
+ * and for a platform-identifier target, which the bootloader does not keep, one whose name marks it a bootloader.
+ */
+internal fun LinkPeripheral.isUpdateModeCandidateOf(target: String, addresses: Set<String>): Boolean =
+    if (isColonMac(target)) isAtAny(addresses) else isBootloaderOf(target)
+
+/**
+ * Scans like [scanForBleDevice] but collects every device [accept] takes instead of the first, since a platform can
+ * replay a cached entry for the radio's application before the bootloader's. Candidates are ranked: [preferred] ones
+ * first, then those with a signal strength, in scan order otherwise. Collecting ends with the scan, at
+ * [BleScanTimings.timeout], [BleScanTimings.candidateSettle] after the first candidate, or at once on a [preferred] one
+ * with a signal strength. Empty when no scan attempt found one.
+ */
+@Suppress("LongParameterList")
+internal suspend fun scanForCandidates(
+    link: FirmwareLink,
+    log: LogSink,
+    tag: String,
+    serviceUuid: kotlin.uuid.Uuid,
+    timings: BleScanTimings = BleScanTimings(),
+    accept: (LinkPeripheral) -> Boolean,
+    preferred: (LinkPeripheral) -> Boolean,
+): List<LinkPeripheral> {
+    repeat(timings.retryCount) { attempt ->
+        log.d(TAG) { "$tag: Candidate scan attempt ${attempt + 1}/${timings.retryCount}" }
+        val hits = mutableListOf<LinkPeripheral>()
+        // The window is virtual-time friendly: both the scan's own bound and the settle run on the caller's scheduler.
+        withTimeoutOrNull(timings.timeout) {
+            coroutineScope {
+                var collector: Job? = null
+                var settle: Job? = null
+                val scope = this
+                collector =
+                    launch {
+                        link.scan(timeout = timings.timeout, serviceUuid = serviceUuid).collect { d ->
+                            if (accept(d) &&
+                                hits.none { normalizeAddress(it.address) == normalizeAddress(d.address) }
+                            ) {
+                                hits += d
+                                when {
+                                    // Nothing outranks a bootloader-shaped hit that has a signal strength.
+                                    preferred(d) && d.rssi != Int.MIN_VALUE -> collector?.cancel()
+
+                                    hits.size == 1 ->
+                                        settle =
+                                            scope.launch {
+                                                delay(timings.candidateSettle)
+                                                collector?.cancel()
+                                            }
+                                }
+                            }
+                        }
+                    }
+                // The settle timer is the collector's sibling, so a scan that ends on its own does not wait it out.
+                collector.join()
+                settle?.cancel()
+            }
+        }
+        if (hits.isNotEmpty()) {
+            log.i(TAG) { "$tag: ${hits.size} candidate(s), ${hits.count(preferred)} bootloader-shaped" }
+            return hits.sortedWith(
+                compareByDescending<LinkPeripheral> { preferred(it) }.thenByDescending { it.rssi != Int.MIN_VALUE },
+            )
+        }
+        if (attempt < timings.retryCount - 1) delay(timings.retryDelay)
+    }
+    return emptyList()
+}
 
 /**
  * Scan for a BLE device matching [predicate] with retry logic.
