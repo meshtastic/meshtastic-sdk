@@ -23,4 +23,5 @@ public fun createKableFirmwareUpdater(
     ioDispatcher: CoroutineDispatcher,
     defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
     log: LogSink = LogSink.Silent,
-): FirmwareUpdater = FirmwareUpdater(KableFirmwareLink(setup, ioDispatcher, log), ioDispatcher, defaultDispatcher, log)
+): FirmwareUpdater =
+    DefaultFirmwareUpdater(KableFirmwareLink(setup, ioDispatcher, log), ioDispatcher, defaultDispatcher, log)

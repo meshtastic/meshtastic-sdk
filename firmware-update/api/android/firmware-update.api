@@ -32,8 +32,8 @@ public final class org/meshtastic/sdk/firmwareupdate/FirmwareImageException : ja
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
 
-public final class org/meshtastic/sdk/firmwareupdate/FirmwareUpdater {
-	public final fun update (Lorg/meshtastic/sdk/firmwareupdate/FirmwareImage;Ljava/lang/String;Lorg/meshtastic/sdk/firmwareupdate/MeshLink;)Lkotlinx/coroutines/flow/Flow;
+public abstract interface class org/meshtastic/sdk/firmwareupdate/FirmwareUpdater {
+	public abstract fun update (Lorg/meshtastic/sdk/firmwareupdate/FirmwareImage;Ljava/lang/String;Lorg/meshtastic/sdk/firmwareupdate/MeshLink;)Lkotlinx/coroutines/flow/Flow;
 }
 
 public final class org/meshtastic/sdk/firmwareupdate/KableFirmwareUpdaterKt {

@@ -105,7 +105,7 @@ class NordicUpdaterTest {
     private val upgrade = FirmwareImage.NordicBootloaderUpgrade(application, bootloader, bootloaderTarget)
 
     private fun updater(link: FakeFirmwareLink, timings: FirmwareUpdateTimings = fastTimings) =
-        FirmwareUpdater(link, Dispatchers.Default, Dispatchers.Unconfined, LogSink.Silent, timings)
+        DefaultFirmwareUpdater(link, Dispatchers.Default, Dispatchers.Unconfined, LogSink.Silent, timings)
 
     private fun scanning(
         connection: FakeLinkConnection = FakeLinkConnection(),

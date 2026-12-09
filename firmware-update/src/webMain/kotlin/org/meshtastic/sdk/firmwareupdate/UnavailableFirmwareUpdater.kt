@@ -28,7 +28,7 @@ public fun createUnavailableFirmwareUpdater(
     ioDispatcher: CoroutineDispatcher,
     defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
     log: LogSink = LogSink.Silent,
-): FirmwareUpdater = FirmwareUpdater(UnavailableFirmwareLink, ioDispatcher, defaultDispatcher, log)
+): FirmwareUpdater = DefaultFirmwareUpdater(UnavailableFirmwareLink, ioDispatcher, defaultDispatcher, log)
 
 private object UnavailableFirmwareLink : FirmwareLink {
     override fun scan(serviceUuid: Uuid, timeout: Duration): Flow<LinkPeripheral> = flow {

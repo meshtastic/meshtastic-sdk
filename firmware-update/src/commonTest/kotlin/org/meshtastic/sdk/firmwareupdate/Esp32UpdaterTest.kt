@@ -41,7 +41,13 @@ class Esp32UpdaterTest {
     ): List<UpdateEvent> {
         val dispatcher: CoroutineDispatcher = StandardTestDispatcher(testScheduler)
         val updater =
-            FirmwareUpdater(FakeFirmwareLink(), dispatcher, dispatcher, LogSink.Silent, environment = environment)
+            DefaultFirmwareUpdater(
+                FakeFirmwareLink(),
+                dispatcher,
+                dispatcher,
+                LogSink.Silent,
+                environment = environment,
+            )
         return updater.update(FirmwareImage.Esp32(firmware.toByteString()), address, mesh).toList()
     }
 

@@ -19,6 +19,10 @@ final enum class org.meshtastic.sdk.firmwareupdate/UploadImage : kotlin/Enum<org
     final fun values(): kotlin/Array<org.meshtastic.sdk.firmwareupdate/UploadImage> // org.meshtastic.sdk.firmwareupdate/UploadImage.values|values#static(){}[0]
 }
 
+abstract interface org.meshtastic.sdk.firmwareupdate/FirmwareUpdater { // org.meshtastic.sdk.firmwareupdate/FirmwareUpdater|null[0]
+    abstract fun update(org.meshtastic.sdk.firmwareupdate/FirmwareImage, kotlin/String, org.meshtastic.sdk.firmwareupdate/MeshLink): kotlinx.coroutines.flow/Flow<org.meshtastic.sdk.firmwareupdate/UpdateEvent> // org.meshtastic.sdk.firmwareupdate/FirmwareUpdater.update|update(org.meshtastic.sdk.firmwareupdate.FirmwareImage;kotlin.String;org.meshtastic.sdk.firmwareupdate.MeshLink){}[0]
+}
+
 abstract interface org.meshtastic.sdk.firmwareupdate/MeshLink { // org.meshtastic.sdk.firmwareupdate/MeshLink|null[0]
     abstract val notifications // org.meshtastic.sdk.firmwareupdate/MeshLink.notifications|{}notifications[0]
         abstract fun <get-notifications>(): kotlinx.coroutines.flow/Flow<org.meshtastic.proto/ClientNotification> // org.meshtastic.sdk.firmwareupdate/MeshLink.notifications.<get-notifications>|<get-notifications>(){}[0]
@@ -297,10 +301,6 @@ final class org.meshtastic.sdk.firmwareupdate.dfu/BootloaderTarget { // org.mesh
 
 final class org.meshtastic.sdk.firmwareupdate/FirmwareImageException : kotlin/Exception { // org.meshtastic.sdk.firmwareupdate/FirmwareImageException|null[0]
     constructor <init>(kotlin/String, kotlin/Throwable? = ...) // org.meshtastic.sdk.firmwareupdate/FirmwareImageException.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
-}
-
-final class org.meshtastic.sdk.firmwareupdate/FirmwareUpdater { // org.meshtastic.sdk.firmwareupdate/FirmwareUpdater|null[0]
-    final fun update(org.meshtastic.sdk.firmwareupdate/FirmwareImage, kotlin/String, org.meshtastic.sdk.firmwareupdate/MeshLink): kotlinx.coroutines.flow/Flow<org.meshtastic.sdk.firmwareupdate/UpdateEvent> // org.meshtastic.sdk.firmwareupdate/FirmwareUpdater.update|update(org.meshtastic.sdk.firmwareupdate.FirmwareImage;kotlin.String;org.meshtastic.sdk.firmwareupdate.MeshLink){}[0]
 }
 
 final class org.meshtastic.sdk.firmwareupdate/NordicBootloader { // org.meshtastic.sdk.firmwareupdate/NordicBootloader|null[0]
