@@ -22,7 +22,7 @@ import kotlin.uuid.Uuid
 /** What [FakeLinkConnection.classifyFailure] reads as a link loss. */
 internal class FakeLinkLossException(message: String) : RuntimeException(message)
 
-internal class FakeLinkPeripheral(override val address: String, override val name: String? = "Fake Device") :
+internal class FakeLinkPeripheral(override val address: String, override val name: String? = "AdaDFU") :
     LinkPeripheral
 
 /** A scan that replays the peripherals given to [emitDevice] and opens [connection] for every link. */
@@ -94,6 +94,9 @@ internal class FakeLinkConnection : LinkConnection {
     /** Addresses passed to the by-address [connectAndAwait], in call order. */
     val connectedAddresses = mutableListOf<String>()
 
+    /** Addresses of the scanned peripherals passed to the peripheral [connectAndAwait], in call order. */
+    val connectedPeripheralAddresses = mutableListOf<String>()
+
     /** Externally simulate a remote disconnect (e.g. node power-cycle) for tests that exercise reconnect. */
     fun simulateRemoteDisconnect(reason: String = "Timeout") {
         state.value = LinkState.Disconnected(reason)
@@ -111,7 +114,16 @@ internal class FakeLinkConnection : LinkConnection {
     var profileServiceProvider: (profileCall: Int) -> LinkService = { service }
 
     override suspend fun connectAndAwait(peripheral: LinkPeripheral, timeout: Duration): LinkState {
+        connectedPeripheralAddresses += peripheral.address
+        return connect(peripheral)
+    }
+
+    /** Optional hook run at the start of each connect, given the 1-based call number. */
+    var beforeConnect: (suspend (call: Int) -> Unit)? = null
+
+    private suspend fun connect(peripheral: LinkPeripheral): LinkState {
         connectAndAwaitCalls++
+        beforeConnect?.invoke(connectAndAwaitCalls)
         connectException?.let { throw it }
         if (failNextN > 0) {
             failNextN--
@@ -125,7 +137,7 @@ internal class FakeLinkConnection : LinkConnection {
 
     override suspend fun connectAndAwait(address: String, timeout: Duration): LinkState {
         connectedAddresses += address
-        return connectAndAwait(FakeLinkPeripheral(address), timeout)
+        return connect(FakeLinkPeripheral(address))
     }
 
     override suspend fun disconnect() {

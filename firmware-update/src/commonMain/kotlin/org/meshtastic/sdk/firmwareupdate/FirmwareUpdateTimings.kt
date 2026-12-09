@@ -34,6 +34,8 @@ internal class BleScanTimings(
     val retryCount: Int = 3,
     val retryDelay: Duration = 2.seconds,
     val timeout: Duration = 10.seconds,
+    /** How long a scan keeps collecting candidates after the first bootloader-shaped one, so a better one can rank. */
+    val candidateSettle: Duration = 1.seconds,
 )
 
 /** Timings both DFU transports share. */

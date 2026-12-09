@@ -57,6 +57,7 @@ internal constructor(
     private val image: DfuImage = DfuImage.Application,
     private val log: LogSink,
     timings: FirmwareUpdateTimings = FirmwareUpdateTimings(),
+    locator: DfuLocator? = null,
 ) : DfuUploadTransport {
     private val dfuTimings = timings.dfu
     private val legacyTimings = timings.legacyDfu
@@ -74,6 +75,7 @@ internal constructor(
             ),
             timings = timings,
             log = log,
+            locator = locator,
         )
     private val bleConnection = session.connection
 

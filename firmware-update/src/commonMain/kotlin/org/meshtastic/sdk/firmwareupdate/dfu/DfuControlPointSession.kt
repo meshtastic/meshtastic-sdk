@@ -7,6 +7,7 @@
  */
 package org.meshtastic.sdk.firmwareupdate.dfu
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -26,15 +27,17 @@ import org.meshtastic.sdk.firmwareupdate.d
 import org.meshtastic.sdk.firmwareupdate.e
 import org.meshtastic.sdk.firmwareupdate.i
 import org.meshtastic.sdk.firmwareupdate.isAtAny
+import org.meshtastic.sdk.firmwareupdate.isBootloaderOf
 import org.meshtastic.sdk.firmwareupdate.link.FirmwareLink
 import org.meshtastic.sdk.firmwareupdate.link.LinkConnection
 import org.meshtastic.sdk.firmwareupdate.link.LinkPeripheral
 import org.meshtastic.sdk.firmwareupdate.link.LinkService
 import org.meshtastic.sdk.firmwareupdate.link.LinkState
 import org.meshtastic.sdk.firmwareupdate.link.LinkWriteType
+import org.meshtastic.sdk.firmwareupdate.link.normalizeAddress
 import org.meshtastic.sdk.firmwareupdate.otaCatching
 import org.meshtastic.sdk.firmwareupdate.redacted
-import org.meshtastic.sdk.firmwareupdate.scanForBleDevice
+import org.meshtastic.sdk.firmwareupdate.scanForCandidates
 import org.meshtastic.sdk.firmwareupdate.updateModeAddresses
 import org.meshtastic.sdk.firmwareupdate.w
 import kotlin.uuid.Uuid
@@ -52,6 +55,7 @@ internal class DfuControlPointSession(
     private val ids: DfuProtocolIds,
     private val timings: FirmwareUpdateTimings,
     private val log: LogSink,
+    private val locator: DfuLocator? = null,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     val connection: LinkConnection = link.open(scope, ids.connectionTag)
@@ -59,6 +63,7 @@ internal class DfuControlPointSession(
     /** True once a [connect] scan found the device in DFU mode, even if that connect then failed or was cancelled. */
     var deviceFound = false
         private set
+    private val usableAddresses = mutableSetOf<String>()
 
     /** Connects to the device in DFU mode and subscribes to the Control Point; see [connectToDfuControlPoint]. */
     suspend fun connect(
@@ -72,7 +77,12 @@ internal class DfuControlPointSession(
         serviceUuid = ids.serviceUuid,
         controlPoint = ids.controlPoint,
         logScope = scope,
-        scan = { predicate -> scan(predicate)?.also { deviceFound = true } },
+        locator = locator,
+        scan = { scanCandidates(address) },
+        onCandidate = { candidate, usable ->
+            if (usable) usableAddresses += candidate else usableAddresses -= candidate
+            deviceFound = usableAddresses.isNotEmpty()
+        },
         onNotification = onNotification,
         notFoundHint = notFoundHint,
         timings = timings.dfu,
@@ -92,14 +102,18 @@ internal class DfuControlPointSession(
         scope.cancel()
     }
 
-    private suspend fun scan(predicate: (LinkPeripheral) -> Boolean): LinkPeripheral? = scanForBleDevice(
-        link = link,
-        log = log,
-        tag = ids.logTag,
-        serviceUuid = ids.serviceUuid,
-        timings = timings.scan,
-        predicate = predicate,
-    )
+    private suspend fun scanCandidates(target: String): List<LinkPeripheral> {
+        val addresses = updateModeAddresses(target)
+        return scanForCandidates(
+            link = link,
+            log = log,
+            tag = ids.logTag,
+            serviceUuid = ids.serviceUuid,
+            timings = timings.scan,
+            accept = { it.isAtAny(addresses) },
+            preferred = { it.isBootloaderOf(target) },
+        )
+    }
 }
 
 /**
@@ -114,13 +128,18 @@ internal class DfuProtocolIds(
 )
 
 /**
- * Finds the DFU-mode device at [address] or MAC+1 with [scan], connects, and subscribes to [controlPoint] in
- * [serviceUuid], forwarding each notification to [onNotification]. [ready] runs in the same profile once the
- * subscription has settled. Throws [DfuException.ConnectionFailed] when the device is not found or will not connect.
+ * Finds the bootloader of the radio at [address] and connects to it, subscribing to [controlPoint] in [serviceUuid] and
+ * forwarding each notification to [onNotification]. [ready] runs in the same profile once the subscription has settled,
+ * and is where a protocol checks that the device really is its bootloader.
+ *
+ * The peripheral detection resolved ([locator]) is tried first; otherwise, or once it fails, each candidate [scan]
+ * returns is tried in rank order. A candidate that [ready] rejects as [LegacyDfuException.UnsupportedBootloader] is the
+ * radio's application, and is recorded on [locator] and skipped. Throws [DfuException.ConnectionFailed] when no
+ * candidate is found, or the last candidate's failure when none connects.
  *
  * @param notFoundHint Appended to the not-found error, for protocol-specific advice.
  */
-@Suppress("LongParameterList")
+@Suppress("LongParameterList", "LongMethod")
 private suspend fun LinkConnection.connectToDfuControlPoint(
     log: LogSink,
     address: String,
@@ -128,24 +147,69 @@ private suspend fun LinkConnection.connectToDfuControlPoint(
     serviceUuid: Uuid,
     controlPoint: Uuid,
     logScope: CoroutineScope,
-    scan: suspend (predicate: (LinkPeripheral) -> Boolean) -> LinkPeripheral?,
+    locator: DfuLocator?,
+    scan: suspend () -> List<LinkPeripheral>,
+    onCandidate: (address: String, usable: Boolean) -> Unit,
     onNotification: (ByteArray) -> Unit,
     notFoundHint: String = "",
     timings: DfuTransportTimings = DfuTransportTimings(),
     ready: suspend CoroutineScope.(LinkService) -> Unit = {},
 ): LinkPeripheral {
-    val targetAddresses = updateModeAddresses(address)
-    val shown = targetAddresses.map { it.redacted() }
-    log.i(TAG) { "$tag: Scanning for DFU mode device at $shown..." }
-    val device =
-        scan { it.isAtAny(targetAddresses) }
-            ?: throw DfuException.ConnectionFailed(
-                "DFU mode device not found (tried $shown).$notFoundHint",
-                deviceFound = false,
-            )
-
-    log.i(TAG) { "$tag: Found DFU mode device at ${device.address.redacted()}, connecting..." }
+    val shown = updateModeAddresses(address).map { it.redacted() }
     connectionState.onEach { log.d(TAG) { "$tag: Connection state → $it" } }.launchIn(logScope)
+    val queue = ArrayDeque<LinkPeripheral>()
+    locator?.peripheralFor(serviceUuid)?.let { queue.add(it) }
+    val tried = mutableSetOf<String>()
+    var scanned = false
+    var failure: Throwable? = null
+    while (true) {
+        if (queue.isEmpty() && !scanned) {
+            scanned = true
+            log.i(TAG) { "$tag: Scanning for DFU mode device at $shown..." }
+            // Candidates an earlier session rejected as the application go last, never missing.
+            queue +=
+                scan().filter { normalizeAddress(it.address) !in tried }.sortedBy { locator?.isRejected(it) == true }
+        }
+        val device = queue.removeFirstOrNull() ?: break
+        tried += normalizeAddress(device.address)
+        // Found even if it then fails to connect or the budget cancels it: the bootloader may simply be busy.
+        if (locator?.isRejected(device) != true) onCandidate(normalizeAddress(device.address), true)
+        log.i(TAG) { "$tag: Connecting to DFU mode device at ${device.address.redacted()}..." }
+        try {
+            connectAndVerify(device, log, tag, serviceUuid, controlPoint, onNotification, timings, ready)
+            locator?.resolved(device, serviceUuid)
+            return device
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            failure = e
+            log.w(TAG, e) { "$tag: ${device.address.redacted()} is not usable as the bootloader" }
+            if (e is LegacyDfuException.UnsupportedBootloader) {
+                locator?.rejectedAsApplication(device)
+                onCandidate(normalizeAddress(device.address), false)
+            }
+            locator?.unresolve(device)
+            otaCatching { disconnect() }
+        }
+    }
+    throw failure
+        ?: DfuException.ConnectionFailed(
+            "DFU mode device not found (tried $shown).$notFoundHint",
+            deviceFound = false,
+        )
+}
+
+@Suppress("LongParameterList")
+private suspend fun LinkConnection.connectAndVerify(
+    device: LinkPeripheral,
+    log: LogSink,
+    tag: String,
+    serviceUuid: Uuid,
+    controlPoint: Uuid,
+    onNotification: (ByteArray) -> Unit,
+    timings: DfuTransportTimings,
+    ready: suspend CoroutineScope.(LinkService) -> Unit,
+) {
     if (connectAndAwait(device, timings.connectTimeout) is LinkState.Disconnected) {
         throw DfuException.ConnectionFailed("Failed to connect to DFU device ${device.address.redacted()}")
     }
@@ -171,7 +235,39 @@ private suspend fun LinkConnection.connectToDfuControlPoint(
             log.i(TAG) { "$tag: Connected and ready (${device.address.redacted()})" }
         }
     }
-    return device
+}
+
+/**
+ * The bootloader one run resolved, shared by detection, every upload session and a swap wait, so none of them scans
+ * for it again unless a connect to it fails. [rejected] holds the addresses a session found to be the radio's
+ * application.
+ */
+internal class DfuLocator {
+    var peripheral: LinkPeripheral? = null
+        private set
+    private var serviceUuid: Uuid? = null
+    private val rejected = mutableSetOf<String>()
+
+    /** A device was found to be the radio's own application, not a bootloader. */
+    var applicationSeen = false
+
+    fun peripheralFor(service: Uuid): LinkPeripheral? = peripheral?.takeIf { serviceUuid == service }
+
+    fun resolved(device: LinkPeripheral, service: Uuid) {
+        peripheral = device
+        serviceUuid = service
+    }
+
+    fun unresolve(device: LinkPeripheral) {
+        if (peripheral?.address == device.address) peripheral = null
+    }
+
+    fun rejectedAsApplication(device: LinkPeripheral) {
+        rejected += normalizeAddress(device.address)
+        applicationSeen = true
+    }
+
+    fun isRejected(device: LinkPeripheral): Boolean = normalizeAddress(device.address) in rejected
 }
 
 /**

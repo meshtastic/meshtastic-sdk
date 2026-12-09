@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okio.ByteString
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.sdk.LogSink
@@ -58,6 +59,8 @@ class NordicUpdaterTest {
         scan = BleScanTimings(retryCount = 1, retryDelay = Duration.ZERO, timeout = 1.seconds),
         dfu = DfuTransportTimings(triggerConnectAttempts = 2, triggerConnectRetryDelay = Duration.ZERO),
         secureDfu = SecureDfuTimings(buttonlessResponseTimeout = 100.milliseconds),
+        // A session that reaches START against a bootloader that never answers must give up quickly.
+        legacyDfu = LegacyDfuTimings(startResponseTimeout = 1.seconds),
         dfuSession =
         DfuSessionTimings(
             gattReleaseDelay = Duration.ZERO,
@@ -128,7 +131,9 @@ class NordicUpdaterTest {
         image: FirmwareImage = application,
         mesh: FakeMeshLink = FakeMeshLink(),
         timings: FirmwareUpdateTimings = fastTimings,
-    ): List<UpdateEvent> = runBlocking { updater(link, timings).update(image, target, mesh).toList() }
+    ): List<UpdateEvent> = runBlocking {
+        withTimeout(60.seconds) { updater(link, timings).update(image, target, mesh).toList() }
+    }
 
     private fun List<UpdateEvent>.failure() = filterIsInstance<UpdateEvent.Failed>().single()
 

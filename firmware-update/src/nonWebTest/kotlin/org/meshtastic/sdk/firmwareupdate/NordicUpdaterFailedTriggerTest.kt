@@ -11,12 +11,14 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.sdk.LogSink
 import org.meshtastic.sdk.firmwareupdate.dfu.LEGACY_DFU_VERSION_UUID
@@ -30,6 +32,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
@@ -45,6 +48,8 @@ class NordicUpdaterFailedTriggerTest {
         FirmwareUpdateTimings(
             scan = BleScanTimings(retryCount = 1, retryDelay = Duration.ZERO, timeout = 1.seconds),
             dfu = DfuTransportTimings(triggerConnectAttempts = 2, triggerConnectRetryDelay = Duration.ZERO),
+            // A session that reaches START in these tests gets no answer, so it must give up quickly.
+            legacyDfu = LegacyDfuTimings(startResponseTimeout = 100.milliseconds),
             dfuSession =
             DfuSessionTimings(
                 gattReleaseDelay = Duration.ZERO,
@@ -83,7 +88,8 @@ class NordicUpdaterFailedTriggerTest {
                 }
             }
         val updater = DefaultFirmwareUpdater(link, Dispatchers.Default, Dispatchers.Unconfined, LogSink.Silent, timings)
-        val events: List<UpdateEvent> = runBlocking { updater.update(application, target, FakeMeshLink()).toList() }
+        val events: List<UpdateEvent> =
+            runBlocking { withTimeout(60.seconds) { updater.update(application, target, FakeMeshLink()).toList() } }
         return connection to events
     }
 
@@ -131,11 +137,62 @@ class NordicUpdaterFailedTriggerTest {
         assertTrue(connection.service.writes.isEmpty())
     }
 
-    @Test
-    fun anUnnamedHitAtTheRadiosOwnAddressIsStillABootloaderAfterAnAcceptedTrigger() {
-        // The trigger landed, so the radio left its application and whatever advertises at its address is the loader.
-        val (_, events) = run(FakeLinkPeripheral(target, null), triggerFails = false)
+    private val app = FakeLinkPeripheral(target, "Meshtastic_10f7")
+    private val loaderAtMacPlusOne get() = FakeLinkPeripheral(calculateMacPlusOne(target), "4631_DFU")
 
+    /** The trigger lands; every Legacy scan replays [peripherals] in order. Returns the connection and the events. */
+    private fun runReplaying(
+        vararg peripherals: LinkPeripheral,
+        triggerFails: Boolean = false,
+        revisions: List<Int> = emptyList(),
+    ): Pair<FakeLinkConnection, List<UpdateEvent>> {
+        val connection = FakeLinkConnection().apply { if (triggerFails) failNextN = timings.dfu.triggerConnectAttempts }
+        revisions.forEach { connection.service.enqueueRead(LEGACY_DFU_VERSION_UUID, byteArrayOf(it.toByte(), 0)) }
+        val link =
+            FakeFirmwareLink(connection).also {
+                it.scanHandler = { serviceUuid: Uuid ->
+                    if (serviceUuid == LegacyDfuUuids.SERVICE) peripherals.asFlow() else emptyFlow()
+                }
+            }
+        val updater = DefaultFirmwareUpdater(link, Dispatchers.Default, Dispatchers.Unconfined, LogSink.Silent, timings)
+        return connection to
+            runBlocking { withTimeout(60.seconds) { updater.update(application, target, FakeMeshLink()).toList() } }
+    }
+
+    @Test
+    fun theCachedApplicationEntryReplayedBeforeTheBootloaderIsNotConnectedTo() {
+        // Regression: btleplug replays the cached application entry at the own address before the bootloader's, and
+        // the first match won. The bootloader advertises from MAC+1 as `<board>_DFU` (dfu_transport_ble.c).
+        val (connection, _) = runReplaying(app, loaderAtMacPlusOne, revisions = listOf(8))
+
+        assertEquals(setOf(calculateMacPlusOne(target)), connection.connectedPeripheralAddresses.toSet())
+    }
+
+    @Test
+    fun aStaleBootloaderEntryWhoseRevisionReadsOneIsRejectedAndTheNextCandidateIsTried() {
+        // The application's BLEDfu reports DFU Revision 1 (BLEDfu.cpp); the bootloader's is 8 (dfu_transport_ble.c).
+        val (connection, events) =
+            runReplaying(loaderAtMacPlusOne, FakeLinkPeripheral(target, "4631_DFU"), revisions = listOf(1, 8))
+
+        assertEquals(listOf(calculateMacPlusOne(target), target), connection.connectedPeripheralAddresses.take(2))
+        assertTrue(events.any { it is UpdateEvent.Streaming })
+    }
+
+    @Test
+    fun aRadioWhoseOnlyDfuServiceReportsRevisionOneIsNotInUpdateModeAndNotLeftInItsLoader() {
+        val (_, events) = runReplaying(app, revisions = listOf(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1))
+
+        val failed = events.filterIsInstance<UpdateEvent.Failed>().single()
+        assertTrue(failed.notInUpdateMode)
+        assertFalse(failed.leftInLoader)
+    }
+
+    @Test
+    fun resumingWithTheBootloaderAlreadyUpConnectsToItNotToTheReplayedApplicationEntry() {
+        // No trigger lands: the radio already sits in its bootloader, and the application's cached entry comes first.
+        val (connection, events) = runReplaying(app, loaderAtMacPlusOne, triggerFails = true, revisions = listOf(8))
+
+        assertEquals(setOf(calculateMacPlusOne(target)), connection.connectedPeripheralAddresses.toSet())
         assertTrue(events.any { it is UpdateEvent.Streaming })
     }
 

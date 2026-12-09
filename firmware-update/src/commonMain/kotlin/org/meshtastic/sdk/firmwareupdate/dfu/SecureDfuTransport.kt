@@ -61,6 +61,7 @@ internal class SecureDfuTransport(
     private val log: LogSink,
     timings: FirmwareUpdateTimings = FirmwareUpdateTimings(),
     private val timeSource: TimeSource = TimeSource.Monotonic,
+    locator: DfuLocator? = null,
 ) : DfuUploadTransport {
     private val dfuTimings = timings.dfu
     private val scanTimings = timings.scan
@@ -79,6 +80,7 @@ internal class SecureDfuTransport(
             ),
             timings = timings,
             log = log,
+            locator = locator,
         )
     private val bleConnection = session.connection
 

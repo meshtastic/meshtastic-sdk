@@ -32,6 +32,7 @@ import org.meshtastic.sdk.firmwareupdate.link.LinkPeripheral
 import org.meshtastic.sdk.firmwareupdate.link.LinkService
 import org.meshtastic.sdk.firmwareupdate.link.LinkState
 import org.meshtastic.sdk.firmwareupdate.link.LinkWriteType
+import org.meshtastic.sdk.firmwareupdate.link.normalizeAddress
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration
 import kotlin.uuid.Uuid
@@ -77,15 +78,20 @@ internal class BleOtaTransport(
         val targetAddresses = updateModeAddresses(address)
         log.i(TAG) { "BLE OTA: Will match target OTA device addresses" }
 
-        return scanForBleDevice(
-            link = link,
-            log = log,
-            tag = "BLE OTA",
-            serviceUuid = Esp32OtaUuids.SERVICE,
-            timings = timings.scan,
-        ) {
-            it.isAtAny(targetAddresses)
-        }
+        // A platform can replay the application's cached entry at the radio's own address before the loader's, so
+        // the loader (MAC+1) ranks first; the OTA service the connect then requires turns a cached entry away.
+        val own = normalizeAddress(address)
+        val candidates =
+            scanForCandidates(
+                link = link,
+                log = log,
+                tag = "BLE OTA",
+                serviceUuid = Esp32OtaUuids.SERVICE,
+                timings = timings.scan,
+                accept = { it.isAtAny(targetAddresses) },
+                preferred = { normalizeAddress(it.address) != own },
+            )
+        return candidates.firstOrNull()
     }
 
     @Suppress("MagicNumber", "LongMethod")

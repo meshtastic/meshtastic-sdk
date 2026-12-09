@@ -64,6 +64,35 @@ internal class KableFirmwareLinkScanTest {
     }
 
     @Test
+    fun aScanBlueZRefusesWhileAnotherRunsIsRetryableThenTheNextScanSucceeds() = runTest {
+        // Regression: org.bluez.Error.InProgress surfaced as a bare failure that ended the whole update.
+        var scans = 0
+        val link =
+            KableFirmwareLink(
+                setup = RecordingLinkSetup(),
+                ioDispatcher = UnconfinedTestDispatcher(),
+                log = LogSink.Silent,
+                withScanQuota = { scan -> scan() },
+                advertisements = {
+                    if (scans++ == 0) {
+                        flow {
+                            throw IllegalStateException("org.bluez.Error.InProgress: Operation already in progress")
+                        }
+                    } else {
+                        flowOf(KableScanResult("AA:BB:CC:DD:EE:FF", "AdaDFU", null))
+                    }
+                },
+                newPeripheral = { _, _, _ -> error("not connecting") },
+            )
+
+        val failure = assertFailsWith<FirmwareScanStartException> { link.scan(serviceUuid, 1.seconds).toList() }
+
+        assertEquals("ScanningTooFrequently", failure.reason)
+        assertEquals(1.seconds, failure.retryAfter)
+        assertEquals("AA:BB:CC:DD:EE:FF", link.scan(serviceUuid, 1.seconds).first().address)
+    }
+
+    @Test
     fun scanCollectsAdvertisementsInsideOneScanQuota() = runTest {
         val events = mutableListOf<String>()
         val link =

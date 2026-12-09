@@ -38,6 +38,10 @@ internal interface LinkPeripheral {
     val address: String
 
     val name: String?
+
+    /** The signal strength the scan saw, or [Int.MIN_VALUE] when the platform reported none (a replayed cache entry). */
+    val rssi: Int
+        get() = Int.MIN_VALUE
 }
 
 /** One BLE link to a device. */
