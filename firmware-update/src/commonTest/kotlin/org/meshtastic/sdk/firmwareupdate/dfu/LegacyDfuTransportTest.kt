@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.meshtastic.sdk.LogSink
 import org.meshtastic.sdk.firmwareupdate.link.FakeFirmwareLink
 import org.meshtastic.sdk.firmwareupdate.link.FakeLinkConnection
@@ -45,6 +46,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -470,7 +472,8 @@ internal class LegacyDfuTransportTest {
         val transport = LegacyDfuTransport(link, address, Dispatchers.Unconfined, profile, image, log = LogSink.Silent)
 
         scanLink.emitDevice(FakeLinkPeripheral(dfuAddress))
-        transport.connectToDfuMode().getOrThrow()
+        // Bounded so a scan that never matches the bootloader's address fails the test instead of hanging it.
+        withTimeout(10.seconds) { transport.connectToDfuMode().getOrThrow() }
         return TestEnv(transport, autoService, fakeConnection)
     }
 
