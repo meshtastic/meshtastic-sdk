@@ -337,7 +337,6 @@ internal class SecureDfuTransport(
         throw lastError ?: DfuException.TransferFailed("Object transfer failed after $attempts attempts")
     }
 
-    @Suppress("CyclomaticComplexMethod", "LongMethod", "NestedBlockDepth")
     private suspend fun transferObject(objectType: Byte, data: ByteArray, onProgress: (suspend (Float) -> Unit)?) {
         val selectResult = sendSelect(objectType)
         val maxObjectSize = selectResult.maxSize.takeIf { it > 0 } ?: DEFAULT_MAX_OBJECT_SIZE
@@ -362,12 +361,9 @@ internal class SecureDfuTransport(
                 } else if (pendingBytes == 0 && executedBytes > 0) {
                     // Offset is at an object boundary — last complete object may not be executed yet.
                     log.i(TAG) { "DFU: Resuming at object boundary $executedBytes, executing last object..." }
-                    try {
-                        sendExecute()
-                    } catch (e: DfuException.ProtocolError) {
-                        if (e.resultCode != DfuResultCode.OPERATION_NOT_PERMITTED) throw e
-                        log.d(TAG) { "DFU: Execute returned OPERATION_NOT_PERMITTED (already executed), continuing..." }
-                    }
+                    executeResumedObject()
+                    offset = executedBytes
+                    isFirstChunk = false
                     offset = executedBytes
                     isFirstChunk = false
                 } else if (pendingBytes > 0) {
@@ -409,52 +405,89 @@ internal class SecureDfuTransport(
                 log.w(TAG) {
                     "DFU: $bytesLost bytes lost in BLE stack (sent to $objectEnd, device at ${checksumResult.offset})"
                 }
-                // Verify CRC up to the device's offset is valid
-                val partialCrc = DfuCrc32.calculate(data, length = checksumResult.offset)
-                if (checksumResult.crc32 != partialCrc) {
-                    throw DfuException.ChecksumMismatch(expected = partialCrc, actual = checksumResult.crc32)
-                }
-                // Tighten PRN to maximum flow control and resend the lost portion
-                currentPrnInterval = 1
-                log.i(TAG) { "DFU: Forcing PRN=1 and resending from offset ${checksumResult.offset}" }
-                writePackets(data, checksumResult.offset, objectEnd, currentPrnInterval)
-
-                val recheckResult = sendCalculateChecksum()
-                if (recheckResult.offset != objectEnd || recheckResult.crc32 != expectedCrc) {
-                    val expectedHex = expectedCrc.toUInt().toString(16)
-                    val actualHex = recheckResult.crc32.toUInt().toString(16)
-                    throw DfuException.TransferFailed(
-                        "Recovery failed after bytes-lost: " +
-                            "expected offset=$objectEnd crc=0x$expectedHex, " +
-                            "got offset=${recheckResult.offset} crc=0x$actualHex",
-                    )
-                }
-                log.i(TAG) { "DFU: Recovery successful, continuing with PRN=1" }
-            } else if (checksumResult.offset != objectEnd) {
-                throw DfuException.TransferFailed(
-                    "Offset mismatch after object: expected $objectEnd, got ${checksumResult.offset}",
-                )
-            } else if (checksumResult.crc32 != expectedCrc) {
-                throw DfuException.ChecksumMismatch(expected = expectedCrc, actual = checksumResult.crc32)
+                currentPrnInterval = recoverLostBytes(data, objectEnd, checksumResult, expectedCrc)
+            } else {
+                objectChecksumFailure(checksumResult, objectEnd, expectedCrc)?.let { throw it }
             }
 
-            // Execute with retry for INVALID_OBJECT — the SoftDevice may still be erasing flash.
-            try {
-                sendExecute()
-            } catch (e: DfuException.ProtocolError) {
-                if (e.resultCode == DfuResultCode.INVALID_OBJECT && offset + objectSize >= totalBytes) {
-                    log.w(TAG) { "DFU: Execute returned INVALID_OBJECT on final object, retrying once..." }
-                    delay(secureTimings.retryDelay)
-                    sendExecute()
-                } else {
-                    throw e
-                }
-            }
+            executeObject(isFinal = offset + objectSize >= totalBytes)
 
             offset = objectEnd
             onProgress?.invoke(offset.toFloat() / totalBytes)
             log.d(TAG) { "DFU: Object complete. Progress: $offset/$totalBytes" }
         }
+    }
+
+    /** Executes the last complete object of a resumed transfer; the device may already have executed it. */
+    private suspend fun executeResumedObject() {
+        try {
+            sendExecute()
+        } catch (e: DfuException.ProtocolError) {
+            if (e.resultCode != DfuResultCode.OPERATION_NOT_PERMITTED) throw e
+            log.d(TAG) { "DFU: Execute returned OPERATION_NOT_PERMITTED (already executed), continuing..." }
+        }
+    }
+
+    /** Execute with retry for INVALID_OBJECT on the final object: the SoftDevice may still be erasing flash. */
+    private suspend fun executeObject(isFinal: Boolean) {
+        try {
+            sendExecute()
+        } catch (e: DfuException.ProtocolError) {
+            if (e.resultCode == DfuResultCode.INVALID_OBJECT && isFinal) {
+                log.w(TAG) { "DFU: Execute returned INVALID_OBJECT on final object, retrying once..." }
+                delay(secureTimings.retryDelay)
+                sendExecute()
+            } else {
+                throw e
+            }
+        }
+    }
+
+    /** What is wrong with a checksum that reports every sent byte, or null when it matches. */
+    private fun objectChecksumFailure(
+        checksumResult: DfuResponse.ChecksumResult,
+        objectEnd: Int,
+        expectedCrc: Int,
+    ): Exception? = when {
+        checksumResult.offset != objectEnd ->
+            DfuException.TransferFailed(
+                "Offset mismatch after object: expected $objectEnd, got ${checksumResult.offset}",
+            )
+
+        checksumResult.crc32 != expectedCrc ->
+            DfuException.ChecksumMismatch(expected = expectedCrc, actual = checksumResult.crc32)
+
+        else -> null
+    }
+
+    /** Resends what the BLE stack lost, with PRN tightened to 1; returns that PRN interval. */
+    private suspend fun recoverLostBytes(
+        data: ByteArray,
+        objectEnd: Int,
+        checksumResult: DfuResponse.ChecksumResult,
+        expectedCrc: Int,
+    ): Int {
+        // Verify CRC up to the device's offset is valid
+        val partialCrc = DfuCrc32.calculate(data, length = checksumResult.offset)
+        if (checksumResult.crc32 != partialCrc) {
+            throw DfuException.ChecksumMismatch(expected = partialCrc, actual = checksumResult.crc32)
+        }
+        // Tighten PRN to maximum flow control and resend the lost portion
+        log.i(TAG) { "DFU: Forcing PRN=1 and resending from offset ${checksumResult.offset}" }
+        writePackets(data, checksumResult.offset, objectEnd, PRN_TIGHTENED)
+
+        val recheckResult = sendCalculateChecksum()
+        if (recheckResult.offset != objectEnd || recheckResult.crc32 != expectedCrc) {
+            val expectedHex = expectedCrc.toUInt().toString(16)
+            val actualHex = recheckResult.crc32.toUInt().toString(16)
+            throw DfuException.TransferFailed(
+                "Recovery failed after bytes-lost: " +
+                    "expected offset=$objectEnd crc=0x$expectedHex, " +
+                    "got offset=${recheckResult.offset} crc=0x$actualHex",
+            )
+        }
+        log.i(TAG) { "DFU: Recovery successful, continuing with PRN=1" }
+        return PRN_TIGHTENED
     }
 
     // ---------------------------------------------------------------------------
@@ -565,22 +598,26 @@ internal class SecureDfuTransport(
     }
 
     private fun DfuResponse.requireSuccess(expectedOpcode: Byte) {
-        when (this) {
-            is DfuResponse.Success ->
-                if (opcode != expectedOpcode) {
-                    throw DfuException.TransferFailed(
-                        "Response opcode mismatch: expected 0x${expectedOpcode.toUByte().toString(16)}, " +
-                            "got 0x${opcode.toUByte().toString(16)}",
+        val failure: Exception? =
+            when (this) {
+                is DfuResponse.Success ->
+                    if (opcode != expectedOpcode) {
+                        DfuException.TransferFailed(
+                            "Response opcode mismatch: expected 0x${expectedOpcode.toUByte().toString(16)}, " +
+                                "got 0x${opcode.toUByte().toString(16)}",
+                        )
+                    } else {
+                        null
+                    }
+
+                is DfuResponse.Failure -> DfuException.ProtocolError(opcode, resultCode, extendedError)
+
+                else ->
+                    DfuException.TransferFailed(
+                        "Unexpected response for opcode 0x${expectedOpcode.toUByte().toString(16)}: $this",
                     )
-                }
-
-            is DfuResponse.Failure -> throw DfuException.ProtocolError(opcode, resultCode, extendedError)
-
-            else ->
-                throw DfuException.TransferFailed(
-                    "Unexpected response for opcode 0x${expectedOpcode.toUByte().toString(16)}: $this",
-                )
-        }
+            }
+        if (failure != null) throw failure
     }
 
     // ---------------------------------------------------------------------------
@@ -596,6 +633,7 @@ internal class SecureDfuTransport(
          * validation. 0 = disabled.
          */
         private const val PRN_INTERVAL = 10
+        private const val PRN_TIGHTENED = 1
 
         private const val DEFAULT_MAX_OBJECT_SIZE = 4096
     }

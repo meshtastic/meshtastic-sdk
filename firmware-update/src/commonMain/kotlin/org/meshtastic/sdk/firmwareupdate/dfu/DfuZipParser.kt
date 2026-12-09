@@ -82,9 +82,9 @@ internal fun parseBootloaderDfuZipEntries(entries: Map<String, ByteArray>): DfuZ
     if (content.imageCount > 1) {
         throw DfuException.InvalidPackage("Bootloader package must carry only 'softdevice_bootloader'")
     }
-    val sdSize = entry.sdSize
-    val blSize = entry.blSize
-    if (sdSize == null || blSize == null || sdSize <= 0 || blSize <= 0) {
+    val sdSize = entry.sdSize?.takeIf { it > 0 }
+    val blSize = entry.blSize?.takeIf { it > 0 }
+    if (sdSize == null || blSize == null) {
         throw DfuException.InvalidPackage("'softdevice_bootloader' needs positive sd_size and bl_size")
     }
     val initPacket =

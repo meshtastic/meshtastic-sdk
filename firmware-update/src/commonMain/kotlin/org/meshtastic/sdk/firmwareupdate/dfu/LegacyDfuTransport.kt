@@ -21,6 +21,7 @@ import org.meshtastic.sdk.firmwareupdate.d
 import org.meshtastic.sdk.firmwareupdate.i
 import org.meshtastic.sdk.firmwareupdate.link.FirmwareLink
 import org.meshtastic.sdk.firmwareupdate.link.LinkFailureKind
+import org.meshtastic.sdk.firmwareupdate.link.LinkService
 import org.meshtastic.sdk.firmwareupdate.link.LinkState
 import org.meshtastic.sdk.firmwareupdate.link.LinkWriteType
 import org.meshtastic.sdk.firmwareupdate.otaCatching
@@ -378,37 +379,13 @@ internal constructor(
                     // confirmed one — the authoritative checkpoint is the PRN-confirmed offset (streamLastPrnOffset).
                     val chunk = firmware.copyOfRange(streamOffset, end)
                     streamOffset = end
-                    try {
-                        service.write(packetChar, chunk, LinkWriteType.WITHOUT_RESPONSE)
-                    } catch (e: CancellationException) {
-                        log.w(TAG, e) {
-                            "Legacy DFU: Write CANCELLED at offset $streamOffset/${firmware.size} cause=${e.cause}"
-                        }
-                        throw e
-                    } catch (e: Exception) {
-                        if (linkLossState(e) == null) {
-                            log.w(TAG, e) {
-                                "Legacy DFU: Write FAILED for chunk ending at host in-flight offset $streamOffset/" +
-                                    "${firmware.size}: ${e.message}"
-                            }
-                        }
-                        throw e
-                    }
+                    writeStreamChunk(service, packetChar, chunk, firmware.size)
                     packetsSincePrn++
 
                     if (packetsSincePrn >= prnInterval && streamOffset < firmware.size) {
                         val awaitMark = TimeSource.Monotonic.markNow()
                         log.d(TAG) { "Legacy DFU: Awaiting PRN at offset $streamOffset" }
-                        val receipt =
-                            try {
-                                awaitPacketReceiptDuringStream()
-                            } catch (e: CancellationException) {
-                                log.w(TAG, e) {
-                                    "Legacy DFU: awaitPacketReceiptDuringStream CANCELLED at offset $streamOffset " +
-                                        "cause=${e.cause}"
-                                }
-                                throw e
-                            }
+                        val receipt = awaitReceiptLogged()
                         val latencyMs = awaitMark.elapsedNow().inWholeMilliseconds
                         if (latencyMs >= PRN_LATENCY_WARN_THRESHOLD_MS) {
                             log.w(TAG) {
@@ -434,6 +411,37 @@ internal constructor(
             log.d(TAG) { "Legacy DFU: Streamed $streamOffset/${firmware.size} bytes (lastPRN=$streamLastPrnOffset)" }
         }
     }
+
+    @Suppress("SuspendFunSwallowedCancellation") // the cancellation is logged, then rethrown
+    private suspend fun writeStreamChunk(service: LinkService, packetChar: Uuid, chunk: ByteArray, total: Int) {
+        try {
+            service.write(packetChar, chunk, LinkWriteType.WITHOUT_RESPONSE)
+        } catch (e: CancellationException) {
+            log.w(TAG, e) {
+                "Legacy DFU: Write CANCELLED at offset $streamOffset/$total cause=${e.cause}"
+            }
+            throw e
+        } catch (e: Exception) {
+            if (linkLossState(e) == null) {
+                log.w(TAG, e) {
+                    "Legacy DFU: Write FAILED for chunk ending at host in-flight offset " +
+                        "$streamOffset/$total: ${e.message}"
+                }
+            }
+            throw e
+        }
+    }
+
+    @Suppress("SuspendFunSwallowedCancellation") // the cancellation is logged, then rethrown
+    private suspend fun awaitReceiptLogged(): LegacyDfuResponse.PacketReceipt =
+        try {
+            awaitPacketReceiptDuringStream()
+        } catch (e: CancellationException) {
+            log.w(TAG, e) {
+                "Legacy DFU: awaitPacketReceiptDuringStream CANCELLED at offset $streamOffset cause=${e.cause}"
+            }
+            throw e
+        }
 
     /** Disconnected when the link is gone: the state says so, or [error] is a link loss it has not caught up with. */
     private fun linkLossState(error: Throwable): LinkState.Disconnected? =
@@ -598,24 +606,31 @@ internal constructor(
     }
 
     private fun requireSuccess(expectedOpcode: Byte, response: LegacyDfuResponse) {
-        when (response) {
-            is LegacyDfuResponse.Success ->
-                if (response.requestOpcode != expectedOpcode) {
-                    throw DfuException.TransferFailed(
-                        "Legacy DFU response opcode mismatch: expected " +
-                            "0x${expectedOpcode.toHexString()}, " +
-                            "got 0x${response.requestOpcode.toHexString()}",
-                    )
-                }
+        val failure: Exception? =
+            when (response) {
+                is LegacyDfuResponse.Success ->
+                    if (response.requestOpcode != expectedOpcode) {
+                        DfuException.TransferFailed(
+                            "Legacy DFU response opcode mismatch: expected " +
+                                "0x${expectedOpcode.toHexString()}, " +
+                                "got 0x${response.requestOpcode.toHexString()}",
+                        )
+                    } else {
+                        null
+                    }
 
-            is LegacyDfuResponse.Failure ->
-                throw LegacyDfuException.ProtocolError(response.requestOpcode, response.status)
-
-            else ->
-                throw DfuException.TransferFailed(
-                    "Unexpected Legacy DFU response for opcode 0x${expectedOpcode.toUByte().toString(16)}: $response",
+                is LegacyDfuResponse.Failure -> LegacyDfuException.ProtocolError(
+                    response.requestOpcode,
+                    response.status,
                 )
-        }
+
+                else ->
+                    DfuException.TransferFailed(
+                        "Unexpected Legacy DFU response for opcode " +
+                            "0x${expectedOpcode.toUByte().toString(16)}: $response",
+                    )
+            }
+        if (failure != null) throw failure
     }
 
     // ---------------------------------------------------------------------------
