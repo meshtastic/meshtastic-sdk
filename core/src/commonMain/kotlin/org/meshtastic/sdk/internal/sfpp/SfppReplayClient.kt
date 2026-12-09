@@ -17,11 +17,11 @@ internal class SfppRecovered(
     val channelIndex: Int,
     val data: Data,
     val text: String,
-    /** Some copy's archive attested `origin_verified` by signing or PKI-encrypting frame 0. */
+    /** Some copy of this [text] had its archive attest `origin_verified` by signing or PKI-encrypting frame 0. */
     val senderVerified: Boolean,
     /** [placedAtMs] comes from a signed or PKI-encrypted frame 0. */
     val timeAttested: Boolean,
-    /** Where the message belongs: the best copy's receipt time minus its `heard_ago_s`. */
+    /** Where the message belongs: the best copy's frame 0 receipt time minus its `heard_ago_s`. */
     val placedAtMs: Long,
 )
 
@@ -35,19 +35,21 @@ internal class SfppRecovered(
  * Placement is receipt time minus `heard_ago_s`, so one archive repeating itself later is no change,
  * and an unattested copy never moves a placement an attested one made. Each result carries the
  * merged best trust and placement, so the latest result for a message supersedes earlier ones.
+ * Trust merges only between copies with the same text: a copy with other text for the same sender
+ * and id replaces the held message when its own trust is higher, and is dropped otherwise.
  */
 internal class SfppReplayClient(
     private val assembler: SfppFrameAssembler = SfppFrameAssembler(),
     private val heldLimit: Int = HELD_LIMIT,
 ) {
-    private class Held(val trust: Int, val placedAtMs: Long) {
+    private class Held(val trust: Int, val placedAtMs: Long, val text: String?) {
         val timeAttested: Boolean get() = trust and TIME_ATTESTED != 0
     }
 
     private val held = LinkedHashMap<Long, Held>()
 
     /** Records a message held live (received or sent) so no replay of it is recovered. */
-    fun markSeen(from: Int, id: Int) = remember(key(from, id), Held(LIVE, 0))
+    fun markSeen(from: Int, id: Int) = remember(key(from, id), Held(LIVE, 0, null))
 
     fun onFrame(
         frame: SfppFrame,
@@ -61,37 +63,42 @@ internal class SfppReplayClient(
         val messageKey = key(replay.from, replay.id)
         val prior = held[messageKey]
         if (prior?.trust == LIVE) return null
-        val trust = when {
-            !replay.envelopeAttested -> 0
-            replay.originVerified -> TIME_ATTESTED or SENDER_VERIFIED
-            else -> TIME_ATTESTED
-        }
-        val placedAtMs = nowMs - replay.heardAgoS * MS_PER_SECOND
-        val placement = when {
-            prior == null -> placedAtMs
-
-            // An attested time replaces an unattested one wherever it lands; the reverse never happens.
-            replay.envelopeAttested != prior.timeAttested ->
-                if (replay.envelopeAttested) placedAtMs else prior.placedAtMs
-
-            placedAtMs < prior.placedAtMs - PLACEMENT_SLACK_MS -> placedAtMs
-
-            else -> prior.placedAtMs
-        }
-        val merged = trust or (prior?.trust ?: 0)
-        if (prior != null && merged == prior.trust && placement == prior.placedAtMs) return null
         val primary = channels.firstOrNull { it.role == Channel.Role.PRIMARY } ?: return null
         val data = decryptText(replay, primary) ?: return null
-        remember(messageKey, Held(merged, placement))
+        val text = data.payload.utf8()
+        val trust = trustOf(replay)
+        // Re-encoded copies keep their text, so text, not ciphertext, says whether two copies are one message.
+        val same = prior?.takeIf { it.text == text }
+        if (prior != null && same == null && trust <= prior.trust) return null
+        val placedAtMs = replay.envelopeAtMs - replay.heardAgoS * MS_PER_SECOND
+        val placement = if (same == null) placedAtMs else place(replay.envelopeAttested, placedAtMs, same)
+        val merged = trust or (same?.trust ?: 0)
+        if (same != null && merged == same.trust && placement == same.placedAtMs) return null
+        remember(messageKey, Held(merged, placement, text))
         return SfppRecovered(
             replay = replay,
             channelIndex = primary.index,
             data = data,
-            text = data.payload.utf8(),
+            text = text,
             senderVerified = merged and SENDER_VERIFIED != 0,
             timeAttested = merged and TIME_ATTESTED != 0,
             placedAtMs = placement,
         )
+    }
+
+    private fun trustOf(replay: SfppReplay): Int = when {
+        !replay.envelopeAttested -> 0
+        replay.originVerified -> TIME_ATTESTED or SENDER_VERIFIED
+        else -> TIME_ATTESTED
+    }
+
+    private fun place(attested: Boolean, placedAtMs: Long, held: Held): Long = when {
+        // An attested time replaces an unattested one wherever it lands; the reverse never happens.
+        attested != held.timeAttested -> if (attested) placedAtMs else held.placedAtMs
+
+        placedAtMs < held.placedAtMs - PLACEMENT_SLACK_MS -> placedAtMs
+
+        else -> held.placedAtMs
     }
 
     private fun decryptText(replay: SfppReplay, channel: Channel): Data? {

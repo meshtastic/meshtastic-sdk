@@ -2806,7 +2806,7 @@ public final class org/meshtastic/sdk/StoreForwardEvent$SfppLinkProvided : org/m
 }
 
 public final class org/meshtastic/sdk/StoreForwardEvent$SfppMessageRecovered : org/meshtastic/sdk/StoreForwardEvent {
-	public synthetic fun <init> (IIILjava/lang/String;Lorg/meshtastic/proto/Data;IJLkotlin/time/Instant;ZZLkotlin/jvm/internal/BoxingConstructorMarker;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (IIILjava/lang/String;Lorg/meshtastic/proto/Data;IJLkotlin/time/Instant;ZZLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun <init> (Lorg/meshtastic/sdk/NodeId;IILjava/lang/String;Lorg/meshtastic/proto/Data;Lorg/meshtastic/sdk/NodeId;JLkotlin/time/Instant;ZZ)V
 	public final fun component1 ()Lorg/meshtastic/sdk/NodeId;
 	public final fun component1-Unx0hic ()I

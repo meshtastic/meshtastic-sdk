@@ -170,9 +170,10 @@ public sealed interface StoreForwardEvent {
      * heard, signal, hops, position). A message received or sent live this session is never emitted.
      * Another copy of a recovered message is emitted again only when it raises the trust flags or
      * places the message more than two seconds earlier; an unattested copy never moves an attested
-     * placement. Each event carries the best values merged across copies, so for one ([from],
-     * [packetId]) the latest event supersedes earlier ones. Deduplicating against the host's own
-     * store is the host's job.
+     * placement. Each event carries the best values merged across copies with the same text, so for
+     * one ([from], [packetId]) the latest event supersedes earlier ones. A copy with other text merges
+     * nothing and is emitted only when its own trust is higher. Frames one archive sends another are
+     * heard and surfaced too. Deduplicating against the host's own store is the host's job.
      *
      * @property from the original sender
      * @property packetId the original packet id

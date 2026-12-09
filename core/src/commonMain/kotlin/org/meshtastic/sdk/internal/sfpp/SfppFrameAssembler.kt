@@ -23,6 +23,8 @@ internal class SfppReplay(
     val archive: Int,
     /** Frame 0 arrived signed by the archive or PKI-encrypted to us. */
     val envelopeAttested: Boolean,
+    /** When frame 0 arrived, the time [heardAgoS] counts back from. */
+    val envelopeAtMs: Long,
 )
 
 /**
@@ -31,7 +33,8 @@ internal class SfppReplay(
  * Frames are keyed by the first eight bytes of the message hash, so frames of one message from
  * different archives complete each other. A set completes when every index and frame 0's envelope
  * have arrived; it is then verified against the key and discarded whole on a mismatch, never
- * decrypted. Slots are least-recently-used and expire [deadlineMs] after their first frame.
+ * decrypted. Slots are least-recently-used and expire [deadlineMs] after their first frame. A repeated
+ * frame 0 replaces the envelope only when it is better attested, so a weaker copy never displaces one.
  */
 internal class SfppFrameAssembler(
     private val slots: Int = DEFAULT_SLOTS,
@@ -42,6 +45,7 @@ internal class SfppFrameAssembler(
         var envelope: SfppFrame? = null
         var archive: Int = 0
         var attested: Boolean = false
+        var envelopeAtMs: Long = 0
     }
 
     private val open = LinkedHashMap<ByteString, Slot>()
@@ -67,13 +71,14 @@ internal class SfppFrameAssembler(
         }
         // Reinserting keeps the map in least-recently-used order.
         open[key] = slot
-        if (slot.parts[index] != null) return null
-        slot.parts[index] = frame.message
-        if (index == 0) {
-            slot.envelope = frame
-            slot.archive = sender
-            slot.attested = attested
+        if (slot.parts[index] != null) {
+            if (index == 0 && rank(frame, attested) > rank(slot.envelope, slot.attested)) {
+                slot.takeEnvelope(frame, sender, attested, nowMs)
+            }
+            return null
         }
+        slot.parts[index] = frame.message
+        if (index == 0) slot.takeEnvelope(frame, sender, attested, nowMs)
         val envelope = slot.envelope ?: return null
         if (slot.parts.any { it == null }) return null
 
@@ -91,7 +96,23 @@ internal class SfppFrameAssembler(
             originVerified = envelope.originVerified,
             archive = slot.archive,
             envelopeAttested = slot.attested,
+            envelopeAtMs = slot.envelopeAtMs,
         )
+    }
+
+    private fun Slot.takeEnvelope(frame: SfppFrame, sender: Int, attested: Boolean, nowMs: Long) {
+        envelope = frame
+        archive = sender
+        this.attested = attested
+        envelopeAtMs = nowMs
+    }
+
+    // origin_verified counts only on an attested envelope, so attestation ranks first.
+    private fun rank(envelope: SfppFrame?, attested: Boolean): Int = when {
+        envelope == null -> -1
+        !attested -> 0
+        envelope.originVerified -> 2
+        else -> 1
     }
 
     // The frame's index and total packed as `index | total << 8` (a single frame is 0 of 1), or null if invalid.

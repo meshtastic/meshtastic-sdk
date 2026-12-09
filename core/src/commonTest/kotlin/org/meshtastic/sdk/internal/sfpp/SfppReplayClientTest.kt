@@ -106,6 +106,58 @@ class SfppReplayClientTest {
         assertNull(client.copy(1_200_000, 260, attested = true, verified = false))
     }
 
+    // Spec §6.2 counts heard_ago_s back from when the envelope arrived, not from when the set completed.
+    @Test
+    fun placementCountsBackFromFrameZeroNotFromTheLastFrame() {
+        val ct = SfppVector.ctrDefault
+        val client = SfppReplayClient()
+        val head = itemFrame(SfppVector.ctrDefaultHash, ct.copyOfRange(0, 12), packFrame(0, 2), heardAgoS = 60)
+        assertNull(client.onFrame(head, archive, false, primary(byteArrayOf(1)), 100_000))
+        val tail = itemFrame(SfppVector.ctrDefaultHash, ct.copyOfRange(12, ct.size), packFrame(1, 2), envelope = false)
+        assertEquals(
+            40_000L,
+            assertNotNull(client.onFrame(tail, archive, false, primary(byteArrayOf(1)), 130_000)).placedAtMs,
+        )
+    }
+
+    private fun otherText(
+        text: String,
+        attested: Boolean,
+        verified: Boolean,
+        client: SfppReplayClient,
+    ): SfppRecovered? {
+        val data = Data.ADAPTER.encode(
+            Data.Builder().also {
+                it.portnum = PortNum.TEXT_MESSAGE_APP
+                it.payload = text.encodeUtf8()
+            }.build(),
+        )
+        val ct = ChannelCipher.ctr(ChannelCipher.expandKey(byteArrayOf(1)), SfppVector.FROM, SfppVector.ID, data)
+        val hash = SfppHash.compute(ct, -1, SfppVector.FROM, SfppVector.ID)
+        return client.onFrame(
+            itemFrame(hash, ct, originVerified = verified),
+            archive,
+            attested,
+            primary(byteArrayOf(1)),
+            0,
+        )
+    }
+
+    @Test
+    fun senderVerificationNeverCarriesToOtherTextForTheSameMessage() {
+        val client = SfppReplayClient()
+        assertEquals(true, assertNotNull(client.copy(1_000_000, 90, attested = true, verified = true)).senderVerified)
+        // Same sender and id, other text, attested but not verified: it must not inherit the verification.
+        assertNull(otherText("forged", attested = true, verified = false, client = client))
+
+        // A better-attested copy with other text replaces an unattested one, carrying only its own trust.
+        val fresh = SfppReplayClient()
+        assertNotNull(otherText("forged", attested = false, verified = false, client = fresh))
+        val real = assertNotNull(fresh.copy(1_000_000, 90, attested = true, verified = false))
+        assertEquals(SfppVector.TEXT, real.text)
+        assertEquals(false, real.senderVerified)
+    }
+
     @Test
     fun highBitIdsAndHeardAgoSurviveUnsigned() {
         val frame = itemFrame(

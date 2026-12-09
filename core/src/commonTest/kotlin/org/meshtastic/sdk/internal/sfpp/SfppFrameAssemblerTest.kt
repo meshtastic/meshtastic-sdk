@@ -53,6 +53,31 @@ class SfppFrameAssemblerTest {
     }
 
     @Test
+    fun betterAttestedRepeatOfFrameZeroReplacesTheEnvelope() {
+        val parts = slices(12)
+        val upgraded = SfppFrameAssembler()
+        assertNull(upgraded.offer(itemFrame(hash, parts[0], packFrame(0, 2)), archiveA, false, 0))
+        val signed = itemFrame(hash, parts[0], packFrame(0, 2), originVerified = true)
+        assertNull(upgraded.offer(signed, archiveB, true, 1))
+        val replay =
+            assertNotNull(
+                upgraded.offer(itemFrame(hash, parts[1], packFrame(1, 2), envelope = false), archiveA, false, 2),
+            )
+        assertEquals(true, replay.envelopeAttested)
+        assertEquals(true, replay.originVerified)
+        assertEquals(archiveB, replay.archive)
+
+        // An unattested repeat after the signed frame 0 leaves the signed envelope in place.
+        val kept = SfppFrameAssembler()
+        assertNull(kept.offer(signed, archiveB, true, 0))
+        assertNull(kept.offer(itemFrame(hash, parts[0], packFrame(0, 2)), archiveA, false, 1))
+        val keptReplay =
+            assertNotNull(kept.offer(itemFrame(hash, parts[1], packFrame(1, 2), envelope = false), archiveA, false, 2))
+        assertEquals(true, keptReplay.envelopeAttested)
+        assertEquals(archiveB, keptReplay.archive)
+    }
+
+    @Test
     fun invalidFramePositionsAreRejected() {
         val parts = slices(12)
         val assembler = SfppFrameAssembler()
