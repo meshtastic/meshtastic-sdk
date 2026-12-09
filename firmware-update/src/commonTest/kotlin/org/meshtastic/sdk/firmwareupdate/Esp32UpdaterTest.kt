@@ -8,7 +8,9 @@
 package org.meshtastic.sdk.firmwareupdate
 
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -215,7 +217,11 @@ class Esp32UpdaterTest {
         // Regression: a radio that reboots may never ack, so a Timeout is not a refusal.
         val mesh = FakeMeshLink()
         mesh.onRequest = {
-            mesh.publish(BLE_CONFIRMATION)
+            // The timeout comes back first, as when the radio reboots before it acks; the notification follows.
+            launch {
+                delay(1)
+                mesh.publish(BLE_CONFIRMATION)
+            }
             AdminResult.Timeout
         }
         val events = update(mesh, TestEsp32Environment().apply { bleTransport = { FakeOtaTransport("ble") } })
