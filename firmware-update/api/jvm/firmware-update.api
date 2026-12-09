@@ -1,3 +1,8 @@
+public final class org/meshtastic/sdk/firmwareupdate/FirmwareHashesKt {
+	public static final fun firmwareMd5Hex (Lokio/ByteString;)Ljava/lang/String;
+	public static final fun firmwareSha256Hex (Lokio/ByteString;)Ljava/lang/String;
+}
+
 public abstract interface class org/meshtastic/sdk/firmwareupdate/FirmwareImage {
 }
 
@@ -281,7 +286,7 @@ public abstract interface class org/meshtastic/sdk/firmwareupdate/link/kable/Kab
 	public abstract fun configureScanner (Lcom/juul/kable/ScannerBuilder;)V
 	public abstract fun connectionClosed (Lcom/juul/kable/Peripheral;)V
 	public abstract fun connectionOpened (Lcom/juul/kable/Peripheral;Ljava/lang/String;)V
-	public abstract fun scanStartCause-moChb0s (Lorg/meshtastic/sdk/firmwareupdate/link/kable/ScanStartReason;Ljava/lang/Throwable;Lkotlin/time/Duration;)Ljava/lang/Throwable;
+	public abstract fun scanStartCause (Lorg/meshtastic/sdk/firmwareupdate/link/kable/ScanStartReason;Ljava/lang/Throwable;Ljava/lang/Long;)Ljava/lang/Throwable;
 }
 
 public final class org/meshtastic/sdk/firmwareupdate/link/kable/ScanStartReason : java/lang/Enum {

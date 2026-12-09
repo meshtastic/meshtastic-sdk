@@ -105,7 +105,7 @@ internal class RecordingLinkSetup : KableLinkSetup {
         closed += peripheral
     }
 
-    override fun scanStartCause(reason: ScanStartReason, cause: Throwable, retryAfter: Duration?): Throwable =
+    override fun scanStartCause(reason: ScanStartReason, cause: Throwable, retryAfterMillis: Long?): Throwable =
         HostScanFailure(reason, cause)
 
     override fun bluetoothUnsupported(error: IllegalStateException): Throwable? = null

@@ -112,7 +112,7 @@ internal constructor(
         KableLinkConnection(scope, setup, ioDispatcher, log, newPeripheral)
 
     private fun scanStartFailure(reason: ScanStartReason, cause: Throwable, retryAfter: Duration? = null) =
-        setup.scanStartCause(reason, cause, retryAfter).let {
+        setup.scanStartCause(reason, cause, retryAfter?.inWholeMilliseconds).let {
             FirmwareScanStartException(reason.name, retryAfter, it.message, it)
         }
 }

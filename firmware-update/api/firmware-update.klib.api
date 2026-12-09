@@ -319,6 +319,9 @@ final class org.meshtastic.sdk.firmwareupdate/RadioClientMeshLink : org.meshtast
     final suspend fun requestOta(org.meshtastic.proto/AdminMessage.OTAEvent): org.meshtastic.sdk/AdminResult<kotlin/Unit> // org.meshtastic.sdk.firmwareupdate/RadioClientMeshLink.requestOta|requestOta(org.meshtastic.proto.AdminMessage.OTAEvent){}[0]
 }
 
+final fun org.meshtastic.sdk.firmwareupdate/firmwareMd5Hex(okio/ByteString): kotlin/String // org.meshtastic.sdk.firmwareupdate/firmwareMd5Hex|firmwareMd5Hex(okio.ByteString){}[0]
+final fun org.meshtastic.sdk.firmwareupdate/firmwareSha256Hex(okio/ByteString): kotlin/String // org.meshtastic.sdk.firmwareupdate/firmwareSha256Hex|firmwareSha256Hex(okio.ByteString){}[0]
+
 // Targets: [ios]
 final enum class org.meshtastic.sdk.firmwareupdate.link.kable/ScanStartReason : kotlin/Enum<org.meshtastic.sdk.firmwareupdate.link.kable/ScanStartReason> { // org.meshtastic.sdk.firmwareupdate.link.kable/ScanStartReason|null[0]
     enum entry ApplicationRegistrationFailed // org.meshtastic.sdk.firmwareupdate.link.kable/ScanStartReason.ApplicationRegistrationFailed|null[0]
@@ -341,7 +344,7 @@ abstract interface org.meshtastic.sdk.firmwareupdate.link.kable/KableLinkSetup {
     abstract fun configureScanner(com.juul.kable/ScannerBuilder) // org.meshtastic.sdk.firmwareupdate.link.kable/KableLinkSetup.configureScanner|configureScanner(com.juul.kable.ScannerBuilder){}[0]
     abstract fun connectionClosed(com.juul.kable/Peripheral) // org.meshtastic.sdk.firmwareupdate.link.kable/KableLinkSetup.connectionClosed|connectionClosed(com.juul.kable.Peripheral){}[0]
     abstract fun connectionOpened(com.juul.kable/Peripheral, kotlin/String) // org.meshtastic.sdk.firmwareupdate.link.kable/KableLinkSetup.connectionOpened|connectionOpened(com.juul.kable.Peripheral;kotlin.String){}[0]
-    abstract fun scanStartCause(org.meshtastic.sdk.firmwareupdate.link.kable/ScanStartReason, kotlin/Throwable, kotlin.time/Duration?): kotlin/Throwable // org.meshtastic.sdk.firmwareupdate.link.kable/KableLinkSetup.scanStartCause|scanStartCause(org.meshtastic.sdk.firmwareupdate.link.kable.ScanStartReason;kotlin.Throwable;kotlin.time.Duration?){}[0]
+    abstract fun scanStartCause(org.meshtastic.sdk.firmwareupdate.link.kable/ScanStartReason, kotlin/Throwable, kotlin/Long?): kotlin/Throwable // org.meshtastic.sdk.firmwareupdate.link.kable/KableLinkSetup.scanStartCause|scanStartCause(org.meshtastic.sdk.firmwareupdate.link.kable.ScanStartReason;kotlin.Throwable;kotlin.Long?){}[0]
 }
 
 // Targets: [ios]

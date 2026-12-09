@@ -36,8 +36,10 @@ public interface KableLinkSetup {
     /**
      * The failure to carry as the cause of the scan-start failure the update reports for a scan that could not start.
      * A host returns its own typed exception wrapping [cause], so its error reporting recognizes the failure.
+     * [retryAfterMillis] is how long the platform asks to wait before scanning again, or null when it gave no time; it
+     * is a plain `Long` so the function keeps its name on the JVM, where a `Duration` parameter is name-mangled.
      */
-    public fun scanStartCause(reason: ScanStartReason, cause: Throwable, retryAfter: Duration?): Throwable
+    public fun scanStartCause(reason: ScanStartReason, cause: Throwable, retryAfterMillis: Long?): Throwable
 
     /** [error] as the host's "this device has no Bluetooth LE" failure, or `null` when the host has no such type. */
     public fun bluetoothUnsupported(error: IllegalStateException): Throwable?
