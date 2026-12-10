@@ -19,12 +19,12 @@ What each GitHub Actions workflow runs, and the local command for each gate. Too
 
 ## `ci.yml` jobs
 
-Two jobs run in parallel on every merge-queue entry, so one run shows every failure. `CI scope` (`scripts/ci-scope.sh`) skips the macOS job on a pull request that changes only files it never reads (docs, `changelog.d/`, other workflows) and on a push to `main` whose commit it already passed in the merge queue. The step list is in the workflow file.
+Two jobs run in parallel on every merge-queue entry, so one run shows every failure. `CI scope` (meshtastic/.github's `actions/ci-scope`) skips the macOS job on a pull request that changes only files it never reads (docs, `changelog.d/`, other workflows) and on a push to `main` whose commit it already passed in the merge queue. The step list is in the workflow file.
 
 | Job | Purpose |
 |---|---|
 | `Quality gate & Linux tests (JVM/Android/Wasm/JS)` | `./kotlin build`, `scripts/check-worker-jar.sh`, the vendored-plugin check, `scripts/check-architecture.sh`, `./kotlin check lint detekt sqldelight`, JVM tests with Kover coverage one module at a time, Android host and Wasm tests, `scripts/js-test.sh`, and the coverage upload to Codecov |
-| `Build, iOS tests & API check (all KMP targets)` | the iOS simulator tests, `scripts/abi-klibs.sh` and `./kotlin check abi`, which reads every target's klib, Apple ones included, then the iOS sample app for the simulator. It does not run `./kotlin build`, so no job links the native test binaries for the device and x64 targets or the iOS sample's device framework |
+| `Build, iOS tests & API check (all KMP targets)` | the iOS simulator tests, meshtastic/.github's `actions/kotlin-toolchain-abi`, which compiles every target's klib, Apple ones included, and runs `./kotlin check abi` on the eight libraries, then the iOS sample app for the simulator. It does not run `./kotlin build`, so no job links the native test binaries for the device and x64 targets or the iOS sample's device framework |
 
 Protobuf types resolve from the published `org.meshtastic:protobufs` artifact, so no job needs a submodule.
 
@@ -82,7 +82,7 @@ It is a separate workflow because it needs no Toolchain build and finishes in se
 ./kotlin test -p android -p wasmJs             # Android host and Wasm tests
 ./kotlin test -p iosSimulatorArm64             # iOS tests (macOS)
 scripts/js-test.sh                             # JS tests (Node.js on PATH)
-./kotlin check abi                             # public API check (after ./kotlin build or scripts/abi-klibs.sh)
+./kotlin check abi                             # public API check (after ./kotlin build)
 ./kotlin do updateAbi                          # rewrite the api/ dumps (commit when intended)
 ./kotlin do lintFormat                         # formatting, rewrite
 scripts/check-architecture.sh                  # ADR-008, ADR-002 and source layout

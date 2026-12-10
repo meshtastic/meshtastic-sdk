@@ -130,8 +130,8 @@ jobs:
           fail_ci_if_error: false
           token: ${{ secrets.CODECOV_TOKEN }}
 
-  # Decides whether the macOS job runs; scripts/ci-scope.sh has the rules. The merge queue always runs it, and a
-  # failed scope job runs it rather than skip it.
+  # Decides whether the macOS job runs; meshtastic/.github's ci-scope action has the rules. The merge queue always runs
+  # it, and a failed scope job runs it rather than skip it.
   scope:
     name: CI scope
     runs-on: ubuntu-latest
@@ -140,21 +140,16 @@ jobs:
       contents: read
       checks: read
     outputs:
-      macos: ${{ steps.scope.outputs.macos }}
+      macos: ${{ steps.scope.outputs.run }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Decide
         id: scope
-        env:
-          EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          GH_TOKEN: ${{ github.token }}
-          CHECK: Build, iOS tests & API check (all KMP targets)
-        run: |
-          if [ -n "$BASE" ]; then git fetch --quiet --depth=1 origin "$BASE" || true; fi
-          scripts/ci-scope.sh "$EVENT" "$GITHUB_REF" "$BASE" >> "$GITHUB_OUTPUT"
+        uses: meshtastic/.github/actions/ci-scope@cb98a231270047009090fbab2cadc6877ccd7d04 # ci-scope
+        with:
+          checks: Build, iOS tests & API check (all KMP targets)
 
   # Apple tests need macOS, and the ABI check runs here because it reads every target's klib, Apple ones included.
   # It compiles only what those two read; `./kotlin build` would also link each native test binary for the device
@@ -178,11 +173,18 @@ jobs:
           title: "iOS simulator"
           args: -p iosSimulatorArm64
 
-      - name: Compile every target's jars and klibs for the API check
-        run: scripts/abi-klibs.sh
+      # The library template turns the abi plugin on, so every module that applies it is checked.
+      - name: List the libraries
+        id: libraries
+        run: |
+          modules=$(grep -lE '^[[:space:]]*-[[:space:]]*//library\.module-template\.yaml' -- */module.yaml | xargs -n1 dirname | tr '\n' ' ')
+          echo "modules=$modules" >> "$GITHUB_OUTPUT"
 
+      # Compiles every target's jars and klibs, without the native test links a full build adds, then checks them.
       - name: API check
-        run: ./kotlin check abi
+        uses: meshtastic/.github/actions/kotlin-toolchain-abi@cb98a231270047009090fbab2cadc6877ccd7d04 # kotlin-toolchain-abi
+        with:
+          modules: ${{ steps.libraries.outputs.modules }}
 
       - name: iOS sample app (simulator)
         run: ./kotlin build -m parity-ios-app -p iosSimulatorArm64
