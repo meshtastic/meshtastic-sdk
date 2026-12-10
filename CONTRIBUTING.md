@@ -41,14 +41,13 @@ git push --force-with-lease
 
 | Tool | Version |
 |---|---|
-| JDK | 21 (`sdk install java 21-tem`, or `brew install openjdk@21` on macOS) |
-| Gradle | the wrapper's version (`gradle/wrapper/gradle-wrapper.properties`); no separate install |
-| Android Gradle plugin, Kotlin | pinned in `gradle/libs.versions.toml` (`agp`, `kotlin`) |
-| Android SDK | the `androidCompileSdk` platform from `gradle/libs.versions.toml`, with `ANDROID_HOME` set; only for Android targets |
-| Node.js | on `PATH`, only for the `js` and `wasmJs` targets; Gradle doesn't download it |
-| Xcode | on macOS, only for the iOS targets |
+| Kotlin Toolchain | the checked-in `./kotlin` wrapper downloads the CLI and its own JDK 21; install nothing |
+| Kotlin | `kotlin.version` in `common.module-template.yaml`, which must equal `kotlin` in `gradle/libs.versions.toml` |
+| Android SDK | the `compileSdk` platform from `library.module-template.yaml`; only for Android targets |
+| Node.js | 20.6 or later on `PATH`, only for `scripts/js-test.sh` |
+| Xcode | on macOS, only for the iOS targets; on Linux `./kotlin build` skips the Apple targets |
 
-JDK 21 is the build toolchain. The published JVM and Android bytecode targets JDK 17 (`jvmTarget` in `gradle/libs.versions.toml`, compiled with `-Xjdk-release=17`), so code that calls a JDK 18 or later API fails to compile.
+The published JVM and Android bytecode targets JDK 17 (`settings.jvm.release` in `library.module-template.yaml`), so code that calls a JDK 18 or later API fails to compile.
 
 Clone:
 
@@ -60,23 +59,31 @@ cd meshtastic-sdk
 There are no submodules. Protobuf types come from the published `org.meshtastic:protobufs` artifact, pinned as `meshtasticProtobufs` in `gradle/libs.versions.toml`. If `MeshPacket`, `FromRadio` or other generated types fail to resolve, check that the pin resolves:
 
 ```shell
-./gradlew :core:dependencies --configuration jvmCompileClasspath | grep protobufs
+./kotlin show dependencies | grep protobufs
 ```
 
 ## Build and test
 
+The build is [`project.yaml`](project.yaml), one `module.yaml` per module and the root `*.module-template.yaml` files they apply. `./kotlin show modules|settings|dependencies|tasks|checks|commands` answers questions about it.
+
 | Task | Command |
 |---|---|
-| Full check | `./gradlew check` |
-| JVM tests | `./gradlew jvmTest` |
-| iOS simulator tests (macOS) | `./gradlew iosSimulatorArm64Test` |
-| JS and Wasm tests (`node` on `PATH`) | `./gradlew jsNodeTest wasmJsNodeTest` |
-| API surface check | `./gradlew checkKotlinAbi` |
-| API surface dump, after an intended change | `./gradlew updateKotlinAbi` |
-| Lint | `./gradlew detekt spotlessCheck` |
-| Format | `./gradlew spotlessApply` |
-| Architecture rules | `./gradlew detekt :core:verifyModuleBoundary` (matrix in [`docs/architecture/enforcement.md`](docs/architecture/enforcement.md), rationale in [ADR-008](docs/decisions/008-architecture-enforcement.md)) |
-| API docs | `./gradlew dokkaGenerate` (Dokka V2; HTML under `build/dokka/html`) |
+| Build every module (Apple targets only on a Mac) | `./kotlin build` |
+| Lint, detekt and the SQLDelight migrations | `./kotlin check lint detekt sqldelight` |
+| JVM tests | `./kotlin test -p jvm` (one module: `./kotlin test -m core -p jvm`) |
+| Android host tests | `./kotlin test -p android` |
+| Wasm tests (headless browser installed through Playwright) | `./kotlin test -p wasmJs` |
+| iOS simulator tests (macOS) | `./kotlin test -p iosSimulatorArm64` |
+| JS tests (Node 20.6 or later) | `scripts/js-test.sh [<module>...]` |
+| API surface check (after `./kotlin build`) | `./kotlin check abi` |
+| API surface dump, after an intended change | `./kotlin do updateAbi` |
+| Lint (ktlint and license header) | `./kotlin check lint` |
+| Format | `./kotlin do lintFormat` |
+| detekt | `./kotlin check detekt` |
+| Architecture rules | `scripts/check-architecture.sh`, plus `./kotlin check detekt` (matrix in [`docs/architecture/enforcement.md`](docs/architecture/enforcement.md), rationale in [ADR-008](docs/decisions/008-architecture-enforcement.md)) |
+| API docs | `./kotlin do dokka` (one site per module) |
+
+A bare `./kotlin check` adds the `abi` check and every test the host can run. On Linux the `abi` check refuses to run, because the dumps cover the Apple targets.
 
 An opt-in pre-commit hook runs `bash .github/tooling/check.sh`, which validates the agent tooling files and changelog fragments:
 
@@ -84,21 +91,21 @@ An opt-in pre-commit hook runs `bash .github/tooling/check.sh`, which validates 
 git config core.hooksPath .githooks
 ```
 
-It doesn't run formatters or tests, so run `./gradlew spotlessApply detekt` before pushing.
+It doesn't run formatters or tests, so run `./kotlin do lintFormat` and `./kotlin check detekt` before pushing.
 
 ## Public API changes
 
-`:core`, the `:transport-*` modules, `:storage-sqldelight` and `:testing` are published, and their public Kotlin surface is captured in `<module>/api/<module>.klib.api` and `<module>/api/jvm/<module>.api`. The Kotlin Gradle plugin's ABI validation, wired by `PublishingConventionPlugin`, fails CI when the live surface differs from the committed dumps.
+`:core`, `:firmware-update`, the `:transport-*` modules, `:storage-sqldelight` and `:testing` are the published libraries (`:storage-sqldelight-web-worker` is published too and has no Kotlin), and their public Kotlin surface is captured in `<module>/api/<module>.klib.api` and `<module>/api/jvm/<module>.api`. The `abi` plugin fails CI when the live surface differs from the committed dumps.
 
 | Task | Effect | When to run |
 |---|---|---|
-| `./gradlew checkKotlinAbi` | Read-only: diffs the live surface against the committed dumps and fails on any mismatch | Before every push. `check` runs it, and so does the `api-check` CI job. |
-| `./gradlew updateKotlinAbi` | Writes: regenerates the `api/` dumps | Only after an intentional public API change. Commit the result in the same PR. |
+| `./kotlin check abi` | Read-only: diffs the live surface against the committed dumps and fails on any mismatch. Run `./kotlin build` first; the klib dumps need a Mac for the Apple targets. | Before every push. `./kotlin check` runs it, and so does the macOS CI job. |
+| `./kotlin do updateAbi` | Writes: regenerates the `api/` dumps | Only after an intentional public API change. Commit the result in the same PR. |
 
-When `checkKotlinAbi` fails, read the diff:
+When `./kotlin check abi` fails, read the diff:
 
 - Unintended drift, such as a `public` that slipped onto an internal type: revert the source change.
-- An intended change: run `./gradlew updateKotlinAbi` and commit the new dumps with the source change. The PR description names what changed and its SemVer impact ([`docs/versioning.md`](docs/versioning.md)).
+- An intended change: run `./kotlin do updateAbi` and commit the new dumps with the source change. The PR description names what changed and its SemVer impact ([`docs/versioning.md`](docs/versioning.md)).
 
 A moved dump always needs a changelog fragment. If a consumer only has to recompile, it is `added`, `changed`, `deprecated` or `removed`; if they have to change code, it is `breaking`. Pre-1.0, a breaking change is allowed with the dump refresh and a `*.breaking.md` fragment. From 1.0 the dumps are the contract.
 
@@ -118,7 +125,7 @@ The changelog is also the GitHub Release text: `release.yml` puts `scripts/chang
 
 ## SQLDelight schema migrations
 
-`:storage-sqldelight` uses SQLDelight 2 with `verifyMigrations = true` (see [`storage-sqldelight/build.gradle.kts`](storage-sqldelight/build.gradle.kts)). Migrations live in `storage-sqldelight/src/commonMain/sqldelight/databases/`, where `<n>.sqm` migrates schema version `n` to `n + 1` and `1.db` is the committed version 1 snapshot. Verification applies every migration to the snapshot and fails unless the result matches the schema in `Mesh.sq`.
+`:storage-sqldelight` uses SQLDelight 2 through the `sqldelight` plugin with `verifyMigrations: true` (see [`storage-sqldelight/module.yaml`](storage-sqldelight/module.yaml)). Migrations live in `storage-sqldelight/sqldelight/databases/`, where `<n>.sqm` migrates schema version `n` to `n + 1` and `1.db` is the committed version 1 snapshot. Verification applies every migration to the snapshot and fails unless the result matches the schema in `Mesh.sq`.
 
 To change the schema:
 
@@ -127,9 +134,10 @@ To change the schema:
 3. Verify:
 
    ```shell
-   ./gradlew :storage-sqldelight:verifySqlDelightMigration
-   ./gradlew :storage-sqldelight:check
+   ./kotlin check sqldelight
    ```
+
+   `./kotlin do generateSqlDelightSchema` writes a `.db` snapshot of the current schema.
 
 4. Update the schema table in [`docs/architecture/storage.md`](docs/architecture/storage.md).
 5. Add a manual test under section H of [`docs/manual-tests.md`](docs/manual-tests.md) if the migration touches user-visible data.
@@ -139,10 +147,10 @@ In-memory databases (`SqlDelightStorageProvider(baseDir = "")`, and the tests) s
 
 ## Architecture rules
 
-detekt and Gradle enforce these ([ADR-008](docs/decisions/008-architecture-enforcement.md)):
+detekt, the `abi` plugin and `scripts/check-architecture.sh` enforce these ([ADR-008](docs/decisions/008-architecture-enforcement.md)):
 
 1. `:core` declares no in-tree project dependency; its only proto dependency is the published `org.meshtastic:protobufs` artifact, re-exported through `api`. The `RadioTransport`, `StorageProvider` and `DeviceStorage` interfaces live in `:core` itself (ADR-006, ADR-015).
-2. No `java.*` or `android.*` in `commonMain`, and no `kotlin.Result<T>` in public API.
+2. No `java.*` or `android.*` in common source (`<module>/src`), and no `kotlin.Result<T>` in public API.
 3. No `Mutex`, `atomicfu` or `synchronized` in the engine package; the actor is the synchronization primitive ([ADR-002](docs/decisions/002-architecture.md)).
 4. Public byte payloads use `okio.ByteString`, Wire's runtime type, which the generated protos already put in the surface. `kotlinx-io` is deliberately not a dependency. See `docs/api-reference.md` → API conventions.
 
@@ -155,8 +163,8 @@ If a rule is in your way, open an issue to discuss the design; don't disable the
 3. Make the change:
    - Add tests where there is behavior to verify. `FakeRadioTransport` in `:testing` and `InMemoryStorageProvider` in `:core` support engine-level tests.
    - Update `docs/` if the change touches the protocol, engine behavior, API or workflow.
-   - Run `./gradlew check` and fix anything red.
-   - If the public API changed, run `./gradlew updateKotlinAbi` and commit the regenerated dumps.
+   - Run `./kotlin check lint detekt sqldelight`, `scripts/check-architecture.sh` and the tests, and fix anything red.
+   - If the public API changed, run `./kotlin do updateAbi` and commit the regenerated dumps.
 4. Sign off every commit (`git commit -s`).
 5. Open the PR and fill in the template, including the license, DCO and protocol affirmations.
 6. Iterate on review. PRs are squash-merged, so intermediate commits don't need to be tidy, but each PR lands as one coherent commit.
@@ -197,7 +205,8 @@ For a change to wire-level behavior (handshake, framing, ACK semantics, channel 
 Renovate proposes new `org.meshtastic:protobufs` versions (`renovate.json`) and never automerges them. To bump by hand, set `meshtasticProtobufs` in `gradle/libs.versions.toml`, then:
 
 ```shell
-./gradlew updateKotlinAbi
+./kotlin build
+./kotlin do updateAbi
 git add gradle/libs.versions.toml core/api/
 git commit -s -m "chore(proto): bump org.meshtastic:protobufs to <NEW_VERSION>"
 ```

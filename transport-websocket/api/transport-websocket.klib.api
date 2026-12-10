@@ -5,7 +5,7 @@
 // - Show manifest properties: true
 // - Show declarations: true
 
-// Library unique name: <org.meshtastic:transport-websocket>
+// Library unique name: <org.meshtastic:sdk-transport-websocket>
 final class org.meshtastic.sdk.transport.websocket/WebSocketTransport : org.meshtastic.sdk/RadioTransport { // org.meshtastic.sdk.transport.websocket/WebSocketTransport|null[0]
     constructor <init>(kotlin/String, io.ktor.client/HttpClient? = ...) // org.meshtastic.sdk.transport.websocket/WebSocketTransport.<init>|<init>(kotlin.String;io.ktor.client.HttpClient?){}[0]
 

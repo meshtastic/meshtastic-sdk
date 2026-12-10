@@ -4,7 +4,7 @@ How to see what `meshtastic-sdk` and the radio are doing: SDK logging, frame-lev
 
 ## Logging
 
-The SDK has one logging hook, `LogSink`, a `fun interface` in [`Logging.kt`](../core/src/commonMain/kotlin/org/meshtastic/sdk/Logging.kt).
+The SDK has one logging hook, `LogSink`, a `fun interface` in [`Logging.kt`](../core/src/org/meshtastic/sdk/Logging.kt).
 
 ```kotlin
 val client = RadioClient.Builder()

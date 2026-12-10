@@ -5,7 +5,7 @@
 // - Show manifest properties: true
 // - Show declarations: true
 
-// Library unique name: <org.meshtastic:transport-serial>
+// Library unique name: <org.meshtastic:sdk-transport-serial>
 final enum class org.meshtastic.sdk.transport.serial/SerialPortTransport : kotlin/Enum<org.meshtastic.sdk.transport.serial/SerialPortTransport> { // org.meshtastic.sdk.transport.serial/SerialPortTransport|null[0]
     enum entry Bluetooth // org.meshtastic.sdk.transport.serial/SerialPortTransport.Bluetooth|null[0]
     enum entry Native // org.meshtastic.sdk.transport.serial/SerialPortTransport.Native|null[0]

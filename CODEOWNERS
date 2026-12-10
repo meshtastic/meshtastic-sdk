@@ -10,13 +10,15 @@
 *                                                       @meshtastic/sdk-maintainers
 
 # Build & infrastructure
-/build-logic/                                           @meshtastic/sdk-maintainers @meshtastic/build-infra
+/plugins/                                               @meshtastic/sdk-maintainers @meshtastic/build-infra
 /gradle/                                                @meshtastic/sdk-maintainers @meshtastic/build-infra
 /.github/                                               @meshtastic/sdk-maintainers @meshtastic/build-infra
 /.claude/                                               @meshtastic/sdk-maintainers @meshtastic/build-infra
 /renovate.json                                          @meshtastic/build-infra
-/settings.gradle.kts                                    @meshtastic/sdk-maintainers @meshtastic/build-infra
-/build.gradle.kts                                       @meshtastic/sdk-maintainers @meshtastic/build-infra
+/project.yaml                                           @meshtastic/sdk-maintainers @meshtastic/build-infra
+/*.module-template.yaml                                 @meshtastic/sdk-maintainers @meshtastic/build-infra
+/kotlin                                                 @meshtastic/sdk-maintainers @meshtastic/build-infra
+/kotlin.bat                                             @meshtastic/sdk-maintainers @meshtastic/build-infra
 
 # Protocol surface — needs protocol expertise
 # (proto types come from the published org.meshtastic:protobufs artifact — no in-tree module; see ADR-015)
@@ -39,9 +41,10 @@
 
 # Storage
 /storage-sqldelight/                                    @meshtastic/sdk-maintainers @meshtastic/storage
+/storage-sqldelight-web-worker/                         @meshtastic/sdk-maintainers @meshtastic/storage
 
 # iOS distribution
-/samples/parity-app/iosApp/                             @meshtastic/sdk-maintainers @meshtastic/ios
+/samples/parity-ios-app/                                @meshtastic/sdk-maintainers @meshtastic/ios
 /docs/decisions/007-ios-distribution.md                 @meshtastic/sdk-maintainers @meshtastic/ios
 
 # Security-sensitive areas — require security review

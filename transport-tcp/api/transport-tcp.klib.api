@@ -5,7 +5,7 @@
 // - Show manifest properties: true
 // - Show declarations: true
 
-// Library unique name: <org.meshtastic:transport-tcp>
+// Library unique name: <org.meshtastic:sdk-transport-tcp>
 abstract interface org.meshtastic.sdk.transport.tcp/TcpDiscovery { // org.meshtastic.sdk.transport.tcp/TcpDiscovery|null[0]
     abstract fun discover(): kotlinx.coroutines.flow/Flow<org.meshtastic.sdk.transport.tcp/TcpDiscoveryEvent> // org.meshtastic.sdk.transport.tcp/TcpDiscovery.discover|discover(){}[0]
 

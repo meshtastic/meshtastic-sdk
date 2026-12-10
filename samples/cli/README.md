@@ -13,11 +13,17 @@ One Kotlin/JVM binary (`cli`) for exercising and observing real Meshtastic nodes
 ## Build and run
 
 ```shell
-./gradlew :samples:cli:installDist
-./samples/cli/build/install/cli/bin/cli --help
+./kotlin run --no-compose-hot-reload -m cli -- --help
 ```
 
-Use the installed launcher. `./gradlew :samples:cli:run` works but strips ANSI escapes and can't drive an interactive terminal.
+Mosaic turns Compose on for the module, so without `--no-compose-hot-reload` the Toolchain starts the CLI under Compose Hot Reload and prints a note on stdout.
+
+For a launcher that runs from any directory, as `cli tui`, `--json` consumers and `cli mcp` over stdio need, package the jar and run it with a JDK 21 or later:
+
+```shell
+./kotlin package -m cli -f executable-jar
+java -jar build/tasks/_cli_executableJarJvm/cli-jvm-executable.jar --help
+```
 
 ## Transport spec
 

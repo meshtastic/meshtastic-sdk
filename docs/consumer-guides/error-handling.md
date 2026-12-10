@@ -17,7 +17,7 @@ The public API has no `kotlin.Result<T>`.
 
 ## `SendFailure`
 
-`MessageHandle.state` walks `Queued → Sent → Acked | Delivered | Failed(SendFailure)`. Source: [`Result.kt`](../../core/src/commonMain/kotlin/org/meshtastic/sdk/Result.kt).
+`MessageHandle.state` walks `Queued → Sent → Acked | Delivered | Failed(SendFailure)`. Source: [`Result.kt`](../../core/src/org/meshtastic/sdk/Result.kt).
 
 | Variant | Cause | Retry |
 |---|---|---|
@@ -101,7 +101,7 @@ when (val result = client.admin.getOwner()) {
 
 ## `MeshEvent`
 
-`RadioClient.events` carries signals that arrive while the session is alive. Source: [`Node.kt`](../../core/src/commonMain/kotlin/org/meshtastic/sdk/Node.kt). The full table, including the variants not shown here, is in [error-taxonomy.md](../error-taxonomy.md#meshevent-reference).
+`RadioClient.events` carries signals that arrive while the session is alive. Source: [`Node.kt`](../../core/src/org/meshtastic/sdk/Node.kt). The full table, including the variants not shown here, is in [error-taxonomy.md](../error-taxonomy.md#meshevent-reference).
 
 | Variant | Meaning | Handling |
 |---|---|---|

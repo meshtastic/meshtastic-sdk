@@ -6,70 +6,58 @@ What each GitHub Actions workflow runs, and the local command for each gate. Too
 
 | File | Trigger | Purpose | Runner |
 |---|---|---|---|
-| [`ci.yml`](../.github/workflows/ci.yml) | `pull_request` to `main`, `push` to `main`, `merge_group` | Tests on JVM, Android, iOS, JS and Wasm; lint; `checkKotlinAbi`; architecture rules; coverage; snapshot publish on `push` to `main` | `ubuntu-latest`; `macos-latest` for iOS |
-| [`release.yml`](../.github/workflows/release.yml) | `push` of a `vX.Y.Z` tag; `workflow_dispatch` | Gates, signs and publishes a release to Maven Central and creates the GitHub Release ([`RELEASING.md`](../RELEASING.md)) | `ubuntu-latest` |
-| [`tooling-check.yml`](../.github/workflows/tooling-check.yml) | `pull_request` and `push` to `main` touching `.github/**`, `.githooks/**`, `changelog.d/**` or `scripts/changelog*.sh` | Runs `bash .github/tooling/check.sh` | `ubuntu-latest` |
+| [`ci.yml`](../.github/workflows/ci.yml) | `pull_request` to `main`, `push` to `main`, `merge_group`, `workflow_dispatch` | Build, lint, architecture rules, tests on JVM, Android, iOS, JS and Wasm, API check, coverage | `ubuntu-latest`; `macos-latest` for iOS and the API check |
+| [`prepare-release.yml`](../.github/workflows/prepare-release.yml) | `workflow_dispatch` | Opens the release PR `chore(release): <version>` ([`RELEASING.md`](../RELEASING.md)) | `ubuntu-latest` |
+| [`release.yml`](../.github/workflows/release.yml) | `push` to `main` touching `CHANGELOG.md`; `push` of a `v*` tag; `workflow_dispatch` | Gates, signs and publishes a release to Maven Central and creates the GitHub Release ([`RELEASING.md`](../RELEASING.md)) | `ubuntu-latest`, then `macos-latest` |
+| [`snapshot.yml`](../.github/workflows/snapshot.yml) | `workflow_dispatch` | Publishes a `-SNAPSHOT` of the dispatched ref to the Central snapshot repository | `macos-latest` |
+| [`toolchain-update.yml`](../.github/workflows/toolchain-update.yml), [`toolchain-plugins-update.yml`](../.github/workflows/toolchain-plugins-update.yml) | nightly `schedule`; `workflow_dispatch` | Open a PR for a new Kotlin Toolchain release or `meshtastic/toolchain-plugins` tag; a person merges it | `ubuntu-latest` |
+| [`tooling-check.yml`](../.github/workflows/tooling-check.yml) | `pull_request` and `push` to `main` touching `.github/**`, `.githooks/**`, `changelog.d/**` or `scripts/**` | Runs `bash .github/tooling/check.sh` | `ubuntu-latest` |
 | [`codeql.yml`](../.github/workflows/codeql.yml) | `push` and `pull_request` to `main`; weekly, Monday 06:00 UTC | CodeQL analysis for `java-kotlin` and `actions` | `ubuntu-latest` |
 | [`scorecard.yml`](../.github/workflows/scorecard.yml) | `push` to `main`; weekly, Monday 06:00 UTC; `branch_protection_rule` | OpenSSF Scorecard supply-chain report, uploaded as SARIF | `ubuntu-latest` |
 | [`dependency-review.yml`](../.github/workflows/dependency-review.yml) | `pull_request` to `main` | Fails a PR that adds a dependency with a high-severity vulnerability | `ubuntu-latest` |
-| [`docs.yml`](../.github/workflows/docs.yml) | `push` and `pull_request` to `main` | Builds the aggregated Dokka HTML; deploys it to GitHub Pages on `push` to `main` only | `ubuntu-latest` |
-
-## Trigger summary
-
-| Event | Workflows |
-|---|---|
-| `pull_request` to `main` | `ci.yml` (eight jobs; `publish-snapshot` is skipped), `dependency-review.yml`, `codeql.yml`, `docs.yml` (build only), `tooling-check.yml` (path-filtered) |
-| `merge_group` | `ci.yml` (eight jobs) |
-| `push` to `main` | `ci.yml` (nine jobs), `codeql.yml`, `scorecard.yml`, `docs.yml` (build and deploy), `tooling-check.yml` (path-filtered) |
-| `push` of a `vX.Y.Z` tag | `release.yml` |
-| `workflow_dispatch` | `release.yml` (`gh workflow run release.yml -f version=X.Y.Z [-f dry_run=true]`) |
-| `schedule` (Monday 06:00 UTC) | `codeql.yml`, `scorecard.yml` |
-| `branch_protection_rule` | `scorecard.yml` |
+| [`docs.yml`](../.github/workflows/docs.yml) | `push` and `pull_request` to `main` | Builds the API docs; deploys them to GitHub Pages on `push` to `main` only | `ubuntu-latest` |
 
 ## `ci.yml` jobs
 
-Eight jobs run in parallel on every PR, merge-queue entry and push to `main`. None uses `needs:`, so one run shows every failure. On a push to `main`, a ninth job, `publish-snapshot`, runs after `test-jvm`, `test-android`, `test-ios`, `api-check`, `arch-consistency` and `full-check` pass.
+Two jobs run in parallel on every merge-queue entry, so one run shows every failure. `CI scope` (meshtastic/.github's `actions/ci-scope`) skips the macOS job on a pull request that changes only files it never reads (docs, `changelog.d/`, other workflows) and on a push to `main` whose commit it already passed in the merge queue. The step list is in the workflow file.
 
-| Job | Command | Purpose |
-|---|---|---|
-| `test-jvm` | `./gradlew jvmTest`, then `./gradlew spotlessCheck detekt` | JVM tests, formatting and static analysis, on a JDK `[17, 21]` matrix to prove the JDK 17 bytecode runs |
-| `test-android` | `./gradlew :core:testAndroidHostTest :core:assembleAndroidMain` | Android host tests and assembly for `:core` |
-| `test-ios` | `./gradlew :core:iosSimulatorArm64Test`, then `:samples:parity-app:linkReleaseFrameworkIosSimulatorArm64` and `xcodebuild` on the SwiftUI shell | iOS simulator tests and the Swift shell build (`macos-latest`, caches `~/.konan`) |
-| `test-js` | `./gradlew jsNodeTest wasmJsNodeTest` | Kotlin/JS and Kotlin/Wasm builds and `commonTest` under Node.js (`actions/setup-node`) |
-| `api-check` | `./gradlew checkKotlinAbi` | Fails if the public surface differs from the committed `api/` dumps |
-| `arch-consistency` | `./gradlew :core:verifyModuleBoundary detekt` | ADR-008: `:core` dependencies and `ForbiddenImport` rules |
-| `full-check` | `./gradlew check` | The full gate, as a safety net |
-| `coverage` | `./gradlew koverXmlReport` | Uploads Kover coverage to Codecov; the check is named `Coverage (Kover -> Codecov)` |
-| `publish-snapshot` | `./gradlew -Prelease.forceSnapshot publishAllPublicationsToMavenCentralRepository` | `push` to `main` only: publishes `X.Y.Z-SNAPSHOT` to the Central Portal snapshot repository |
+| Job | Purpose |
+|---|---|
+| `Quality gate & Linux tests (JVM/Android/Wasm/JS)` | `./kotlin build`, `scripts/check-worker-jar.sh`, the vendored-plugin check, `scripts/check-architecture.sh`, `./kotlin check lint detekt sqldelight`, JVM tests with Kover coverage one module at a time, Android host and Wasm tests, `scripts/js-test.sh`, and the coverage upload to Codecov |
+| `Build, iOS tests & API check (all KMP targets)` | the iOS simulator tests, meshtastic/.github's `actions/kotlin-toolchain-abi`, which compiles every target's klib, Apple ones included, and runs `./kotlin check abi` on the eight libraries, then the iOS sample app for the simulator. It does not run `./kotlin build`, so no job links the native test binaries for the device and x64 targets or the iOS sample's device framework |
 
 Protobuf types resolve from the published `org.meshtastic:protobufs` artifact, so no job needs a submodule.
 
 ### Caching
 
-- Gradle: every job goes through the `.github/actions/gradle-setup` composite action, which validates the wrapper, sets up the JDK and runs `gradle/actions/setup-gradle` with an encrypted cache. Only runs on `main` write to the cache; other branches read it.
-- Konan: `actions/cache` keyed on `gradle/libs.versions.toml` and the Gradle wrapper properties, so it rebuilds when the Kotlin or native toolchain changes.
+The `meshtastic/.github` `kotlin-toolchain-setup` action installs the Toolchain and restores its caches. Only a manual `ci.yml` run saves them; pull request runs only restore.
 
 ### Required checks
 
-The `main` ruleset requires nine checks: `test-jvm (17)`, `test-jvm (21)`, `test-android`, `test-ios (iosSimulatorArm64)`, `test-js`, `api-check`, `arch-consistency`, `full-check` and `Coverage (Kover -> Codecov)`. The release workflow reads the same list and refuses a commit where any of them didn't pass. The GitHub DCO App enforces sign-off separately.
+The `main` ruleset lists the required checks. The release workflow reads the same list and refuses a commit where any of them didn't pass. The GitHub DCO App enforces sign-off separately.
 
 ## Gates and local equivalents
 
-| Gate | CI job | Local command | Enforced by |
-|---|---|---|---|
-| Spotless (formatting) | `test-jvm` | `./gradlew spotlessCheck`, or `./gradlew spotlessApply` to rewrite | Spotless |
-| detekt (static analysis, `ForbiddenImport`) | `test-jvm`, `arch-consistency` | `./gradlew detekt` | detekt with the ADR-008 rules, over every source set under each module's `src/` and against its `detekt-baseline.xml` |
-| JVM tests | `test-jvm` | `./gradlew jvmTest` | `kotlin.test` |
-| Android host tests | `test-android` | `./gradlew :core:testAndroidHostTest` | `kotlin.test` |
-| iOS simulator tests | `test-ios` | `./gradlew :core:iosSimulatorArm64Test` (macOS) | `kotlin.test` on XCTest |
-| JS and Wasm tests | `test-js` | `./gradlew jsNodeTest wasmJsNodeTest` (`node` on `PATH`) | `kotlin.test` on Node.js |
-| Public API check | `api-check` | `./gradlew checkKotlinAbi` | the Kotlin Gradle plugin's ABI validation |
-| Module boundary | `arch-consistency` | `./gradlew :core:verifyModuleBoundary` | a Gradle task in [`core/build.gradle.kts`](../core/build.gradle.kts) |
-| SQLDelight migrations | `full-check` | `./gradlew :storage-sqldelight:verifySqlDelightMigration` | `verifyMigrations = true` in [`storage-sqldelight/build.gradle.kts`](../storage-sqldelight/build.gradle.kts) |
-| Full gate | `full-check` | `./gradlew check` | every Gradle gate in this table |
-| Agent tooling and changelog fragments | `tooling-check.yml` | `bash .github/tooling/check.sh` | shellcheck, actionlint, markdownlint, ajv |
+| Gate | Local command | Enforced by |
+|---|---|---|
+| Formatting and license header | `./kotlin check lint`, or `./kotlin do lintFormat` to rewrite | ktlint and `config/license-header.txt`, through the `lint` plugin |
+| detekt (static analysis) | `./kotlin check detekt` | detekt with `config/detekt/detekt.yml`, over every source set and against each module's `detekt-baseline.xml` |
+| JVM tests | `./kotlin test -p jvm` | `kotlin.test` |
+| Android host tests | `./kotlin test -p android` | `kotlin.test` |
+| iOS simulator tests | `./kotlin test -p iosSimulatorArm64` (macOS) | `kotlin.test` on XCTest |
+| Wasm tests | `./kotlin test -p wasmJs` | `kotlin.test` in a headless browser the Toolchain installs through Playwright |
+| JS tests | `scripts/js-test.sh [<module>...]` (Node.js 20.6 or later on `PATH`) | `kotlin.test` on Node.js |
+| Public API check | `./kotlin check abi` (after `./kotlin build`) | the `abi` plugin |
+| Architecture rules | `scripts/check-architecture.sh` | `:core` has no in-tree dependency (ADR-008), no locks in the engine files (ADR-002), no old-layout source directories |
+| Worker scripts jar | `scripts/check-worker-jar.sh` (after `./kotlin build`) | the jar holds both scripts at its root, as `storage-sqldelight-web-worker/resources` has them |
+| SQLDelight migrations | `./kotlin check sqldelight` | the `sqldelight` plugin, against the `.db` snapshots in `storage-sqldelight/sqldelight/` |
+| Vendored plugins | `scripts/sync-toolchain-plugins.sh --verify` | the lock file and the `meshtastic/toolchain-plugins` tag |
+| Every registered check, and the tests | `./kotlin check` | every check `./kotlin show checks` lists (`abi`, `lint`, `detekt`, `sqldelight`, `tests`); on Linux `abi` refuses to run, because the dumps cover the Apple targets |
+| Agent tooling and changelog fragments | `bash .github/tooling/check.sh` | shellcheck, actionlint, markdownlint, ajv |
 
-After an intentional public API change, run `./gradlew updateKotlinAbi` and commit the `api/` dumps in the same PR.
+`storage-sqldelight`'s `js` tests open the database in a Web Worker over OPFS, which only a browser has. The build compiles them and nothing runs them: the Toolchain has no browser runner for `js` tests.
+
+After an intentional public API change, run `./kotlin do updateAbi` and commit the `api/` dumps in the same PR.
 
 ## `tooling-check.yml`
 
@@ -82,73 +70,61 @@ Runs `bash .github/tooling/check.sh` when anything under `.github/`, `.githooks/
 - Requires every action reference to be pinned to a 40-character commit SHA.
 - Runs the eval scorer smoke check.
 
-It is a separate workflow because it needs no Gradle and finishes in seconds, so plumbing-only PRs get feedback without waiting for the test matrix.
+It is a separate workflow because it needs no Toolchain build and finishes in seconds, so plumbing-only PRs get feedback without waiting for the test matrix.
 
 ## Local equivalents
 
 ```shell
-./gradlew check                                # build, tests, lint, checkKotlinAbi, architecture rules
-./gradlew jvmTest                              # JVM tests
-./gradlew jsNodeTest wasmJsNodeTest            # JS and Wasm tests (Node.js on PATH)
-./gradlew :core:iosSimulatorArm64Test          # iOS tests (macOS)
-./gradlew checkKotlinAbi                       # public API check
-./gradlew updateKotlinAbi                      # rewrite the api/ dumps (commit when intended)
-./gradlew :core:verifyModuleBoundary           # ADR-008 module boundary
-./gradlew detekt                               # ForbiddenImport, complexity, style
-./gradlew spotlessCheck                        # formatting, verify only
-./gradlew spotlessApply                        # formatting, rewrite
+./kotlin build                                 # every module (Apple targets only on a Mac)
+./kotlin check                                 # tests plus every registered check (a Mac: abi reads the Apple klibs)
+./kotlin check lint detekt                     # a subset of the checks
+./kotlin test -p jvm                           # JVM tests (one module: -m core)
+./kotlin test -p android -p wasmJs             # Android host and Wasm tests
+./kotlin test -p iosSimulatorArm64             # iOS tests (macOS)
+scripts/js-test.sh                             # JS tests (Node.js on PATH)
+./kotlin check abi                             # public API check (after ./kotlin build)
+./kotlin do updateAbi                          # rewrite the api/ dumps (commit when intended)
+./kotlin do lintFormat                         # formatting, rewrite
+scripts/check-architecture.sh                  # ADR-008, ADR-002 and source layout
+scripts/check-worker-jar.sh                    # the worker scripts jar (after ./kotlin build)
 bash .github/tooling/check.sh                  # agent tooling and changelog fragments
-./gradlew :samples:cli:installDist             # CLI at samples/cli/build/install/cli/bin/cli
+./kotlin do koverAgent                         # coverage: run the JVM tests with the printed agent args,
+./kotlin do koverReport                        # then write the report; one per module, no aggregate
+./kotlin do dokka                              # API docs, one site per module
 ```
+
+`./kotlin show modules|settings|dependencies|tasks|checks|commands` answers questions about the build.
 
 ## Pre-commit hook
 
-`.githooks/pre-commit`, enabled with `git config core.hooksPath .githooks`, runs only `bash .github/tooling/check.sh`. Formatters and tests are too slow for every commit, so run `./gradlew spotlessApply` and `./gradlew check` before pushing.
+`.githooks/pre-commit`, enabled with `git config core.hooksPath .githooks`, runs only `bash .github/tooling/check.sh`. Formatters and tests are too slow for every commit, so run `./kotlin do lintFormat`, `./kotlin check lint detekt sqldelight` and the tests before pushing.
 
 ## Module targets
 
-The `meshtastic.kmp.library` convention plugin ([`KmpLibraryConventionPlugin.kt`](../build-logic/convention/src/main/kotlin/KmpLibraryConventionPlugin.kt)) configures `jvm()`, `iosArm64()`, `iosX64()` and `iosSimulatorArm64()` with `applyDefaultHierarchyTemplate()`. `meshtastic.android.library` adds the Android target (single variant, through `com.android.kotlin.multiplatform.library`). `meshtastic.js.library` ([`JsLibraryConventionPlugin.kt`](../build-logic/convention/src/main/kotlin/JsLibraryConventionPlugin.kt)) adds `js` and `wasmJs`, each with a Node.js test environment, on the modules that apply it ([ADR-017](./decisions/017-web-targets.md)).
+[`project.yaml`](../project.yaml) lists the modules. Each `module.yaml` names its `platforms` and applies the root templates: `common.module-template.yaml` to every module, `published.module-template.yaml` (publishing) to every published module, `library.module-template.yaml` (explicit API, the `abi` and `dokka` plugins, `-Werror` per platform) to the eight libraries, and `tests.module-template.yaml` (shared test dependencies, Power-Assert and the `kover` plugin) to their tests. The web modules ([ADR-017](./decisions/017-web-targets.md)) add `js` and `wasmJs`. `storage-sqldelight-web-worker` is a `jvm/lib` with no code: the Toolchain packs resources into JVM and Android artifacts only, so the browser worker scripts ship as its jar.
 
 | Module | JVM | Android | iOS¹ | JS and Wasm² | Notes |
 |---|:-:|:-:|:-:|:-:|---|
-| `:core` | ✅ | ✅ | ✅ | ✅ | Engine and interfaces; re-exports the `org.meshtastic:protobufs` types through `api`. ADR-008 forbids in-tree project dependencies. |
-| `:storage-sqldelight` | ✅ JDBC | ✅ Android driver | ✅ native driver (`appleMain`) | ✅ JS (browser worker), ❌ Wasm | Driver factory per target; PRAGMAs per [ADR-014](./decisions/014-storage-pragmas.md), applied in each `SqlDelightStorageProvider.*.kt`. |
+| `:core` | ✅ | ✅ | ✅ | ✅ | Engine and interfaces; re-exports the `org.meshtastic:protobufs` types. ADR-008 forbids in-tree project dependencies. |
+| `:storage-sqldelight` | ✅ JDBC | ✅ Android driver | ✅ native driver (`src@apple`) | ✅ JS (browser worker), ❌ Wasm | Driver factory per target; PRAGMAs per [ADR-014](./decisions/014-storage-pragmas.md), applied in each `SqlDelightStorageProvider.*.kt`. |
 | `:transport-tcp` | ✅ | ✅ | ✅ | ❌ | Ktor network sockets, which have no JS artifact. |
 | `:transport-ble` | ✅ Kable btleplug backend | ✅ | ✅ | ✅ Web Bluetooth | Kable backend per platform. |
-| `:transport-serial` | ✅ | ✅ | common types only | ❌ | jSerialComm in a custom `jvmAndroidMain` group (see [`transport-serial/build.gradle.kts`](../transport-serial/build.gradle.kts)). The iOS klibs carry `SerialFrameAssembler`, `SerialPortInfo` and the vendor ID set, and no backend. |
-| `:transport-websocket` | ✅ CIO | ✅ CIO | ✅ Darwin | ✅ Js engine | Ktor client; CIO shared through a `jvmAndroidMain` group. |
-| `:firmware-update` | ✅ | ✅ | ✅ | ✅ | Kable BLE link; WiFi OTA in a `nonWebMain` group (jvm, android, native). The web updater fails every update. |
+| `:transport-serial` | ✅ | ✅ | common types only | common types only | jSerialComm in `src@jvmAndroid` (alias of `jvm` and `android`, declared in its [`module.yaml`](../transport-serial/module.yaml)). The iOS, JS and Wasm klibs carry `SerialFrameAssembler`, `SerialPortInfo` and the vendor ID set, and no backend. |
+| `:transport-websocket` | ✅ CIO | ✅ CIO | ✅ Darwin | ✅ Js engine | Ktor client; CIO shared through `src@jvmAndroid`. |
+| `:firmware-update` | ✅ | ✅ | ✅ | ✅ | Kable BLE link; WiFi OTA in `src@nonWeb` (alias of jvm, android and the iOS targets). The web updater fails every update. |
 | `:testing` | ✅ | ✅ | ✅ | ✅ | Same targets as `:core`. |
-| `:bom` | Java platform | — | — | — | Maven BOM with no Kotlin sources. |
+| `:storage-sqldelight-web-worker` | ✅ jar | ❌ | ❌ | ❌ | No code: the two browser worker scripts at the root of a `jvm/lib` jar. |
+| `:bom` | Java platform | — | — | — | Maven BOM, `bom/pom.xml`, with no Kotlin sources. |
 
-¹ The three iOS targets: `iosArm64`, `iosX64` and `iosSimulatorArm64`. No watchOS, tvOS, macOS, Linux or Windows native target is built. Adding a target changes the convention plugin and is a SemVer minor change (a new artifact).
+¹ The three iOS targets: `iosArm64`, `iosX64` and `iosSimulatorArm64`. No watchOS, tvOS, macOS, Linux or Windows native target is built. Adding a target changes the module's `platforms` and is a SemVer minor change (a new artifact).
 
 ² `js` (IR) and `wasmJs` klibs, published as `sdk-<module>-js` and `sdk-<module>-wasm-js`, which Kotlin/JS and Kotlin/Wasm consumers compile into their own bundle. No `@JsExport` surface or JavaScript bundle is published.
 
-### Hierarchy template
+### Source layout
 
-Every module uses Kotlin's `applyDefaultHierarchyTemplate()` rather than hand-written `dependsOn` wiring. The default template gives:
+Common code is in `<module>/src` and its tests in `<module>/test`. Platform code is in `src@<platform>` and `test@<platform>` (`src@jvm`, `src@android`, `test@jvm`), and code shared by a family in `src@<alias>`: the Toolchain's `apple`, `ios` and `web` (`js` and `wasmJs`), plus aliases a module declares under `aliases:` (`jvmAndroid`, `nonWeb`, `file`). Web test resources are in `testResources@js`. `scripts/check-architecture.sh` fails on a `src/commonMain` style directory.
 
-```text
-commonMain
-├── nativeMain
-│   └── appleMain
-│       └── iosMain
-│           ├── iosArm64Main
-│           ├── iosX64Main
-│           └── iosSimulatorArm64Main
-├── jvmMain
-├── androidMain   (with meshtastic.android.library)
-└── webMain       (with meshtastic.js.library)
-    ├── jsMain
-    └── wasmJsMain
-```
-
-`:transport-serial` and `:transport-websocket` add a `jvmAndroid` group (`jvmMain` and `androidMain` sharing jSerialComm or CIO code) through `applyDefaultHierarchyTemplate { common { group("jvmAndroid") { … } } }` in their build scripts.
-
-`:firmware-update` adds a `nonWeb` group (`jvmMain`, `androidMain` and the native source sets) through the same `common { group(...) }` form, for code that has no `js` or `wasmJs` platform API.
-
-`:storage-sqldelight` puts its `NativeSqliteDriver` factory in `appleMain` rather than `iosMain`, so the code would also compile for a macOS target.
+`:transport-serial` and `:transport-websocket` declare `jvmAndroid` for jSerialComm and CIO code, and `:firmware-update` declares `nonWeb` for code that has no `js` or `wasmJs` platform API. `:storage-sqldelight` puts its `NativeSqliteDriver` factory in `src@apple` rather than `src@ios`, so the code would also compile for a macOS target.
 
 ## DCO
 
@@ -156,7 +132,7 @@ The org-level [GitHub DCO App](https://github.com/apps/dco) posts a check on eve
 
 ## Release publishing
 
-`release.yml` runs on a pushed `vX.Y.Z` tag, or on `workflow_dispatch` with `version` and optionally `dry_run`. It refuses a commit off `main`, a version with no `CHANGELOG.md` section, and a commit where a required check didn't pass. It builds, checks and stages signed artifacts, refuses a `-SNAPSHOT` dependency, then pushes the tag, publishes with `publishAndReleaseToMavenCentral` and creates the GitHub Release. [`RELEASING.md`](../RELEASING.md) has the full sequence and the secrets.
+`release.yml` runs when `CHANGELOG.md` on `main` gains a version with no tag, on a pushed `v*` tag, or on `workflow_dispatch` with `version`, `dry_run` or `force_upload`. It requires green CI on the commit, builds and tests on macOS, stages and checks the Maven Central publication, uploads every module and publishes them all or none, then pushes the tag and creates the GitHub Release. [`RELEASING.md`](../RELEASING.md) has the full sequence, the secrets and the manual BOM upload.
 
 ## Changelog fragments
 
@@ -164,7 +140,7 @@ The org-level [GitHub DCO App](https://github.com/apps/dco) posts a check on eve
 
 ## Renovate
 
-Renovate manages Gradle and GitHub Actions dependency updates through the org preset `meshtastic/.github:kmp-library`; the local config is [`../renovate.json`](../renovate.json). Third-party Gradle bumps automerge after a soak, gated on the required `api-check`. `org.meshtastic:protobufs` bumps never automerge: review the API diff, since a new `oneof` arm breaks a consumer's exhaustive `when` and is a minor bump per [`versioning.md`](./versioning.md).
+Renovate manages dependency and GitHub Actions updates through the org preset `meshtastic/.github:kmp-library`; the local config is [`../renovate.json`](../renovate.json). Third-party bumps automerge after a soak, gated on the required checks. `org.meshtastic:protobufs` bumps never automerge: review the API diff, since a new `oneof` arm breaks a consumer's exhaustive `when` and is a minor bump per [`versioning.md`](./versioning.md).
 
 ## Roadmap
 
@@ -174,7 +150,7 @@ Renovate manages Gradle and GitHub Actions dependency updates through the org pr
 
 - [ADR-003](./decisions/003-tooling.md): tooling rationale.
 - [ADR-004](./decisions/004-licensing.md): the DCO requirement.
-- [ADR-008](./decisions/008-architecture-enforcement.md): what `arch-consistency` enforces.
+- [ADR-008](./decisions/008-architecture-enforcement.md): what `scripts/check-architecture.sh` enforces.
 - [`RELEASING.md`](../RELEASING.md): how to cut a release.
-- [`versioning.md`](./versioning.md): the SemVer policy `checkKotlinAbi` and the release workflow enforce.
+- [`versioning.md`](./versioning.md): the SemVer policy `./kotlin check abi` and the release workflow enforce.
 - [`manual-tests.md`](./manual-tests.md): hardware paths CI can't test.

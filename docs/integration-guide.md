@@ -11,9 +11,9 @@ Recipes for embedding `meshtastic-sdk` in an application: dependencies, building
 | `sdk-transport-tcp` | yes | yes | yes | no |
 | `sdk-transport-ble` | yes | yes | yes | yes (Web Bluetooth) |
 | `sdk-transport-serial` | yes | yes | no | no |
-| `sdk-storage-sqldelight` | yes | yes | yes | no |
+| `sdk-storage-sqldelight` | yes | yes | yes | JS in a browser, no Wasm |
 
-Every Android artifact sets `minSdk = 26` (Android 8.0). A web host runs the engine in the page, connects with `WebSocketTransport` or, in a browser with Web Bluetooth, `requestBleTransport()`, and stores state with `InMemoryStorageProvider` ([ADR-017](./decisions/017-web-targets.md)).
+Every Android artifact sets `minSdk = 26` (Android 8.0). A web host runs the engine in the page, connects with `WebSocketTransport` or, in a browser with Web Bluetooth, `requestBleTransport()`, and stores state with `InMemoryStorageProvider` ([ADR-017](./decisions/017-web-targets.md)) or, in a browser, with `sdk-storage-sqldelight` in a Web Worker; the worker scripts are at the root of the `sdk-storage-sqldelight-web-worker` jar.
 
 ## 1. Add the dependency
 
@@ -262,7 +262,7 @@ transport.injectPacket(somePacket)      // drive inbound traffic
 val sent = transport.outboundPackets()  // inspect what the client sent
 ```
 
-`FakeRadioTransport` also injects admin, telemetry, traceroute, and routing replies. [testing/Module.md](../testing/Module.md) and `core/src/commonTest/` have working patterns.
+`FakeRadioTransport` also injects admin, telemetry, traceroute, and routing replies. [testing/Module.md](../testing/Module.md) and `core/test/` have working patterns.
 
 ## 10. PKI direct messages
 

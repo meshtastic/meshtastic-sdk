@@ -1,0 +1,53 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosArm64, iosSimulatorArm64, iosX64, js]
+
+apply:
+  - //library.module-template.yaml
+  - //tests.module-template.yaml
+
+# The targets with a file system, which share the on-disk database path.
+aliases:
+  - file: [jvm, android, iosArm64, iosSimulatorArm64, iosX64]
+
+dependencies:
+  - //core: exported
+  # Generated code is public API of both: the SQLDelight Gradle plugin published them at compile scope too.
+  - $libs.sqldelightRuntime: exported
+  - $libs.sqldelightAsyncExt: exported
+  - $libs.okio
+
+dependencies@jvm:
+  - $libs.sqldelightSqliteDriver
+
+dependencies@android:
+  - $libs.sqldelightAndroidDriver
+
+dependencies@apple:
+  - $libs.sqldelightNativeDriver
+
+dependencies@js:
+  - $libs.sqldelightWebWorkerDriver
+
+plugins:
+  sqldelight:
+    enabled: true
+    databaseName: MeshDatabase
+    packageName: org.meshtastic.sdk.storage.sqldelight.internal
+    generateAsync: true
+    verifyMigrations: true
+
+settings:
+  android:
+    namespace: org.meshtastic.sdk.storage.sqldelight
+  publishing:
+    artifactId: sdk-storage-sqldelight
+    pom:
+      name: sdk-storage-sqldelight
+      description: "Multiplatform Kotlin SDK for Meshtastic mesh radios — module: storage-sqldelight"
+
+# A consumer's JavaScript build names this module's output as it did when Gradle built the library. The tests link
+# under the same name: a test file with a main file's package and name would overwrite it there.
+settings@js:
+  kotlin:
+    freeCompilerArgs: [-Xir-per-module-output-name=meshtastic-sdk-storage-sqldelight]

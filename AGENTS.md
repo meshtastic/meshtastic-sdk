@@ -18,41 +18,42 @@ These are the source of truth, and the constitution outranks the rest. Link to t
 
 ## Environment
 
-- JDK 21.
-- Android SDK at the `androidCompileSdk` level in `gradle/libs.versions.toml`, with `ANDROID_HOME` set.
-- Xcode on macOS for the iOS targets.
-- Node.js on `PATH` for the `js` and `wasmJs` targets (`:core`, `:testing`, `:transport-websocket`, `:transport-ble`, `:firmware-update`); the Kotlin plugin is configured not to download one.
+- The checked-in `./kotlin` wrapper downloads the Kotlin Toolchain CLI and its own JDK 21; install no JDK.
+- Android SDK at the `compileSdk` level in `library.module-template.yaml`, for the Android targets.
+- Xcode on macOS for the iOS targets; on Linux `./kotlin build` skips the Apple targets.
+- Node.js 20.6 or later on `PATH` for `scripts/js-test.sh`.
 - No submodules. Protobuf types come from the published `org.meshtastic:protobufs` artifact, pinned as `meshtasticProtobufs` in `gradle/libs.versions.toml`.
 
-If generated protocol symbols look wrong, check that the pin resolves: `./gradlew :core:dependencies --configuration jvmCompileClasspath | grep protobufs`.
+If generated protocol symbols look wrong, check that the pin resolves: `./kotlin show dependencies | grep protobufs`.
 
 ## Commands
 
-- Full gate: `./gradlew check`
-- Unit tests: `./gradlew jvmTest`; `./gradlew jsNodeTest wasmJsNodeTest` (Node.js on `PATH`); `./gradlew jsBrowserTest` (Chrome, or `CHROME_BIN`); on macOS when relevant, `./gradlew iosSimulatorArm64Test`
-- Lint: `./gradlew detekt spotlessCheck`. detekt covers every source set under each module's `src/`; pre-existing findings sit in that module's `detekt-baseline.xml`, so a new finding fails the build. Fix a baselined finding rather than adding to the baseline.
-- Format: `./gradlew spotlessApply`
-- Architecture rules: detekt `ForbiddenImport` and the `:core:verifyModuleBoundary` task, both wired into `check`. See [ADR-008](docs/decisions/008-architecture-enforcement.md) and [`docs/architecture/enforcement.md`](docs/architecture/enforcement.md).
-- API compatibility: `./gradlew checkKotlinAbi`
-- API dump refresh, only when public API changes on purpose: `./gradlew updateKotlinAbi`
+- Build: `./kotlin build`. `./kotlin show modules|settings|dependencies|tasks|checks|commands` answers questions about the build.
+- Checks: `./kotlin check lint detekt sqldelight` on any host. `./kotlin check abi` needs a Mac, because the dumps cover the Apple targets. A bare `./kotlin check` also runs every test the host can run.
+- Unit tests: `./kotlin test -p jvm` (one module: `./kotlin test -m core -p jvm`); `./kotlin test -p android`; `./kotlin test -p wasmJs`; `scripts/js-test.sh [<module>...]` (Node.js on `PATH`); on macOS when relevant, `./kotlin test -p iosSimulatorArm64`. The `storage-sqldelight` browser tests have no automated run; see [`docs/manual-tests.md`](docs/manual-tests.md).
+- Lint: `./kotlin check lint detekt`. detekt covers every source set; pre-existing findings sit in that module's `detekt-baseline.xml`, so a new finding fails the build. Fix a baselined finding rather than adding to the baseline.
+- Format: `./kotlin do lintFormat`
+- Architecture rules: `scripts/check-architecture.sh`. See [ADR-008](docs/decisions/008-architecture-enforcement.md) and [`docs/architecture/enforcement.md`](docs/architecture/enforcement.md).
+- API compatibility: `./kotlin check abi` (after `./kotlin build`)
+- API dump refresh, only when public API changes on purpose: `./kotlin do updateAbi`
 - Agent tooling and changelog fragment checks: `bash .github/tooling/check.sh`
 
-Use targeted tasks while iterating, then run `./gradlew check` before finishing.
+Use targeted tasks while iterating. Before finishing, run `./kotlin check lint detekt sqldelight`, `scripts/check-architecture.sh` and the tests of the platforms the change touches.
 
 ## Architecture rules
 
 - Respect the module boundaries in `docs/architecture/module-graph.md`.
 - `:core` declares no in-tree project dependency; its only proto dependency is the published `org.meshtastic:protobufs` artifact, re-exported through `api`.
 - Don't add transport or storage implementation dependencies to `:core`.
-- The engine is a single-writer actor; don't add mutex, atomic or synchronized patterns on engine paths (ADR-002). detekt's `ForbiddenImport/engine` rule bans `Mutex`, `Semaphore` and `ReentrantLock` in the engine's files; outside them a `Mutex` is allowed (ADR-003).
-- No `java.*` or `android.*` imports in `commonMain`. Use `okio.ByteString` for byte payloads (Wire's runtime type; kotlinx-io is deliberately not a dependency) and `kotlinx-datetime` for time.
+- The engine is a single-writer actor; don't add mutex, atomic or synchronized patterns on engine paths (ADR-002). `scripts/check-architecture.sh` bans `Mutex`, `Semaphore` and `ReentrantLock` imports in the engine's files; outside them a `Mutex` is allowed (ADR-003).
+- No `java.*` or `android.*` imports in common source (`<module>/src`). Use `okio.ByteString` for byte payloads (Wire's runtime type; kotlinx-io is deliberately not a dependency) and `kotlinx-datetime` for time.
 - Transport-side locks and atomics (lifecycle and handle ownership only) are allowed but must carry an inline `// ADR-012: native-handle ownership` or `// ADR-012: lifecycle idempotency` comment; see `docs/decisions/012-transport-threading.md`.
 
 ## Public API rules
 
 - Follow the API shape rules in ADR-005. No `kotlin.Result<T>` in public API.
-- An intentional public API change commits the regenerated `api/` dumps from `updateKotlinAbi`.
-- Every public symbol needs KDoc. Review enforces it; no build task does. `./gradlew dokkaGenerate` builds the docs (Dokka V2 has no `dokkaHtml` task).
+- An intentional public API change commits the regenerated `api/` dumps from `./kotlin do updateAbi`.
+- Every public symbol needs KDoc. Review enforces it; no build task does. `./kotlin do dokka` builds the docs.
 
 ## Workflow
 
@@ -106,8 +107,8 @@ Use targeted tasks while iterating, then run `./gradlew check` before finishing.
 ## Common pitfalls
 
 - The `org.meshtastic:protobufs` pin in `gradle/libs.versions.toml` is the proto contract; a stale pin or a moving `-SNAPSHOT` is the usual cause of missing or renamed generated symbols.
-- An intentional public API edit without `updateKotlinAbi` fails `checkKotlinAbi` in CI.
+- An intentional public API edit without `./kotlin do updateAbi` fails `./kotlin check abi` in CI.
 - Cross-platform changes must respect the target matrix in `docs/architecture/module-graph.md`.
-- `Dispatchers.IO` from `commonMain` fails on Native ("it is internal"); use per-platform `expect`/`actual` dispatchers (see `storage-sqldelight/src/{jvm,android,apple}Main/.../StorageDispatcher.*.kt`).
+- `Dispatchers.IO` from common source fails on Native ("it is internal"); use per-platform `expect`/`actual` dispatchers (see `storage-sqldelight/src@{jvm,android,apple}/.../StorageDispatcher.*.kt`).
 - Wire-generated proto fields are `snake_case` (`user.long_name`); don't rename them.
 - A transport-side `Mutex` or atomic without an `// ADR-012:` comment reads in review as an ADR-002 violation.

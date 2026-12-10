@@ -4,10 +4,9 @@ These tests need a real Meshtastic node, so CI cannot run them; they run on a de
 
 ## Scripted via `cli conformance`
 
-The `cli conformance` subcommand scripts six scenarios (`cs1` to `cs6`) that map onto the manual entries in the following sections. Run it before a release against your bench node:
+The `cli conformance` subcommand scripts six scenarios (`cs1` to `cs6`) that map onto the manual entries in the following sections. Build the sample CLI as [`samples/cli/README.md`](../samples/cli/README.md) describes, then run it before a release against your bench node:
 
 ```shell
-./gradlew :samples:cli:installDist
 samples/cli/build/install/cli/bin/cli conformance --transport=tcp:<NODE_HOST> --peer-node='<PEER_NODE_ID>' --candidate=<VERSION_RC> --output MANUAL-TEST-RESULTS.md
 ```
 
@@ -74,7 +73,7 @@ Each test gives the transport, steps, expected result, how to verify it, and any
 - **Transport:** Serial (Android), `AndroidUsbSerialPorts`
 - **Steps:**
   1. Plug a node into the phone's USB-C port (OTG). Dismiss the app chooser Android raises for the device; picking an app hands the device to it.
-  2. With the phone on adb, run `./gradlew :transport-serial:connectedAndroidTest` (`UsbSerialConformanceTest`).
+  2. With the phone on adb, run the sequence `UsbSerialConformanceTest` encodes (`transport-serial/androidDeviceTest`, kept for reference and not built) from a host app.
   3. Select **Allow** on the USB permission dialog from `org.meshtastic.sdk.transport.serial.test`.
 - **Expected:** `list(context)` shows the node; `Connected` within 30 s; `configBundle` set; a text to the own node resolves `Success`; `Disconnected` after.
 - **Note:** a Seeed T1000-E reports its USB product name as `T1000-E-BOOT` while running firmware. That is the descriptor, not DFU mode.
@@ -381,7 +380,7 @@ Each test gives the transport, steps, expected result, how to verify it, and any
      sqlite3 <DB_FILE> "PRAGMA user_version;"
      ```
 - **Expected:** `.tables` no longer lists `messages`; `PRAGMA user_version` returns `3`; every `nodes`, `channels` and `configs` row is kept; no errors.
-- **Reference:** [`1.sqm`](../storage-sqldelight/src/commonMain/sqldelight/databases/1.sqm) and [`2.sqm`](../storage-sqldelight/src/commonMain/sqldelight/databases/2.sqm).
+- **Reference:** [`1.sqm`](../storage-sqldelight/sqldelight/databases/1.sqm) and [`2.sqm`](../storage-sqldelight/sqldelight/databases/2.sqm).
 
 #### H2: WAL mode and `synchronous=NORMAL` survive a crash
 - **Transport:** any
@@ -416,7 +415,7 @@ Each test gives the transport, steps, expected result, how to verify it, and any
   - The state goes `Disconnected → Connecting → Bonding → Connected`.
   - During `Bonding` the engine has not started the handshake clock, so a UI can show a pairing prompt without racing `HandshakeTimeout`.
   - Dismissing the prompt or letting it time out moves the state to `Error(cause = …, recoverable = false)` and fails `client.connect()` with a transport error.
-- **Reference:** [`Transport.kt`](../core/src/commonMain/kotlin/org/meshtastic/sdk/Transport.kt), the `TransportState.Bonding` KDoc.
+- **Reference:** [`Transport.kt`](../core/src/org/meshtastic/sdk/Transport.kt), the `TransportState.Bonding` KDoc.
 
 #### I2: An already-bonded node skips `Bonding`
 - **Transport:** BLE
@@ -432,14 +431,14 @@ Each test gives the transport, steps, expected result, how to verify it, and any
   2. Build `BleTransport(radio)` from the strongest result and call `client.connect()`.
   3. Cancel the scan collector and confirm the host's Bluetooth scan indicator goes off.
   4. Repeat step 1 with Bluetooth off, and on Android with the scan permission revoked.
-  5. On Android, run `./gradlew :transport-ble:connectedAndroidTest` (`BleScannerDeviceTest`).
+  5. On Android, repeat steps 1 to 4 from a host app; `BleScannerDeviceTest` (`transport-ble/androidDeviceTest`, kept for reference and not built) encodes them.
 - **Expected:** the node is emitted repeatedly with a current RSSI (on BlueZ, a device known at scan start can first appear with a `null` RSSI); `Connected` within 30 s; scanning stops on cancel; with Bluetooth off or a missing permission the flow fails with `MeshtasticException.Transport`.
 
 #### I3b: `BleScanQuota` predicts Android's silent scan refusal
 - **Transport:** BLE (Android)
 - **Pre-req:** a node bonded to the phone, powered and advertising in range; no other app on the phone sharing the test app's UID; the device's `scan_quota_count` and `scan_quota_window_millis` at the AOSP defaults (5 and 30 s).
 - **Steps:**
-  1. Run `./gradlew :transport-ble:connectedAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=org.meshtastic.sdk.transport.ble.ScanQuotaDeviceTest` (`ScanQuotaDeviceTest`). It waits 32 s so scans from earlier processes age out, finds the radio, waits 32 s again so Android's scan history is empty, runs five address-filtered scans through `BleScanQuota.withScan`, a sixth with the model bypassed, and a seventh after `BleScanQuota.retryAfter()`.
+  1. From a host app, follow the sequence `ScanQuotaDeviceTest` encodes (`transport-ble/androidDeviceTest`, kept for reference and not built). It waits 32 s so scans from earlier processes age out, finds the radio, waits 32 s again so Android's scan history is empty, runs five address-filtered scans through `BleScanQuota.withScan`, a sixth with the model bypassed, and a seventh after `BleScanQuota.retryAfter()`.
   2. During the sixth scan, watch `adb logcat | grep -i "scanning too frequently"` (logged by the Bluetooth stack's `ScanController` and the app's `BluetoothLeScanner`).
 - **Expected:** the five admitted scans each hear the node within 5 s; the model reports a non-zero `retryAfter()` and the sixth scan hears nothing for 10 s, with "scanning too frequently" in logcat and no `onScanFailed`; after `retryAfter()` the seventh hears the node again. The test skips when no bonded node is advertising.
 
@@ -461,7 +460,7 @@ Each test gives the transport, steps, expected result, how to verify it, and any
   2. `bondFirst` refusal: repeat step 1 and cancel the pairing dialog.
   3. `autoConnectFallback`: bond the node, power it off, start `client.connect()`, and power it on after 20 s.
   4. `refreshStaleGattCache`: bond the node, connect once, flash firmware that changes the service table, then connect again without unpairing.
-  5. Run `./gradlew :transport-ble:connectedAndroidTest` (`BleResilienceDeviceTest`).
+  5. On Android, repeat steps 1 to 4 from a host app; `BleResilienceDeviceTest` (`transport-ble/androidDeviceTest`, kept for reference and not built) encodes them.
   6. Repeat step 1 of I3 on iOS or the JVM with a non-default `BleResilience`.
 - **Expected:** step 1 shows `Connecting → Bonding → Connected`; step 2 fails with `MeshtasticException.Transport` before any GATT connect; step 3 connects once the node returns, with `autoConnect = true` in the platform log; step 4 connects with the node's current service table; step 6 behaves as with `BleResilience.None`.
 
@@ -474,7 +473,7 @@ Each test gives the transport, steps, expected result, how to verify it, and any
   3. Cancel the collector and confirm no more records arrive.
   4. Disconnect, reconnect and collect again.
   5. Turn `debug_log_api_enabled` off and repeat step 1.
-  6. On Android, run `./gradlew :transport-ble:connectedAndroidTest` (`BleDeviceLogsDeviceTest`).
+  6. On Android, repeat steps 1 to 5 from a host app; `BleDeviceLogsDeviceTest` (`transport-ble/androidDeviceTest`, kept for reference and not built) encodes them.
 - **Expected:** records arrive in order with plausible levels; with the slow collector some records are skipped but the sends and the link are unaffected; cancel stops delivery; step 4 delivers again; step 5 delivers nothing and does not fail.
 
 ### J. Firmware update

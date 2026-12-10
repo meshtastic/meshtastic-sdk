@@ -1,0 +1,26 @@
+# Applied by every library that has tests, which is all of them but `testing`: it exports two of these dependencies, and
+# a dependency listed twice resolves twice.
+test-dependencies:
+  - $libs.turbine
+  - $libs.kotestAssertions
+  - $libs.coroutinesTest
+
+test-settings:
+  kotlin:
+    powerAssert:
+      enabled: true
+      functions:
+        - kotlin.assert
+        - kotlin.require
+        - kotlin.check
+        - kotlin.test.assertTrue
+        - kotlin.test.assertFalse
+        - kotlin.test.assertEquals
+        - kotlin.test.assertNotEquals
+        - kotlin.test.assertNull
+        - kotlin.test.assertNotNull
+
+# Coverage is measured per module, by its own JVM tests.
+plugins:
+  kover:
+    enabled: true

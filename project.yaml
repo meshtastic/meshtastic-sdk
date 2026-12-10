@@ -1,0 +1,29 @@
+modules:
+  - core
+  - firmware-update
+  - plugins/abi
+  - plugins/detekt
+  - plugins/dokka
+  - plugins/kover
+  - plugins/lint
+  - plugins/sqldelight
+  - samples/cli
+  - samples/parity-android-app
+  - samples/parity-app
+  - samples/parity-desktop-app
+  - samples/parity-ios-app
+  - storage-sqldelight
+  - storage-sqldelight-web-worker
+  - testing
+  - transport-ble
+  - transport-serial
+  - transport-tcp
+  - transport-websocket
+
+plugins:
+  - ./plugins/abi
+  - ./plugins/detekt
+  - ./plugins/dokka
+  - ./plugins/kover
+  - ./plugins/lint
+  - ./plugins/sqldelight

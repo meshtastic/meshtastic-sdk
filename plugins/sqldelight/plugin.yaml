@@ -1,0 +1,37 @@
+# SQLDelight over <module>/sqldelight: the .sq and .sqm files under their package path, and the .db schema snapshots.
+# `generate` feeds the module's common sources, `./kotlin check sqldelight` verifies the migrations against the
+# snapshots, and `./kotlin do generateSqlDelightSchema` writes the snapshot of the current schema.
+tasks:
+  generate:
+    action: !org.meshtastic.toolchain.sqldelight.generateSqlDelight
+      settings: ${pluginSettings}
+      sqlDir: ${module.rootDir}/sqldelight
+      moduleName: ${module.name}
+      out: ${taskOutputDir}
+
+  verify:
+    action: !org.meshtastic.toolchain.sqldelight.verifySqlDelightMigrations
+      settings: ${pluginSettings}
+      sqlDir: ${generate.action.sqlDir}
+      moduleName: ${module.name}
+      workDir: ${taskOutputDir}
+
+  schema:
+    action: !org.meshtastic.toolchain.sqldelight.generateSqlDelightSchema
+      settings: ${pluginSettings}
+      sqlDir: ${generate.action.sqlDir}
+      moduleName: ${module.name}
+      moduleDir: ${module.rootDir}
+
+generated:
+  sources:
+    - language: kotlin
+      directory: ${tasks.generate.action.out}
+
+checks:
+  - name: sqldelight
+    performedBy: verify
+
+commands:
+  - name: generateSqlDelightSchema
+    performedBy: schema

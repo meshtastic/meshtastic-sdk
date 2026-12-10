@@ -1,65 +1,184 @@
 name: Release
 
-# Dispatch from main with the version a merged release PR cut in CHANGELOG.md, or push its tag.
-# Every gate runs before the tag is pushed, so a refused release leaves no tag behind.
+# A merged release pull request releases: CHANGELOG.md on main gains a version that has no tag yet. A dispatch from
+# main retries or rehearses one, and a pushed tag runs the same gates.
+# A dispatch uploads to Central, then pushes the tag, only after every gate, so a refused dispatch leaves no tag.
+# A dry run runs every gate, rehearses the upload against a local stand-in Portal, and ends with a verdict naming
+# each gate a real release would stop at.
+# A pushed tag already exists, and the org forbids deleting tags, so a refused pushed tag is spent: fix the cause
+# and release the next patch.
 # Release process: RELEASING.md.
 on:
   push:
-    tags:
-      - 'v[0-9]+.[0-9]+.[0-9]+'
+    branches: [main]
+    paths: [CHANGELOG.md]
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to release, e.g. 0.3.0 (must have a CHANGELOG.md section)'
-        required: true
+        description: 'Version to release, e.g. 0.9.0. Empty releases the newest version in CHANGELOG.md'
+        required: false
         type: string
       dry_run:
         description: 'Run every gate and stage the artifacts, but tag, publish and release nothing'
         required: false
         type: boolean
         default: false
-
-concurrency:
-  group: release-${{ github.event_name == 'push' && github.ref_name || format('v{0}', inputs.version) }}
-  cancel-in-progress: false
+      force_upload:
+        description: 'Upload even though the GitHub Release exists (the deployment failed or was dropped in the Portal)'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
+env:
+  KOTLIN_CLI_NO_WELCOME_BANNER: 1
+
 jobs:
+  # Works out the version and waits for green CI on a small runner, so the release job holds a Mac only for a
+  # version that is going out.
+  resolve:
+    name: Resolve the version and require green CI
+    runs-on: ubuntu-latest
+    # Two hours for CI, which can queue behind the org's 20-job cap.
+    timeout-minutes: 130
+    permissions:
+      contents: read
+      checks: read
+      statuses: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
+      sha: ${{ steps.version.outputs.sha }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # History, to find the commit a merged release PR made when the queue pushed it with others.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve version
+        id: version
+        env:
+          REQUESTED: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          newest=$(awk '/^## \[/ && $0 !~ /^## \[Unreleased\]/ { v = substr($0, 5); sub(/\].*/, "", v); print v; exit }' CHANGELOG.md)
+          # The newest first-parent commit in a range whose own diff adds the "## [V]" heading.
+          cut_commit() {
+            local c
+            for c in $(git log --first-parent --format=%H "$2" -- CHANGELOG.md); do
+              if git diff "$c^1" "$c" -- CHANGELOG.md | awk -v h="+## [$1]" 'index($0, h) == 1 { f = 1 } END { exit !f }'; then
+                echo "$c"
+                return 0
+              fi
+            done
+            return 1
+          }
+          tagged() {
+            local rc=0
+            git ls-remote --exit-code --tags origin "refs/tags/v$1" >/dev/null || rc=$?
+            case "$rc" in
+              0) return 0 ;;
+              2) return 1 ;;
+              *) echo "::error::could not list the tags on origin"; exit 1 ;;
+            esac
+          }
+          release=true
+          sha=$(git rev-parse HEAD)
+          case "$GITHUB_EVENT_NAME:$GITHUB_REF_TYPE" in
+            push:tag) V="${GITHUB_REF_NAME#v}" ;;
+            push:branch)
+              # Only a push that itself adds an untagged version heading releases, so an unrelated
+              # CHANGELOG.md edit never re-releases a cut that failed earlier. A queue batch is one push.
+              case "$BEFORE" in "" | 0000000000000000000000000000000000000000) BEFORE=$(git rev-parse HEAD~1) ;; esac
+              V=$(git diff "$BEFORE" HEAD -- CHANGELOG.md | awk '/^\+## \[[0-9]/ { v = substr($0, 6); sub(/\].*/, "", v); print v; exit }')
+              if [ -z "$V" ]; then
+                V="$newest"
+                release=false
+                if tagged "$V"; then
+                  echo "::notice::this push adds no version to CHANGELOG.md; nothing to release"
+                else
+                  echo "::warning::$V is cut but not released; dispatch release.yml to retry it"
+                fi
+              elif tagged "$V"; then
+                echo "::notice::v$V is already tagged; nothing to release"
+                release=false
+              else
+                sha=$(cut_commit "$V" "$BEFORE..HEAD") || { echo "::error::no commit in this push adds ## [$V]"; exit 1; }
+              fi
+              ;;
+            *)
+              # A dispatch takes the bare version so the release job's concurrency group is canonical.
+              if [ "${REQUESTED#v}" != "$REQUESTED" ]; then
+                echo "::error::pass the version without a leading v: ${REQUESTED#v}"
+                exit 1
+              fi
+              V="${REQUESTED:-$newest}"
+              # A real retry releases the commit that cut V (its tag, if a first run got that far), never the
+              # branch head; a dry run rehearses the head.
+              if [ "$DRY_RUN" != true ]; then
+                if git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then
+                  sha=$(git rev-list -n 1 "v$V")
+                else
+                  sha=$(cut_commit "$V" HEAD) || { echo "::error::no commit adds ## [$V] to CHANGELOG.md"; exit 1; }
+                fi
+              fi
+              ;;
+          esac
+          [ -n "$V" ] || { echo "::error::no version to release in CHANGELOG.md"; exit 1; }
+          { echo "version=$V"; echo "release=$release"; echo "sha=$sha"; } >> "$GITHUB_OUTPUT"
+
+      - name: Release gates
+        if: steps.version.outputs.release == 'true'
+        uses: meshtastic/.github/actions/kotlin-toolchain-release@09a16d4a4a6d887ffd755201429bfb948ed3f6f5 # kotlin-toolchain-release
+
+      # CI does not run on tags, so the iOS tests this workflow does not run are only guaranteed by the required
+      # checks having passed on this exact commit.
+      - name: Require green CI on the commit being released
+        if: steps.version.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GREEN_CI_TIMEOUT: 7200
+        run: '"$RELEASE_CHECKS" green-ci "${{ steps.version.outputs.sha }}"'
+
   release:
     name: Gate, publish to Maven Central & release
-    # Kotlin/Native cross-compiles the Apple klibs from Linux, and nothing in the publish path
-    # needs Xcode: the iOS framework only exists in the framework-link path, which Maven
-    # publishing never enters. Linux cannot run the iOS tests; the green-CI gate covers them.
-    runs-on: ubuntu-latest
+    needs: resolve
+    if: needs.resolve.outputs.release == 'true'
+    concurrency:
+      # A dry run queues apart, so it never replaces a pending real release.
+      group: release-v${{ needs.resolve.outputs.version }}${{ inputs.dry_run && '-dry-run' || '' }}
+      cancel-in-progress: false
+    # Named so the publishing secrets can move into it behind a main-only policy (plus a v* tag rule for a pushed
+    # tag); until they do it adds nothing. A dry run reads no secrets and takes none.
+    environment: ${{ inputs.dry_run != true && 'maven-central' || '' }}
+    # macOS, because the Toolchain builds Apple targets only on a Mac: on Linux `./kotlin build`
+    # skips them, and the publication would lack the Apple artifacts.
+    runs-on: macos-latest
     timeout-minutes: 120
     permissions:
       contents: write
       id-token: write
       attestations: write
-      checks: read
-      statuses: read
     env:
       DRY_RUN: ${{ inputs.dry_run || false }}
+      FORCE_UPLOAD: ${{ inputs.force_upload || false }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          submodules: recursive
-          fetch-depth: 0 # axion-release derives the version from tags
+          ref: ${{ needs.resolve.outputs.sha }}
 
       - name: Resolve version
         id: version
         env:
-          REQUESTED: ${{ inputs.version || github.ref_name }}
-        run: |
-          # A dispatch takes the bare version so the concurrency group above is canonical.
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "${REQUESTED#v}" != "$REQUESTED" ]; then
-            echo "::error::pass the version without a leading v: ${REQUESTED#v}"
-            exit 1
-          fi
-          echo "version=${REQUESTED#v}" >> "$GITHUB_OUTPUT"
+          V: ${{ needs.resolve.outputs.version }}
+        run: echo "version=$V" >> "$GITHUB_OUTPUT"
 
       - name: Release from main only
         if: env.DRY_RUN != 'true'
@@ -70,13 +189,22 @@ jobs:
             exit 1
           fi
 
-      - name: Verify an existing tag points at this commit
+      - name: Verify the version sources agree
+        id: sources
         env:
           V: ${{ steps.version.outputs.version }}
         run: |
+          VF=$(tr -d '[:space:]' < VERSION)
+          VM=$(yq -r '.settings.publishing.version' published.module-template.yaml | tr -d '[:space:]')
+          if [ "$V" != "$VF" ] || [ "$V" != "$VM" ]; then
+            echo "::error::releasing $V, but VERSION is $VF and published.module-template.yaml is $VM"
+            exit 1
+          fi
+          git fetch --quiet origin "refs/tags/v$V:refs/tags/v$V" 2>/dev/null || true
           if git rev-parse --quiet --verify "v$V^{commit}" >/dev/null &&
              [ "$(git rev-parse "v$V^{commit}")" != "$(git rev-parse HEAD)" ]; then
             if [ "$DRY_RUN" = true ]; then
+              echo "tag-taken=true" >> "$GITHUB_OUTPUT"
               echo "::warning::v$V already exists on another commit; a real release would stop here"
             else
               echo "::error::v$V already exists on another commit"
@@ -85,7 +213,6 @@ jobs:
           fi
           echo "releasing $V from $(git rev-parse --short HEAD)"
 
-      # Scratch files go to RUNNER_TEMP: axion resolves a dirty checkout to -SNAPSHOT.
       - name: Render release notes
         env:
           V: ${{ steps.version.outputs.version }}
@@ -96,8 +223,7 @@ jobs:
             echo "on Android, JVM and iOS, with JS and Wasm targets for the core, testing and WebSocket modules."
             echo
             echo '```kotlin'
-            echo "implementation(platform(\"org.meshtastic:sdk-bom:$V\"))"
-            echo 'implementation("org.meshtastic:sdk-core")'
+            echo "implementation(\"org.meshtastic:sdk-core:$V\")"
             echo '```'
             echo
             # The constitution requires a pre-1.0 breaking release to say so in its notes.
@@ -109,140 +235,107 @@ jobs:
           } > "$RUNNER_TEMP/release-notes.md"
           cat "$RUNNER_TEMP/release-notes.md"
 
-      # CI does not run on tags, so the iOS tests this runner cannot execute are only
-      # guaranteed by the required checks having passed on this exact commit.
-      - name: Require green CI on the commit being released
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: scripts/release-checks.sh green-ci "$(git rev-parse HEAD)"
+      - name: Release gates
+        uses: meshtastic/.github/actions/kotlin-toolchain-release@09a16d4a4a6d887ffd755201429bfb948ed3f6f5 # kotlin-toolchain-release
 
-      - name: Cache Konan (Kotlin/Native toolchain)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Stage the Maven Local directory
+        run: echo "MAVEN_LOCAL=$RUNNER_TEMP/m2" >> "$GITHUB_ENV"
+
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/.github/actions/kotlin-toolchain-setup@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
         with:
-          path: ~/.konan
-          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml','gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: |
-            konan-${{ runner.os }}-
+          cache: false
 
-      - name: Setup JDK and Gradle
-        uses: ./.github/actions/gradle-setup
+      - name: Build every module
+        run: ./kotlin build
+
+      - name: Test (JVM)
+        uses: meshtastic/.github/actions/kotlin-toolchain-test@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
         with:
-          cache_read_only: 'true'
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
+          title: "Release gate: JVM"
+          args: -p jvm
 
-      # axion derives the version from the tag on HEAD, so the build needs it before the push.
-      - name: Tag the release locally
+      # Stages the libraries, runs the publication gates and, on a dry run, rehearses the upload against a local
+      # stand-in Portal. A dry run signs with a throwaway key, so it reads no secrets.
+      - name: Stage and check the Maven Central publication
+        id: maven
+        uses: meshtastic/.github/actions/kotlin-toolchain-publish@09a16d4a4a6d887ffd755201429bfb948ed3f6f5 # kotlin-toolchain-publish
+        env:
+          KOTLIN_TOOLCHAIN_SIGNING_KEY: ${{ env.DRY_RUN != 'true' && secrets.SIGNING_IN_MEMORY_KEY || '' }}
+          KOTLIN_TOOLCHAIN_SIGNING_KEY_PASSPHRASE: ${{ env.DRY_RUN != 'true' && secrets.SIGNING_IN_MEMORY_KEY_PASSWORD || '' }}
+        with:
+          phase: check
+          version: ${{ steps.version.outputs.version }}
+          modules: >-
+            core testing firmware-update transport-tcp transport-ble transport-serial transport-websocket
+            storage-sqldelight storage-sqldelight-web-worker
+          wasm-ids: >-
+            sdk-core-wasm-js sdk-testing-wasm-js sdk-firmware-update-wasm-js sdk-transport-ble-wasm-js
+            sdk-transport-serial-wasm-js sdk-transport-websocket-wasm-js
+          dry-run: ${{ env.DRY_RUN }}
+
+      # The publication gates compare this jar only with its own bundle.
+      - name: Check the worker scripts jar
         env:
           V: ${{ steps.version.outputs.version }}
-        run: |
-          # An earlier gate refused a real release whose tag sits on another commit; a dry run
-          # moves the tag locally so axion still resolves the version it is checking.
-          if [ "$(git rev-parse --quiet --verify "v$V^{commit}")" = "$(git rev-parse HEAD)" ]; then
-            echo "v$V already on this commit"
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -f -a "v$V" -m "v$V"
+        run: >-
+          scripts/check-worker-jar.sh
+          "$MAVEN_LOCAL/org/meshtastic/sdk-storage-sqldelight-web-worker/$V/sdk-storage-sqldelight-web-worker-$V.jar"
 
-      - name: Verify version matches tag
+      # The Toolchain has no product type for a BOM, so sdk-bom is uploaded by hand from this bundle (RELEASING.md).
+      # A dry run builds it unsigned.
+      - name: Build the BOM bundle
         env:
           V: ${{ steps.version.outputs.version }}
-        run: |
-          # axion's currentVersion prints "Project version: X.Y.Z" (plus a
-          # blank line under -q); extract the bare version before comparing.
-          actual=$(./gradlew -q currentVersion | sed -n 's/^Project version: //p' | tail -1)
-          if [ "$actual" != "$V" ]; then
-            echo "::error::v$V resolves to '$actual'"
-            exit 1
-          fi
+          BOM_SIGNING_KEY: ${{ env.DRY_RUN != 'true' && secrets.SIGNING_IN_MEMORY_KEY || '' }}
+          BOM_SIGNING_KEY_PASSPHRASE: ${{ env.DRY_RUN != 'true' && secrets.SIGNING_IN_MEMORY_KEY_PASSWORD || '' }}
+        run: scripts/bom-bundle.sh "$V" "$RUNNER_TEMP/bom"
 
-      # Samples are not published and are CI-gated on every PR. Their RELEASE-mode iOS
-      # framework links run the Kotlin/Native devirtualization pass, which this job does not need.
-      # -x also drops tasks reachable only through the excluded ones (the link tasks).
-      - name: Build all artifacts
-        run: >
-          ./gradlew assemble
-          -x :samples:cli:assemble
-          -x :samples:parity-app:assemble
-          -x :samples:parity-android-app:assemble
-
-      - name: Run gate
-        run: >
-          ./gradlew check
-          -x :samples:cli:check
-          -x :samples:parity-app:check
-          -x :samples:parity-android-app:check
-
-      - name: Stage signed artifacts locally
-        env:
-          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_IN_MEMORY_KEY }}
-          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_IN_MEMORY_KEY_PASSWORD }}
-        run: ./gradlew publishToMavenLocal --no-configuration-cache --stacktrace
-
-      - name: Refuse a -SNAPSHOT dependency
-        env:
-          V: ${{ steps.version.outputs.version }}
-        run: scripts/release-checks.sh no-snapshots "$V"
-
-      - name: Collect every staged artifact for attestation
-        env:
-          V: ${{ steps.version.outputs.version }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/maven-attestation"
-          find ~/.m2/repository/org/meshtastic -path "*/$V/*" -type f \
-            ! -name '*.asc' ! -name 'maven-metadata*' \
-            -exec cp {} "$RUNNER_TEMP/maven-attestation/" \;
-          ls -1 "$RUNNER_TEMP/maven-attestation"
+      - name: Keep the BOM bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sdk-bom-${{ steps.version.outputs.version }}-central-bundle
+          path: ${{ runner.temp }}/bom/sdk-bom-${{ steps.version.outputs.version }}-central-bundle.zip
+          if-no-files-found: error
 
       - name: Attest the staged artifacts
         if: env.DRY_RUN != 'true'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/maven-attestation/*
+          subject-path: ${{ steps.maven.outputs.attestation }}/*
 
-      - name: Check Maven Central state
-        # Sonatype rejects a re-upload, so a re-run after a partial release skips the publish.
-        # Every sdk-* artifact publishes in one Central Portal deployment, so sdk-core stands
-        # for the whole release.
-        id: central
+      # publishingMode stays manual, so the upload stops at VALIDATED; once it matches the checked bundles the action
+      # publishes them through the Portal API, all or none. A version already uploaded (its GitHub Release exists,
+      # or repo1 serves it) is skipped, so a re-run is safe.
+      - name: Upload to Maven Central
+        id: upload
+        uses: meshtastic/.github/actions/kotlin-toolchain-publish@09a16d4a4a6d887ffd755201429bfb948ed3f6f5 # kotlin-toolchain-publish
         env:
-          V: ${{ steps.version.outputs.version }}
-        run: |
-          # Only a 404 means unpublished; anything else stops the release rather than guess.
-          for _ in 1 2 3 4 5; do
-            HTTP=$(curl -sS -o /dev/null -w "%{http_code}" \
-              "https://repo1.maven.org/maven2/org/meshtastic/sdk-core/$V/sdk-core-$V.pom" || echo 000)
-            echo "Maven Central POM probe for $V: HTTP $HTTP"
-            case "$HTTP" in
-              200) echo "published=true" >> "$GITHUB_OUTPUT"; exit 0 ;;
-              404) echo "published=false" >> "$GITHUB_OUTPUT"; exit 0 ;;
-            esac
-            sleep 20
-          done
-          echo "::error::Maven Central did not answer 200 or 404 for $V"
-          exit 1
+          KOTLIN_TOOLCHAIN_SIGNING_KEY: ${{ env.DRY_RUN != 'true' && secrets.SIGNING_IN_MEMORY_KEY || '' }}
+          KOTLIN_TOOLCHAIN_SIGNING_KEY_PASSPHRASE: ${{ env.DRY_RUN != 'true' && secrets.SIGNING_IN_MEMORY_KEY_PASSWORD || '' }}
+          KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME: ${{ env.DRY_RUN != 'true' && secrets.MAVEN_CENTRAL_USERNAME || '' }}
+          KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD: ${{ env.DRY_RUN != 'true' && secrets.MAVEN_CENTRAL_PASSWORD || '' }}
+        with:
+          phase: upload
+          version: ${{ steps.version.outputs.version }}
+          jvm-artifact: >-
+            sdk-core-jvm,sdk-testing-jvm,sdk-firmware-update-jvm,sdk-transport-tcp-jvm,sdk-transport-ble-jvm,sdk-transport-serial-jvm,sdk-transport-websocket-jvm,sdk-storage-sqldelight-jvm,sdk-storage-sqldelight-web-worker
+          dry-run: ${{ env.DRY_RUN }}
+          force-upload: ${{ env.FORCE_UPLOAD }}
 
       - name: Push the release tag
         if: env.DRY_RUN != 'true'
         env:
           V: ${{ steps.version.outputs.version }}
         run: |
-          if git ls-remote --exit-code --tags origin "refs/tags/v$V" >/dev/null; then
+          if git rev-parse --quiet --verify "v$V" >/dev/null; then
             echo "v$V already on origin"
             exit 0
           fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v$V" -m "v$V"
           git push origin "v$V"
-
-      - name: Publish to Maven Central
-        if: env.DRY_RUN != 'true' && steps.central.outputs.published != 'true'
-        env:
-          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
-          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
-          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_IN_MEMORY_KEY }}
-          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_IN_MEMORY_KEY_PASSWORD }}
-        run: ./gradlew publishAndReleaseToMavenCentral --no-configuration-cache --stacktrace
 
       - name: Create or update the GitHub Release
         if: env.DRY_RUN != 'true'
@@ -252,8 +345,11 @@ jobs:
           name: v${{ steps.version.outputs.version }}
           body_path: ${{ runner.temp }}/release-notes.md
 
-      - name: Dry-run summary
+      - name: Dry-run verdict
         if: env.DRY_RUN == 'true'
-        env:
-          V: ${{ steps.version.outputs.version }}
-        run: echo "dry run passed every gate for $V; nothing was tagged, published or released"
+        uses: meshtastic/.github/actions/kotlin-toolchain-publish@09a16d4a4a6d887ffd755201429bfb948ed3f6f5 # kotlin-toolchain-publish
+        with:
+          phase: verdict
+          version: ${{ steps.version.outputs.version }}
+          refused: ${{ steps.maven.outputs.refused }}
+          tag-taken: ${{ steps.sources.outputs.tag-taken || false }}

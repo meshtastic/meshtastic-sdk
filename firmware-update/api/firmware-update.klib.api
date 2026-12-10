@@ -6,7 +6,7 @@
 // - Show manifest properties: true
 // - Show declarations: true
 
-// Library unique name: <org.meshtastic:firmware-update>
+// Library unique name: <org.meshtastic:sdk-firmware-update>
 final enum class org.meshtastic.sdk.firmwareupdate/UploadImage : kotlin/Enum<org.meshtastic.sdk.firmwareupdate/UploadImage> { // org.meshtastic.sdk.firmwareupdate/UploadImage|null[0]
     enum entry Application // org.meshtastic.sdk.firmwareupdate/UploadImage.Application|null[0]
     enum entry ApplicationAfterBootloader // org.meshtastic.sdk.firmwareupdate/UploadImage.ApplicationAfterBootloader|null[0]

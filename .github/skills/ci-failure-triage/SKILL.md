@@ -21,10 +21,10 @@ Use this skill when local or CI checks fail.
 ## Triage Buckets
 - Build setup or dependency issues.
 - Lint or formatting failures.
-- Architecture rule failures (detekt `ForbiddenImport` + `:core:verifyModuleBoundary`).
-- API compatibility failures (checkKotlinAbi/updateKotlinAbi mismatch).
+- Architecture rule failures (detekt `ForbiddenImport` + `scripts/check-architecture.sh`).
+- API compatibility failures (`./kotlin check abi` mismatch; `./kotlin do updateAbi`).
 - Unit or integration regressions.
-- Environment issues (JDK 21, Android SDK 35, Xcode, submodules).
+- Environment issues (Android SDK, Xcode, Node.js 20.6 or later for `scripts/js-test.sh`).
 
 ## Workflow
 1. Capture first failing task and first meaningful stack trace.
@@ -35,10 +35,10 @@ Use this skill when local or CI checks fail.
 6. Summarize root cause and confidence level.
 
 ## Validation Commands
-- ./gradlew <failingTask>
-- ./gradlew detekt spotlessCheck
-- ./gradlew checkKotlinAbi
-- ./gradlew check
+- ./kotlin test -m <module> -p <platform>
+- ./kotlin check lint detekt sqldelight
+- ./kotlin check abi
+- scripts/check-architecture.sh
 
 ## Deliverable
 Provide:

@@ -13,41 +13,39 @@ Three tiers, narrow at the top:
               └────────────┬────────────┘
                            │
           ┌────────────────┴────────────────┐
-          │      Integration tests          │   :core commonTest,
+          │      Integration tests          │   :core test/,
           │  (FakeRadioTransport-backed,    │   :samples:cli conformance
           │     full handshake + frames)    │
           └────────────────┬────────────────┘
                            │
    ┌───────────────────────┴───────────────────────┐
-   │                  Unit tests                   │   commonTest in
-   │ codec bytes ▪ FSM tables ▪ NodeDB ops         │   each module;
+   │                  Unit tests                   │   test/ in each
+   │ codec bytes ▪ FSM tables ▪ NodeDB ops         │   module;
    │  ▪ frame assembly ▪ pure-function helpers     │   fast, hermetic
    └───────────────────────────────────────────────┘
 ```
 
 Anything provable against a pure function or a deterministic fake belongs in the unit tier. Integration tests are for behavior that depends on the engine actor and the transport seam.
 
-The convention plugins in `build-logic/` also have Gradle TestKit tests (`build-logic/convention/src/test/`), which `./gradlew check` runs with the rest of the gate.
-
 ## Unit tests
 
-Unit tests live in each module's `commonTest`, with platform source sets (`jvmTest`, `jvmAndroidTest`, `androidHostTest`) where a platform API is involved. Examples:
+Unit tests live in each module's `test` directory, with platform directories (`test@jvm`, `test@jvmAndroid`, `test@android`) where a platform API is involved. Examples:
 
 | Area | Module | Test class | Style |
 |---|---|---|---|
-| Wire codec round trip | `:core` | [`WireCodecTest`](../core/src/commonTest/kotlin/org/meshtastic/sdk/WireCodecTest.kt) | byte vectors |
-| Handshake state machine | `:core` | [`HandshakeFsmTest`](../core/src/commonTest/kotlin/org/meshtastic/sdk/HandshakeFsmTest.kt) | transitions from [`architecture/handshake-fsm.md`](./architecture/handshake-fsm.md) |
-| Engine actor contract | `:core` | [`EngineTest`](../core/src/commonTest/kotlin/org/meshtastic/sdk/EngineTest.kt) | `FakeRadioTransport`, virtual time |
-| Live NodeDB merge | `:core` | [`LiveNodeDbMergeTest`](../core/src/commonTest/kotlin/org/meshtastic/sdk/LiveNodeDbMergeTest.kt) | `FakeRadioTransport` |
-| Bluetooth frame stripping | `:transport-ble` | [`FrameStripTest`](../transport-ble/src/commonTest/kotlin/org/meshtastic/sdk/transport/ble/FrameStripTest.kt) | edge cases |
-| Bluetooth drain coordinator | `:transport-ble` | [`DrainCoordinatorTest`](../transport-ble/src/commonTest/kotlin/org/meshtastic/sdk/transport/ble/internal/DrainCoordinatorTest.kt) | virtual-time `runTest` |
-| Serial frame assembly | `:transport-serial` | [`SerialFrameAssemblerTest`](../transport-serial/src/commonTest/kotlin/org/meshtastic/sdk/transport/serial/SerialFrameAssemblerTest.kt) | byte-stream vectors |
+| Wire codec round trip | `:core` | [`WireCodecTest`](../core/test/org/meshtastic/sdk/WireCodecTest.kt) | byte vectors |
+| Handshake state machine | `:core` | [`HandshakeFsmTest`](../core/test/org/meshtastic/sdk/HandshakeFsmTest.kt) | transitions from [`architecture/handshake-fsm.md`](./architecture/handshake-fsm.md) |
+| Engine actor contract | `:core` | [`EngineTest`](../core/test/org/meshtastic/sdk/EngineTest.kt) | `FakeRadioTransport`, virtual time |
+| Live NodeDB merge | `:core` | [`LiveNodeDbMergeTest`](../core/test/org/meshtastic/sdk/LiveNodeDbMergeTest.kt) | `FakeRadioTransport` |
+| Bluetooth frame stripping | `:transport-ble` | [`FrameStripTest`](../transport-ble/test/org/meshtastic/sdk/transport/ble/FrameStripTest.kt) | edge cases |
+| Bluetooth drain coordinator | `:transport-ble` | [`DrainCoordinatorTest`](../transport-ble/test/org/meshtastic/sdk/transport/ble/internal/DrainCoordinatorTest.kt) | virtual-time `runTest` |
+| Serial frame assembly | `:transport-serial` | [`SerialFrameAssemblerTest`](../transport-serial/test/org/meshtastic/sdk/transport/serial/SerialFrameAssemblerTest.kt) | byte-stream vectors |
 
 A handshake failure test asserts the exact `MeshtasticException` subclass from [`error-taxonomy.md`](./error-taxonomy.md).
 
 ## Libraries
 
-The `meshtastic.kmp.library` convention plugin ([`KmpLibraryConventionPlugin.kt`](../build-logic/convention/src/main/kotlin/KmpLibraryConventionPlugin.kt)) adds these to every module's `commonTest`:
+[`tests.module-template.yaml`](../tests.module-template.yaml) adds these to the tests of every library module but `:testing`:
 
 | Library | Purpose |
 |---|---|
@@ -60,13 +58,13 @@ The `meshtastic.kmp.library` convention plugin ([`KmpLibraryConventionPlugin.kt`
 Conventions:
 
 - One test class per behavior, with descriptive names.
-- `runTest { }` for anything touching coroutines, never `runBlocking`, and no `Dispatchers.IO` in `commonTest`.
+- `runTest { }` for anything touching coroutines, never `runBlocking`, and no `Dispatchers.IO` in common tests.
 - Turbine, `runCurrent()` or a collected list for flows, never polling loops.
 - `assertFailsWith<MeshtasticException.NotConnected>` for failure contracts; the exception subclass is the contract.
 
 ## Integration tests
 
-These exercise the public contract of `RadioClient` against `FakeRadioTransport`, the same fake the `:testing` module publishes for consumers. `:core`'s `commonTest` covers:
+These exercise the public contract of `RadioClient` against `FakeRadioTransport`, the same fake the `:testing` module publishes for consumers. `:core`'s tests cover:
 
 | Scenario | Validates |
 |---|---|
@@ -82,18 +80,17 @@ These exercise the public contract of `RadioClient` against `FakeRadioTransport`
 
 `:testing` is published so consumers can use the same fixtures. Inside this repository, add it as a project dependency:
 
-```kotlin
-// build.gradle.kts
-kotlin.sourceSets.commonTest.dependencies {
-    implementation(project(":testing"))   // brings :core, Turbine and kotlinx-coroutines-test
-}
+```yaml
+# module.yaml
+test-dependencies:
+  - //testing   # brings :core, Turbine and kotlinx-coroutines-test
 ```
 
 | Fixture | Purpose | Module |
 |---|---|---|
-| [`FakeRadioTransport`](../testing/src/commonMain/kotlin/org/meshtastic/sdk/testing/FakeRadioTransport.kt) | A scripted `RadioTransport`: pre-load frames, inject frames, packets and canned admin, telemetry, routing and store-and-forward responses, and record outbound frames. With `autoHandshake = true` it answers the two-stage handshake and the owner request, so `RadioClient.connect()` reaches `Connected` without a node; `nodeNum` sets the reported NodeNum. | `:testing` |
-| [`TestClock`](../testing/src/commonMain/kotlin/org/meshtastic/sdk/testing/TestClock.kt) | A `kotlin.time.Clock` the test moves with `advance` or `set`, for `RadioClient.Builder.clock(...)`. | `:testing` |
-| [`InMemoryStorage`](../core/src/commonMain/kotlin/org/meshtastic/sdk/InMemoryStorage.kt) and `InMemoryStorageProvider` | RAM-backed `DeviceStorage` and `StorageProvider` that honor the SQLDelight backend's contract, including identity-rebind clearing in `recordOwnNode`, with no JDBC or JNI. `:testing` keeps deprecated aliases. | `:core` |
+| [`FakeRadioTransport`](../testing/src/org/meshtastic/sdk/testing/FakeRadioTransport.kt) | A scripted `RadioTransport`: pre-load frames, inject frames, packets and canned admin, telemetry, routing and store-and-forward responses, and record outbound frames. With `autoHandshake = true` it answers the two-stage handshake and the owner request, so `RadioClient.connect()` reaches `Connected` without a node; `nodeNum` sets the reported NodeNum. | `:testing` |
+| [`TestClock`](../testing/src/org/meshtastic/sdk/testing/TestClock.kt) | A `kotlin.time.Clock` the test moves with `advance` or `set`, for `RadioClient.Builder.clock(...)`. | `:testing` |
+| [`InMemoryStorage`](../core/src/org/meshtastic/sdk/InMemoryStorage.kt) and `InMemoryStorageProvider` | RAM-backed `DeviceStorage` and `StorageProvider` that honor the SQLDelight backend's contract, including identity-rebind clearing in `recordOwnNode`, with no JDBC or JNI. `:testing` keeps deprecated aliases. | `:core` |
 
 #### Engine example
 
@@ -145,7 +142,7 @@ class ConnectTest {
 }
 ```
 
-More examples sit beside the engine in [`core/src/commonTest/kotlin/org/meshtastic/sdk/`](../core/src/commonTest/kotlin/org/meshtastic/sdk/), notably `EngineTest`, `HandshakeFsmTest`, `HandshakeAndReconnectTest` and `MeshEngineEdgeCasesTest`.
+More examples sit beside the engine in [`core/test/org/meshtastic/sdk/`](../core/test/org/meshtastic/sdk/), notably `EngineTest`, `HandshakeFsmTest`, `HandshakeAndReconnectTest` and `MeshEngineEdgeCasesTest`.
 
 #### Storage example
 
@@ -174,7 +171,9 @@ class IdentityRebindExampleTest {
 }
 ```
 
-To exercise SQL itself (migrations, PRAGMA selection, transaction isolation), use the real SQLDelight driver with an in-memory database in `:storage-sqldelight`'s `jvmTest`, as `StorageDriverTest` does. That tier covers the platform `createDriver()` factories and the schema in [`Mesh.sq`](../storage-sqldelight/src/commonMain/sqldelight/org/meshtastic/sdk/storage/sqldelight/internal/Mesh.sq); `verifyMigrations = true` checks the migrations at build time.
+To exercise SQL itself (migrations, PRAGMA selection, transaction isolation), use the real SQLDelight driver with an in-memory database in `:storage-sqldelight`'s `test@jvm`, as `StorageDriverTest` does. That tier covers the platform `createDriver()` factories and the schema in [`Mesh.sq`](../storage-sqldelight/sqldelight/org/meshtastic/sdk/storage/sqldelight/internal/Mesh.sq); `./kotlin check sqldelight` checks the migrations against the committed `.db` snapshots.
+
+The `storage-sqldelight` `js` tests (5 tests over a Web Worker and OPFS) need a browser. The build compiles them and nothing runs them: the Toolchain has no browser runner for `js` tests. A browser run serves `storage-sqldelight/testResources@js`, `storage-sqldelight-web-worker/resources`, where the test worker's core script is, and the `@sqlite.org/sqlite-wasm` package at `/sqlite-wasm/`.
 
 ## Manual hardware tests
 
@@ -184,7 +183,7 @@ A manual test needs a documented reason it can't run against `FakeRadioTransport
 
 ## Coverage
 
-Kover measures JVM coverage, and the `coverage` CI job uploads it to Codecov. Codecov's project status fails when overall coverage drops by more than 1%, and its patch status is advisory; neither is a required check. iOS and other Native execution isn't counted.
+Kover measures JVM coverage, and the Linux CI job uploads it to Codecov. Codecov's project status fails when overall coverage drops by more than 1%, and its patch status is advisory; neither is a required check. iOS and other Native execution isn't counted.
 
 Behavior is the contract, not a percentage:
 
@@ -198,19 +197,20 @@ A `MeshtasticException` subclass without a test is a real gap; a coverage dip fr
 ## Local commands
 
 ```shell
-./gradlew jvmTest                                        # every module on the JVM
-./gradlew :core:jvmTest                                  # one module
-./gradlew :transport-ble:jvmTest --tests "*FrameStrip*"  # one class
-./gradlew iosSimulatorArm64Test                          # iOS (macOS)
-./gradlew jsNodeTest wasmJsNodeTest                      # JS and Wasm under the Node.js on PATH
-./gradlew jsBrowserTest                                  # browser storage tests in headless Chrome (CHROME_BIN or installed Chrome)
-./gradlew koverXmlReport                                 # JVM coverage report
-./gradlew check                                          # full gate
+./kotlin test -p jvm                                     # every module on the JVM
+./kotlin test -m core -p jvm                             # one module
+./kotlin test -p android                                 # Android host tests
+./kotlin test -p wasmJs                                  # Wasm, in a headless browser the Toolchain installs
+./kotlin test -p iosSimulatorArm64                       # iOS (macOS)
+scripts/js-test.sh [<module>...]                         # JS under the Node.js on PATH
+./kotlin do koverAgent                                   # JVM coverage: run the JVM tests with the printed agent args,
+./kotlin do koverReport                                  # then write the report, per module
+./kotlin check                                           # full gate
 ```
 
 ## Anti-patterns
 
 - Real `Dispatchers.Default` in tests. Let `runTest` control the scheduler; a test that hangs for seconds usually broke this rule.
-- `Thread.sleep` or `delay` polling in `commonTest`. Use Turbine's `awaitItem()` or `runTest`'s virtual time.
+- `Thread.sleep` or `delay` polling in common tests. Use Turbine's `awaitItem()` or `runTest`'s virtual time.
 - Mocked transports. `FakeRadioTransport` is the seam; if it can't express a case, extend the fake rather than reaching for MockK.
 - Tests of the implementation. A test that breaks on a refactor that changes no behavior is the wrong test; assert on the public contract.

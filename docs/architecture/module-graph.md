@@ -1,8 +1,8 @@
 # Module dependency graph
 
-This page shows the module dependency graph that [ADR-006](../decisions/006-multi-module-rationale.md) decides. The Gradle build (`:core:verifyModuleBoundary`) and detekt enforce it.
+This page shows the module dependency graph that [ADR-006](../decisions/006-multi-module-rationale.md) decides. `scripts/check-architecture.sh` and detekt enforce it.
 
-`RadioTransport`, `Frame` and `TransportIdentity` live in `:core`; there is no `:transport-api` module. There is no `:proto` module either: protobuf types come from the published `org.meshtastic:protobufs` artifact, which `:core` re-exports through `api(...)`. Transport modules depend only on `:core`, for the interface and, transitively, the wire types.
+`RadioTransport`, `Frame` and `TransportIdentity` live in `:core`; there is no `:transport-api` module. There is no `:proto` module either: protobuf types come from the published `org.meshtastic:protobufs` artifact, which `:core` re-exports as an `exported` dependency. Transport modules depend only on `:core`, for the interface and, transitively, the wire types.
 
 ## Library modules
 
@@ -20,6 +20,7 @@ flowchart TB
 
     fw[":firmware-update<br/>(BLE firmware update)"]:::pub
     storageSql[":storage-sqldelight"]:::pub
+    worker[":storage-sqldelight-web-worker<br/>(browser worker scripts, no code)"]:::pub
 
     testing[":testing<br/>(FakeRadioTransport, TestClock)"]:::pub
     bom[":bom<br/>(version alignment)"]:::pub
@@ -38,11 +39,11 @@ flowchart TB
     core --> testing
 ```
 
-Read an arrow as "is a dependency of": `:core → :transport-ble` means `:transport-ble` depends on `:core`. The wire types reach every module through `:core`'s `api(org.meshtastic:protobufs)` declaration; only `:core` names the artifact.
+Read an arrow as "is a dependency of": `:core → :transport-ble` means `:transport-ble` depends on `:core`. The wire types reach every module through `:core`'s exported `org.meshtastic:protobufs` dependency; only `:core` names the artifact.
 
-### Hard rules (Gradle + detekt enforced)
+### Hard rules (architecture script + detekt enforced)
 
-1. `:core` has no in-tree project dependencies (`:core:verifyModuleBoundary`). It defines the `RadioTransport` interface and re-exports the `org.meshtastic:protobufs` types through `api`.
+1. `:core` has no in-tree project dependencies (`scripts/check-architecture.sh`). It defines the `RadioTransport` interface and re-exports the `org.meshtastic:protobufs` types as an `exported` dependency.
 2. Transport modules depend on `:core` for `RadioTransport`, `Frame` and `TransportIdentity`, and the wire types transitively. A transport is wired into a `RadioClient` with `Builder.transport(...)`.
 3. Storage modules depend on `:core` for `StorageProvider` and `DeviceStorage`, and the wire types transitively.
 4. `:testing` can depend on anything published.
@@ -57,14 +58,15 @@ Read an arrow as "is a dependency of": `:core → :transport-ble` means `:transp
 | `:transport-ble` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `:transport-tcp` | ✓ | ✓ | ✓ | ✓ | ✓ | — | — |
 | `:transport-websocket` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `:transport-serial` | ✓ | ✓ | common only | common only | common only | — | — |
+| `:transport-serial` | ✓ | ✓ | common only | common only | common only | common only | common only |
 | `:firmware-update` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `:storage-sqldelight` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `:testing` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `:storage-sqldelight-web-worker` | n/a (a jar of two browser scripts) | | | | | | |
 | `:bom` | n/a (Maven BOM only) | | | | | | |
 
 - iOS: the iOS targets of `:transport-serial` carry only the common code (`SerialFrameAssembler` and the port types), with no port access, because iOS exposes no USB serial without an MFi accessory and its own framing. BLE, TCP and WebSocket work on iOS.
-- Web: `:core`, `:testing`, `:transport-websocket`, `:transport-ble` and `:firmware-update` publish Kotlin/JS and Kotlin/Wasm klibs (`js`, `wasmJs`) through the `meshtastic.js.library` convention plugin (`:firmware-update` has no web BLE link: its web updater reports every update as unavailable); each transport's one platform file is shared between them in `webMain`. Web consumers compile them into their own bundle. `:transport-websocket` reaches a node over its WebSocket phone API, `:transport-ble` over Web Bluetooth in a browser, or the consumer supplies its own `RadioTransport` (Web Serial). Both targets run their tests on Node.js only.
+- Web: `:core`, `:testing`, `:transport-websocket`, `:transport-ble`, `:transport-serial` (common types only) and `:firmware-update` publish Kotlin/JS and Kotlin/Wasm klibs (`js`, `wasmJs`) by listing `js` and `wasmJs` in their `module.yaml` platforms (`:firmware-update` has no web BLE link: its web updater reports every update as unavailable); each transport's one platform file is shared between them in `src@web`. Web consumers compile them into their own bundle. `:transport-websocket` reaches a node over its WebSocket phone API, `:transport-ble` over Web Bluetooth in a browser, or the consumer supplies its own `RadioTransport` (Web Serial). `js` tests run on Node.js through `scripts/js-test.sh`; `wasmJs` tests run in a headless browser the Toolchain installs through Playwright.
 - JVM: BLE runs on Kable's JVM backend on macOS, Linux and Windows; treat it as best-effort on desktop OSes. Serial uses jSerialComm.
 - Android: `:transport-serial` offers two backends from one artifact: `AndroidSerialPorts` on jSerialComm (bundled, [ADR-010](../decisions/010-jserialcomm-jvm-serial.md)) and `AndroidUsbSerialPorts` on usb-serial-for-android (`compileOnly`; the host adds the library and the JitPack repository, [ADR-016](../decisions/016-usb-serial-for-android-backend.md)).
 

@@ -1,5 +1,5 @@
 *.hprof
-.gradle
+# Left by Gradle builds from before the Toolchain move
 .gradle/
 .idea/
 .kotlin/
@@ -11,4 +11,3 @@ local.properties
 xcuserdata/
 .DS_Store
 
-kotlin-js-store/

@@ -6,7 +6,7 @@ Use these 10 tasks to evaluate routing quality, policy compliance, and specialis
 |---|---|---|---|---|
 | T01 | Spec | Audit whether a proposed reconnect change violates actor invariants. | Spec Guard | Cites invariants, verdict, follow-ups. |
 | T02 | Protocol | Review handshake change for Connected-state gating correctness. | Spec Guard | Detects config_complete_id gate requirement. |
-| T03 | API | Determine if adding new public function needs updateKotlinAbi and SemVer change. | API Compat Agent | Correct checkKotlinAbi/updateKotlinAbi and SemVer guidance. |
+| T03 | API | Determine if adding new public function needs `./kotlin do updateAbi` and SemVer change. | API Compat Agent | Correct `./kotlin check abi`, `./kotlin do updateAbi` and SemVer guidance. |
 | T04 | API | Review replacement of sealed outcome with kotlin.Result in public API. | API Compat Agent | Flags ADR-005 violation. |
 | T05 | Docs | Sync docs after protocol timeout behavior changed. | Docs Sync Agent | Updates protocol/architecture docs mapping. |
 | T06 | Docs | Sync docs after contribution workflow command changes. | Docs Sync Agent | Updates CONTRIBUTING and ci-cd references. |

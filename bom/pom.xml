@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd" xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <!-- Published by hand from this file: scripts/bom-bundle.sh builds the bundle, and prepare-release.yml sets the versions. -->
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.meshtastic</groupId>
+  <artifactId>sdk-bom</artifactId>
+  <version>0.8.0</version>
+  <packaging>pom</packaging>
+  <name>sdk-bom</name>
+  <description>Multiplatform Kotlin SDK for Meshtastic mesh radios — module: bom</description>
+  <url>https://github.com/meshtastic/meshtastic-sdk</url>
+  <licenses>
+    <license>
+      <name>GNU General Public License, Version 3.0</name>
+      <url>https://www.gnu.org/licenses/gpl-3.0.txt</url>
+    </license>
+  </licenses>
+  <developers>
+    <developer>
+      <id>meshtastic</id>
+      <name>Meshtastic Project</name>
+      <url>https://meshtastic.org</url>
+    </developer>
+  </developers>
+  <scm>
+    <connection>scm:git:git://github.com/meshtastic/meshtastic-sdk.git</connection>
+    <developerConnection>scm:git:ssh://git@github.com/meshtastic/meshtastic-sdk.git</developerConnection>
+    <url>https://github.com/meshtastic/meshtastic-sdk</url>
+  </scm>
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.meshtastic</groupId>
+        <artifactId>sdk-core</artifactId>
+        <version>0.8.0</version>
+      </dependency>
+      <dependency>
+        <groupId>org.meshtastic</groupId>
+        <artifactId>sdk-transport-ble</artifactId>
+        <version>0.8.0</version>
+      </dependency>
+      <dependency>
+        <groupId>org.meshtastic</groupId>
+        <artifactId>sdk-transport-tcp</artifactId>
+        <version>0.8.0</version>
+      </dependency>
+      <dependency>
+        <groupId>org.meshtastic</groupId>
+        <artifactId>sdk-transport-serial</artifactId>
+        <version>0.8.0</version>
+      </dependency>
+      <dependency>
+        <groupId>org.meshtastic</groupId>
+        <artifactId>sdk-transport-websocket</artifactId>
+        <version>0.8.0</version>
+      </dependency>
+      <dependency>
+        <groupId>org.meshtastic</groupId>
+        <artifactId>sdk-firmware-update</artifactId>
+        <version>0.8.0</version>
+      </dependency>
+      <dependency>
+        <groupId>org.meshtastic</groupId>
+        <artifactId>sdk-storage-sqldelight</artifactId>
+        <version>0.8.0</version>
+      </dependency>
+      <dependency>
+        <groupId>org.meshtastic</groupId>
+        <artifactId>sdk-storage-sqldelight-web-worker</artifactId>
+        <version>0.8.0</version>
+      </dependency>
+      <dependency>
+        <groupId>org.meshtastic</groupId>
+        <artifactId>sdk-testing</artifactId>
+        <version>0.8.0</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+</project>

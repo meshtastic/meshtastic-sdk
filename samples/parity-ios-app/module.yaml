@@ -1,0 +1,11 @@
+product: ios/app
+
+apply:
+  - //common.module-template.yaml
+
+dependencies:
+  - //samples/parity-app
+
+settings:
+  compose:
+    enabled: true

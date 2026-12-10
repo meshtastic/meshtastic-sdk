@@ -1,7 +1,7 @@
 # .github/workflows/docs.yml
 #
-# Builds aggregated Dokka HTML documentation and deploys to GitHub Pages on
-# every push to main. The site is also built (but not deployed) on pull
+# Builds the Dokka HTML API reference of every library and deploys it to GitHub
+# Pages on every push to main. The site is also built (but not deployed) on pull
 # requests so documentation regressions are caught before merge.
 #
 # URL after deployment: https://meshtastic.github.io/meshtastic-sdk/
@@ -31,27 +31,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: recursive
 
-      - name: Set up JDK 25
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/.github/actions/kotlin-toolchain-setup@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
         with:
-          java-version: "25"
-          distribution: temurin
+          konan: false # JVM only
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-        with:
-          develocity-access-key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
+      # The dokka plugin (plugins/dokka) reads each module against its JVM classpath and writes build/dokka/<module>.
+      - name: Build documentation
+        run: |
+          # shellcheck disable=SC1010 # `do` is the Toolchain's command for plugin commands
+          ./kotlin do dokka > "$RUNNER_TEMP/dokka.log" 2>&1 || { cat "$RUNNER_TEMP/dokka.log"; exit 1; }
+          cat "$RUNNER_TEMP/dokka.log"
+          if grep -q 'is unresolved' "$RUNNER_TEMP/dokka.log"; then echo "::error::Dokka left a type unresolved"; exit 1; fi
 
-      - name: Build aggregated documentation
-        run: ./gradlew :dokkaGenerate --no-daemon
+      - name: Assemble the site
+        run: scripts/docs-site.sh build/site
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          path: build/dokka/html
+          path: build/site
 
   deploy:
     name: Deploy to GitHub Pages

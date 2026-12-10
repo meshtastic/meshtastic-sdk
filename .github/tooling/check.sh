@@ -47,8 +47,8 @@ ajv validate --spec=draft2019 -s .github/tooling/agent-report.schema.json -d .gi
 echo "[tooling] Linting shell scripts"
 find .github -type f -name "*.sh" -print0 | xargs -0 shellcheck
 
-echo "[tooling] Linting changelog scripts"
-shellcheck scripts/changelog.sh scripts/changelog_test.sh
+echo "[tooling] Linting scripts"
+shellcheck scripts/*.sh
 
 echo "[tooling] Testing changelog.sh"
 bash scripts/changelog_test.sh

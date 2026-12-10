@@ -1,0 +1,57 @@
+# Applied by every published library module.
+apply:
+  - //common.module-template.yaml
+  - //published.module-template.yaml
+
+# kotlinx-coroutines-core reaches every library through core, which exports it at the oldest version the SDK supports.
+# A module that listed that floor again would be overridden by whatever its own dependencies need.
+dependencies:
+  - $libs.kotlinxDatetime
+  - $libs.kermit
+
+settings:
+  kotlin:
+    explicitApi: strict
+  jvm:
+    # Built on JDK 21; the published bytecode and the JDK API it may call are 17, so a JDK 17 host runs it.
+    release: 17
+  android:
+    minSdk: 26
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2
+
+plugins:
+  abi:
+    enabled: true
+    # Implementation packages, such as the classes SQLDelight generates, are no part of the promise.
+    excludedNames: ["**.internal.**"]
+  dokka:
+    enabled: true
+    includes: [Module.md]
+
+# Warnings fail the leaf compiles only: a shared fragment's metadata compile warns about a flag the Toolchain passes.
+# -Xjvm-expose-boxed gives Java callers unmangled accessors for the value classes (NodeId, ChannelIndex, MessageId).
+settings@jvm:
+  kotlin:
+    allWarningsAsErrors: true
+    freeCompilerArgs: [-Xjvm-expose-boxed]
+settings@android:
+  kotlin:
+    allWarningsAsErrors: true
+    freeCompilerArgs: [-Xjvm-expose-boxed]
+settings@iosArm64:
+  kotlin:
+    allWarningsAsErrors: true
+settings@iosSimulatorArm64:
+  kotlin:
+    allWarningsAsErrors: true
+settings@iosX64:
+  kotlin:
+    allWarningsAsErrors: true
+settings@js:
+  kotlin:
+    allWarningsAsErrors: true
+settings@wasmJs:
+  kotlin:
+    allWarningsAsErrors: true

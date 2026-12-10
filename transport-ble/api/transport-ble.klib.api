@@ -5,7 +5,7 @@
 // - Show manifest properties: true
 // - Show declarations: true
 
-// Library unique name: <org.meshtastic:transport-ble>
+// Library unique name: <org.meshtastic:sdk-transport-ble>
 final class org.meshtastic.sdk.transport.ble/BleResilience { // org.meshtastic.sdk.transport.ble/BleResilience|null[0]
     constructor <init>(kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Int? = ...) // org.meshtastic.sdk.transport.ble/BleResilience.<init>|<init>(kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Int?){}[0]
 

@@ -1,0 +1,46 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosArm64, iosSimulatorArm64, iosX64, js, wasmJs]
+
+apply:
+  - //library.module-template.yaml
+  - //tests.module-template.yaml
+
+aliases:
+  - jvmAndroid: [jvm, android]
+
+dependencies:
+  - //core: exported
+
+dependencies@jvmAndroid:
+  - $libs.jSerialComm
+
+# usb-serial-for-android is on JitPack only: a host that wants the Android USB backend adds it and the repository.
+dependencies@android:
+  - $libs.usbSerialForAndroid: compile-only
+
+# The compile-only dependency above already reaches the test compile; the host tests need it at run time too.
+test-dependencies@android:
+  - $libs.usbSerialForAndroid: runtime-only
+
+repositories:
+  - id: jitpack
+    url: https://jitpack.io
+
+settings:
+  android:
+    namespace: org.meshtastic.sdk.transport.serial
+  publishing:
+    artifactId: sdk-transport-serial
+    pom:
+      name: sdk-transport-serial
+      description: "Multiplatform Kotlin SDK for Meshtastic mesh radios — module: transport-serial"
+
+# A consumer's JavaScript build names this module's output as it did when Gradle built the library. The tests link
+# under the same name: a test file with a main file's package and name would overwrite it there.
+settings@js:
+  kotlin:
+    freeCompilerArgs: [-Xir-per-module-output-name=meshtastic-sdk-transport-serial]
+settings@wasmJs:
+  kotlin:
+    freeCompilerArgs: [-Xir-per-module-output-name=meshtastic-sdk-transport-serial]

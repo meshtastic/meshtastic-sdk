@@ -21,7 +21,7 @@ Use this skill before final merge recommendations or version tag release candida
 - RELEASING.md
 
 ## Workflow
-1. Validate local prerequisites and submodule state.
+1. Validate local prerequisites.
 2. Run required quality checks (targeted first, full gate before finish).
 3. Evaluate API impact and baseline updates.
 4. Evaluate SemVer implications.
@@ -29,10 +29,14 @@ Use this skill before final merge recommendations or version tag release candida
 6. Produce release verdict with blockers and confidence level.
 
 ## Command Set
-- ./gradlew detekt spotlessCheck
-- ./gradlew checkKotlinAbi
-- ./gradlew check
-- ./gradlew updateKotlinAbi (intentional API changes only)
+- ./kotlin check lint detekt sqldelight
+- scripts/check-architecture.sh
+- ./kotlin build
+- ./kotlin check abi
+- ./kotlin test -p jvm -p android -p wasmJs
+- ./kotlin test -p iosSimulatorArm64
+- scripts/js-test.sh
+- ./kotlin do updateAbi (intentional API changes only)
 
 ## Deliverable
 - Gate status table

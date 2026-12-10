@@ -6,7 +6,7 @@ Bluetooth LE transport for the Meshtastic KMP SDK. It implements `RadioTransport
 
 | Target | Backend | Requirements |
 |---|---|---|
-| Android | `BluetoothGatt` | API 26 (`androidMinSdk`). API 31 and later need `BLUETOOTH_SCAN` and `BLUETOOTH_CONNECT`; API 34 and later need a [foreground service of type `connectedDevice`](../docs/architecture/android-platform-constraints.md) to keep the link alive in the background. |
+| Android | `BluetoothGatt` | API 26 (`minSdk`). API 31 and later need `BLUETOOTH_SCAN` and `BLUETOOTH_CONNECT`; API 34 and later need a [foreground service of type `connectedDevice`](../docs/architecture/android-platform-constraints.md) to keep the link alive in the background. |
 | iOS | CoreBluetooth | `NSBluetoothAlwaysUsageDescription` in `Info.plist`. |
 | JVM (macOS) | CoreBluetooth through btleplug | none beyond OS Bluetooth permission |
 | JVM (Linux) | BlueZ over D-Bus through btleplug | BlueZ 5 and access to the system bus (typically the `bluetooth` group) |
@@ -35,7 +35,7 @@ Every GATT operation carries exactly one `ToRadio` or `FromRadio`. On Android, K
 
 ## Bonding and pairing
 
-`BleTransport.connect()` goes through an explicit `TransportState.Bonding` step (see [`TransportState`](../core/src/commonMain/kotlin/org/meshtastic/sdk/Transport.kt)):
+`BleTransport.connect()` goes through an explicit `TransportState.Bonding` step (see [`TransportState`](../core/src/org/meshtastic/sdk/Transport.kt)):
 
 ```text
 Disconnected → Connecting → Bonding → Connected

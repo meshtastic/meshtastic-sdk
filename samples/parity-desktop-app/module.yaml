@@ -1,0 +1,16 @@
+product: jvm/app
+
+apply:
+  - //common.module-template.yaml
+
+dependencies:
+  - //samples/parity-app
+  - $compose.desktop.currentOs
+
+settings:
+  kotlin:
+    allWarningsAsErrors: true
+  jvm:
+    mainClass: org.meshtastic.sample.MainKt
+  compose:
+    enabled: true

@@ -903,7 +903,7 @@ public class InMemoryStorageProvider : StorageProvider
 
 `recordOwnNode` is the factory-reset detector. On a NodeNum that differs from the one stored for this identity, an implementation clears its state and records the new tuple. With the three-argument overload and an equal stored `device_id`, the device renumbered: the implementation keeps its state, removes the old own-node row, and records the new tuple. The engine reports both as `MeshEvent.IdentityRebound` ([storage.md](./architecture/storage.md#identity-rebind-detection-s-p0-2)).
 
-`InMemoryStorageProvider` suits one-shot tools, gateways that rebuild state from the handshake, and web targets. `:storage-sqldelight` is the persistent backend on JVM, Android, and iOS.
+`InMemoryStorageProvider` suits one-shot tools, gateways that rebuild state from the handshake, and web targets. `:storage-sqldelight` is the persistent backend on JVM, Android and iOS, and in a browser through a Web Worker.
 
 ## Transport
 

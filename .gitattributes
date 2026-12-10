@@ -13,13 +13,11 @@
 *.keystore binary
 *.jks    binary
 
-# Gradle wrapper
-gradlew      text eol=lf
-gradlew.bat  text eol=crlf
-gradle/wrapper/gradle-wrapper.jar binary
+# cmd.exe needs CRLF to find a batch file's labels
+kotlin.bat   text eol=crlf
 
 # Generated / vendored sources should not skew GitHub language stats
-**/build/generated/**            linguist-generated
+**/build/**                      linguist-generated
 docs/scaffold/**                 linguist-documentation
 
 # Diff hints
