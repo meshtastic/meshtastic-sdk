@@ -1,0 +1,25 @@
+product: android/app
+
+apply:
+  - //common.module-template.yaml
+
+dependencies:
+  - //samples/parity-app
+  - //storage-sqldelight
+  - $libs.androidxActivityCompose
+
+settings:
+  kotlin:
+    allWarningsAsErrors: true
+  android:
+    applicationId: org.meshtastic.sample.parity
+    namespace: org.meshtastic.sample.parity
+    versionCode: 1
+    versionName: 0.1.0
+    targetSdk: 37
+    minSdk: 26
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2
+  compose:
+    enabled: true

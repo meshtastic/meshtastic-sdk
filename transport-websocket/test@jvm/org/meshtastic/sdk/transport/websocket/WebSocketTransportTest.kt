@@ -93,40 +93,44 @@ class WebSocketTransportTest {
     private class RawServer(private val afterUpgrade: ((java.net.Socket) -> Unit)?) {
         private val socket = ServerSocket(0)
         val port: Int = socket.localPort
-        private val worker = Thread {
-            try {
-                val client = socket.accept()
-                if (afterUpgrade == null) {
-                    Thread.sleep(30_000)
-                    return@Thread
-                }
-                val input = client.getInputStream().bufferedReader()
-                var key = ""
-                while (true) {
-                    val line = input.readLine() ?: return@Thread
-                    if (line.isEmpty()) break
-                    if (line.startsWith("Sec-WebSocket-Key:", ignoreCase = true)) key = line.substringAfter(':').trim()
-                }
-                val accept = Base64.getEncoder().encodeToString(
-                    MessageDigest.getInstance(
-                        "SHA-1",
-                    ).digest((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").toByteArray()),
-                )
-                client.getOutputStream().apply {
-                    write(
-                        (
-                            "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
-                                "Sec-WebSocket-Accept: $accept\r\n\r\n"
-                            ).toByteArray(),
+        init {
+            Thread {
+                try {
+                    val client = socket.accept()
+                    if (afterUpgrade == null) {
+                        Thread.sleep(30_000)
+                        return@Thread
+                    }
+                    val input = client.getInputStream().bufferedReader()
+                    var key = ""
+                    while (true) {
+                        val line = input.readLine() ?: return@Thread
+                        if (line.isEmpty()) break
+                        if (line.startsWith("Sec-WebSocket-Key:", ignoreCase = true)) {
+                            key = line.substringAfter(':').trim()
+                        }
+                    }
+                    val accept = Base64.getEncoder().encodeToString(
+                        MessageDigest.getInstance(
+                            "SHA-1",
+                        ).digest((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").toByteArray()),
                     )
-                    flush()
+                    client.getOutputStream().apply {
+                        write(
+                            (
+                                "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
+                                    "Sec-WebSocket-Accept: $accept\r\n\r\n"
+                                ).toByteArray(),
+                        )
+                        flush()
+                    }
+                    afterUpgrade.invoke(client)
+                } catch (_: Exception) {
                 }
-                afterUpgrade.invoke(client)
-            } catch (_: Exception) {
+            }.apply {
+                isDaemon = true
+                start()
             }
-        }.apply {
-            isDaemon = true
-            start()
         }
         fun stop() = socket.close()
     }
@@ -138,48 +142,52 @@ class WebSocketTransportTest {
         val clientClosed = CompletableDeferred<Unit>()
         private val socket = ServerSocket(0)
         val port: Int = socket.localPort
-        private val worker = Thread {
-            try {
-                val client = socket.accept()
-                val input = client.getInputStream().bufferedReader()
-                var key = ""
-                while (true) {
-                    val line = input.readLine() ?: return@Thread
-                    if (line.isEmpty()) break
-                    if (line.startsWith("Sec-WebSocket-Key:", ignoreCase = true)) key = line.substringAfter(':').trim()
-                }
-                requestSeen.complete(Unit)
-                Thread {
-                    try {
-                        while (input.read() != -1) {
+        init {
+            Thread {
+                try {
+                    val client = socket.accept()
+                    val input = client.getInputStream().bufferedReader()
+                    var key = ""
+                    while (true) {
+                        val line = input.readLine() ?: return@Thread
+                        if (line.isEmpty()) break
+                        if (line.startsWith("Sec-WebSocket-Key:", ignoreCase = true)) {
+                            key = line.substringAfter(':').trim()
                         }
-                    } catch (_: Exception) {
                     }
-                    clientClosed.complete(Unit)
-                }.apply {
-                    isDaemon = true
-                    start()
-                }
-                runBlocking { gate.await() }
-                val accept = Base64.getEncoder().encodeToString(
-                    MessageDigest.getInstance(
-                        "SHA-1",
-                    ).digest((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").toByteArray()),
-                )
-                client.getOutputStream().apply {
-                    write(
-                        (
-                            "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
-                                "Sec-WebSocket-Accept: $accept\r\n\r\n"
-                            ).toByteArray(),
+                    requestSeen.complete(Unit)
+                    Thread {
+                        try {
+                            while (input.read() != -1) {
+                            }
+                        } catch (_: Exception) {
+                        }
+                        clientClosed.complete(Unit)
+                    }.apply {
+                        isDaemon = true
+                        start()
+                    }
+                    runBlocking { gate.await() }
+                    val accept = Base64.getEncoder().encodeToString(
+                        MessageDigest.getInstance(
+                            "SHA-1",
+                        ).digest((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").toByteArray()),
                     )
-                    flush()
+                    client.getOutputStream().apply {
+                        write(
+                            (
+                                "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
+                                    "Sec-WebSocket-Accept: $accept\r\n\r\n"
+                                ).toByteArray(),
+                        )
+                        flush()
+                    }
+                } catch (_: Exception) {
                 }
-            } catch (_: Exception) {
+            }.apply {
+                isDaemon = true
+                start()
             }
-        }.apply {
-            isDaemon = true
-            start()
         }
         fun stop() = socket.close()
     }
@@ -624,51 +632,53 @@ class WebSocketTransportTest {
         val permits = java.util.concurrent.Semaphore(0)
         private val socket = ServerSocket(0)
         val port: Int = socket.localPort
-        private val worker = Thread {
-            try {
-                while (true) {
-                    val client = socket.accept()
-                    val input = client.getInputStream().bufferedReader()
-                    var key = ""
+        init {
+            Thread {
+                try {
                     while (true) {
-                        val line = input.readLine() ?: break
-                        if (line.isEmpty()) break
-                        if (line.startsWith("Sec-WebSocket-Key:", ignoreCase = true)) {
-                            key = line.substringAfter(':').trim()
+                        val client = socket.accept()
+                        val input = client.getInputStream().bufferedReader()
+                        var key = ""
+                        while (true) {
+                            val line = input.readLine() ?: break
+                            if (line.isEmpty()) break
+                            if (line.startsWith("Sec-WebSocket-Key:", ignoreCase = true)) {
+                                key = line.substringAfter(':').trim()
+                            }
                         }
-                    }
-                    val mode = modes.poll() ?: "drop"
-                    val out = client.getOutputStream()
-                    if (mode == "refuse") {
-                        out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n".toByteArray())
+                        val mode = modes.poll() ?: "drop"
+                        val out = client.getOutputStream()
+                        if (mode == "refuse") {
+                            out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n".toByteArray())
+                            out.flush()
+                            client.close()
+                            continue
+                        }
+                        val accept = Base64.getEncoder().encodeToString(
+                            MessageDigest.getInstance(
+                                "SHA-1",
+                            ).digest((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").toByteArray()),
+                        )
+                        out.write(
+                            (
+                                "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
+                                    "Sec-WebSocket-Accept: $accept\r\n\r\n"
+                                ).toByteArray(),
+                        )
                         out.flush()
+                        permits.acquire()
+                        if (mode == "close") {
+                            out.write(byteArrayOf(0x88.toByte(), 2, 0x03, 0xE8.toByte()))
+                            out.flush()
+                        }
                         client.close()
-                        continue
                     }
-                    val accept = Base64.getEncoder().encodeToString(
-                        MessageDigest.getInstance(
-                            "SHA-1",
-                        ).digest((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").toByteArray()),
-                    )
-                    out.write(
-                        (
-                            "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
-                                "Sec-WebSocket-Accept: $accept\r\n\r\n"
-                            ).toByteArray(),
-                    )
-                    out.flush()
-                    permits.acquire()
-                    if (mode == "close") {
-                        out.write(byteArrayOf(0x88.toByte(), 2, 0x03, 0xE8.toByte()))
-                        out.flush()
-                    }
-                    client.close()
+                } catch (_: Exception) {
                 }
-            } catch (_: Exception) {
+            }.apply {
+                isDaemon = true
+                start()
             }
-        }.apply {
-            isDaemon = true
-            start()
         }
         fun stop() = socket.close()
     }

@@ -610,7 +610,7 @@ internal class LegacyDfuTransportTest {
                 throw AssertionError("Simulated assertion failure during control point write")
             }
             if (throwExceptionOnControlPointWrites && isControlPoint) {
-                throw IllegalStateException("Simulated link failure during control point write")
+                error("Simulated link failure during control point write")
             }
             if (hangOnControlPointWrites && isControlPoint) {
                 awaitCancellation()

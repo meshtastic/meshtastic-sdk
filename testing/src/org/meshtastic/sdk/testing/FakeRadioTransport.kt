@@ -128,7 +128,7 @@ public class FakeRadioTransport(
         pkiEncrypted: Boolean = fromNode != nodeNum,
         channel: Int = 0,
     ) {
-        val payload = okio.ByteString.of(*AdminMessage.ADAPTER.encode(response))
+        val payload = AdminMessage.ADAPTER.encode(response).toByteString()
         val packet = MeshPacket.Builder().also { wb ->
             wb.from = fromNode
             wb.to = 0
@@ -149,7 +149,7 @@ public class FakeRadioTransport(
         telemetry: org.meshtastic.proto.Telemetry,
         fromNode: Int = nodeNum,
     ) {
-        val payload = okio.ByteString.of(*org.meshtastic.proto.Telemetry.ADAPTER.encode(telemetry))
+        val payload = org.meshtastic.proto.Telemetry.ADAPTER.encode(telemetry).toByteString()
         val packet = MeshPacket.Builder().also { wb ->
             wb.from = fromNode
             wb.to = 0
@@ -165,7 +165,7 @@ public class FakeRadioTransport(
     /** Inject a traceroute reply correlated to [requestId], as `TraceRouteModule` sends it. */
     public fun injectRouteReply(requestId: Int, reply: org.meshtastic.proto.RouteDiscovery, fromNode: Int = nodeNum) {
         // Firmware's TraceRouteModule replies on TRACEROUTE_APP with the RouteDiscovery itself.
-        val payload = okio.ByteString.of(*org.meshtastic.proto.RouteDiscovery.ADAPTER.encode(reply))
+        val payload = org.meshtastic.proto.RouteDiscovery.ADAPTER.encode(reply).toByteString()
         val packet = MeshPacket.Builder().also { wb ->
             wb.from = fromNode
             wb.to = 0
@@ -180,13 +180,11 @@ public class FakeRadioTransport(
 
     /** Inject a Routing error correlated to [requestId] (failure-mapping tests). */
     public fun injectRoutingError(requestId: Int, error: Routing.Error, fromNode: Int = nodeNum) {
-        val payload = okio.ByteString.of(
-            *Routing.ADAPTER.encode(
-                Routing.Builder().also { wb ->
-                    wb.error_reason = error
-                }.build(),
-            ),
-        )
+        val payload = Routing.ADAPTER.encode(
+            Routing.Builder().also { wb ->
+                wb.error_reason = error
+            }.build(),
+        ).toByteString()
         val packet = MeshPacket.Builder().also { wb ->
             wb.from = fromNode
             wb.to = 0
@@ -205,7 +203,7 @@ public class FakeRadioTransport(
         info: org.meshtastic.proto.NeighborInfo,
         fromNode: Int = nodeNum,
     ) {
-        val payload = okio.ByteString.of(*org.meshtastic.proto.NeighborInfo.ADAPTER.encode(info))
+        val payload = org.meshtastic.proto.NeighborInfo.ADAPTER.encode(info).toByteString()
         val packet = MeshPacket.Builder().also { wb ->
             wb.from = fromNode
             wb.to = 0
@@ -224,7 +222,7 @@ public class FakeRadioTransport(
         message: org.meshtastic.proto.StoreAndForward,
         fromNode: Int = nodeNum,
     ) {
-        val payload = okio.ByteString.of(*org.meshtastic.proto.StoreAndForward.ADAPTER.encode(message))
+        val payload = org.meshtastic.proto.StoreAndForward.ADAPTER.encode(message).toByteString()
         val packet = MeshPacket.Builder().also { wb ->
             wb.from = fromNode
             wb.to = 0
@@ -239,13 +237,11 @@ public class FakeRadioTransport(
 
     /** Inject a Routing.Ack correlated to [requestId] (setter ack-style tests). */
     public fun injectRoutingAck(requestId: Int, fromNode: Int = nodeNum) {
-        val payload = okio.ByteString.of(
-            *Routing.ADAPTER.encode(
-                Routing.Builder().also { wb ->
-                    wb.error_reason = Routing.Error.NONE
-                }.build(),
-            ),
-        )
+        val payload = Routing.ADAPTER.encode(
+            Routing.Builder().also { wb ->
+                wb.error_reason = Routing.Error.NONE
+            }.build(),
+        ).toByteString()
         val packet = MeshPacket.Builder().also { wb ->
             wb.from = fromNode
             wb.to = 0
@@ -369,7 +365,7 @@ public class FakeRadioTransport(
                 wb.session_passkey = okio.ByteString.EMPTY
             }.build()
             val encoded = AdminMessage.ADAPTER.encode(response)
-            val responsePayload = okio.ByteString.of(*encoded)
+            val responsePayload = encoded.toByteString()
             val responsePacket = MeshPacket.Builder().also { wb ->
                 wb.from = nodeNum
                 wb.to = packet.from

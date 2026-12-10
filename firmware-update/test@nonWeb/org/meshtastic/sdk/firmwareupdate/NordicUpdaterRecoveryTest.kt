@@ -153,13 +153,4 @@ class NordicUpdaterRecoveryTest {
         assertEquals(UpdateFailure.StartTimedOut, events.filterIsInstance<UpdateEvent.Failed>().single().failure)
         assertFalse(LegacyDfuOpcode.START_DFU in connection.controlPointOpcodes())
     }
-
-    /** Detection finds nothing; every later Legacy scan, a session's, finds the bootloader. */
-    private fun bootloaderOnlySessionsFind(connection: FakeLinkConnection): FakeFirmwareLink {
-        var legacyScans = 0
-        return scanning(connection) { serviceUuid ->
-            val found = serviceUuid == LegacyDfuUuids.SERVICE && legacyScans++ > 0
-            if (found) flowOf(FakeLinkPeripheral(target)) else emptyFlow()
-        }
-    }
 }

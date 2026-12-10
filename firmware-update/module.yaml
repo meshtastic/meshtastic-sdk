@@ -1,0 +1,50 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosArm64, iosSimulatorArm64, iosX64, js, wasmJs]
+
+apply:
+  - //library.module-template.yaml
+  - //tests.module-template.yaml
+
+# What cannot run in a browser: the Kable link and the TCP OTA socket.
+aliases:
+  - nonWeb: [jvm, android, iosArm64, iosSimulatorArm64, iosX64]
+
+dependencies:
+  - //core: exported
+  - //transport-ble
+  - $libs.kotlinxSerializationJson
+
+dependencies@nonWeb:
+  - $libs.ktorNetwork
+  - $libs.kable: exported
+
+test-dependencies:
+  - //testing
+
+settings:
+  kotlin:
+    serialization:
+      enabled: true
+      # Must equal `kotlinxSerialization` in the catalog, which pins the json format.
+      version: 1.13.0
+  android:
+    namespace: org.meshtastic.sdk.firmware.update
+  publishing:
+    artifactId: sdk-firmware-update
+    pom:
+      name: sdk-firmware-update
+      description: "Multiplatform Kotlin SDK for Meshtastic mesh radios — module: firmware-update"
+
+test-settings:
+  kotlin:
+    optIns: [kotlinx.coroutines.ExperimentalCoroutinesApi]
+
+# A consumer's JavaScript build names this module's output as it did when Gradle built the library. The tests link
+# under the same name: a test file with a main file's package and name would overwrite it there.
+settings@js:
+  kotlin:
+    freeCompilerArgs: [-Xir-per-module-output-name=meshtastic-sdk-firmware-update]
+settings@wasmJs:
+  kotlin:
+    freeCompilerArgs: [-Xir-per-module-output-name=meshtastic-sdk-firmware-update]

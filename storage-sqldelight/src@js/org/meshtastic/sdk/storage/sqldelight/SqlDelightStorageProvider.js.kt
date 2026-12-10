@@ -20,8 +20,9 @@ import org.w3c.dom.WorkerType
  * Creates a browser provider whose databases run in workers made by [createWorker].
  *
  * [createWorker] receives the database file name (`":memory:"` for in-memory mode) and returns a
- * module worker that speaks the SQLDelight web-worker protocol, such as one started from the
- * `sqlite-opfs.worker.mjs` script shipped with this module:
+ * module worker that speaks the SQLDelight web-worker protocol, such as one started from this
+ * module's `sqlite-opfs.worker.mjs` script. The published klib does not carry the script; take it
+ * from `storage-sqldelight/resources@js` in the sdk repository:
  *
  * ```kotlin
  * SqlDelightStorageProvider("meshtastic") { dbFile ->

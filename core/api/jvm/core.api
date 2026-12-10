@@ -1418,7 +1418,7 @@ public abstract class org/meshtastic/sdk/MeshtasticException : java/lang/Excepti
 	public final fun getOperation ()Ljava/lang/String;
 	public final fun getTransportIdentity ()Lorg/meshtastic/sdk/TransportIdentity;
 	public final fun getTransportIdentity-qAME2vk ()Ljava/lang/String;
-	public final fun setTransportIdentity$org_meshtastic_core (Lorg/meshtastic/sdk/TransportIdentity;)V
+	public final fun setTransportIdentity$org_meshtastic_sdk_core (Lorg/meshtastic/sdk/TransportIdentity;)V
 	public final fun withContext (Lorg/meshtastic/sdk/MeshtasticException;Lorg/meshtastic/sdk/TransportIdentity;Ljava/lang/String;)Lorg/meshtastic/sdk/MeshtasticException;
 	public final fun withContext-V_XA3as (Lorg/meshtastic/sdk/MeshtasticException;Ljava/lang/String;Ljava/lang/String;)Lorg/meshtastic/sdk/MeshtasticException;
 	public static synthetic fun withContext-V_XA3as$default (Lorg/meshtastic/sdk/MeshtasticException;Lorg/meshtastic/sdk/MeshtasticException;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/meshtastic/sdk/MeshtasticException;

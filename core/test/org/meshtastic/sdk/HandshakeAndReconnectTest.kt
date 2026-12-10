@@ -1007,7 +1007,7 @@ class HandshakeAndReconnectTest {
             provider = { attempt, _ ->
                 if (attempt > 0) {
                     calls += 1
-                    if (calls == 1) throw IllegalStateException("usb permission pending")
+                    if (calls == 1) error("usb permission pending")
                 }
                 transport
             },
@@ -1964,8 +1964,6 @@ class HandshakeAndReconnectTest {
         if (bytes.size < 4) return null
         return runCatching { ToRadio.ADAPTER.decode(bytes.copyOfRange(4, bytes.size)) }.getOrNull()
     }
-
-    private fun encodeFromRadio(fromRadio: org.meshtastic.proto.FromRadio): Frame = fromRadio.toFrame()
 
     private sealed interface ConnectOutcome {
         data object Success : ConnectOutcome

@@ -5,7 +5,7 @@
 // - Show manifest properties: true
 // - Show declarations: true
 
-// Library unique name: <org.meshtastic:storage-sqldelight>
+// Library unique name: <org.meshtastic:sdk-storage-sqldelight>
 final class org.meshtastic.sdk.storage.sqldelight/SqlDelightStorageProvider : org.meshtastic.sdk/StorageProvider { // org.meshtastic.sdk.storage.sqldelight/SqlDelightStorageProvider|null[0]
     constructor <init>(kotlin/String = ...) // org.meshtastic.sdk.storage.sqldelight/SqlDelightStorageProvider.<init>|<init>(kotlin.String){}[0]
 

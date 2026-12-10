@@ -70,7 +70,7 @@ internal class DrainCoordinator(
         // before subscription started, and `fromnum` only fires on *new* writes.
         wake()
         var firstReadPending = true
-        for (signal in wakeSignals) {
+        for (ignored in wakeSignals) {
             // Pump until the device returns empty (queue drained), the
             // connection reports closed, or a single read exceeds [readTimeoutMs].
             while (true) {

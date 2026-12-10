@@ -56,7 +56,7 @@ internal class FakePeripheral(
         if (hangConnect) awaitCancellation()
         if (failConnects > 0) {
             failConnects--
-            throw IllegalStateException("connect failed")
+            error("connect failed")
         }
         state.value = State.Connected(scope)
         return scope

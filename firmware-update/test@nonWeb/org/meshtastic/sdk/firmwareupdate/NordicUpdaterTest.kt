@@ -236,7 +236,7 @@ class NordicUpdaterTest {
                             ok(LegacyDfuOpcode.START_DFU),
                         )
                     }
-                    if (packetWrites > 2) throw IllegalStateException("link write failed")
+                    if (packetWrites > 2) error("link write failed")
                 }
 
                 characteristic == LegacyDfuUuids.CONTROL_POINT &&

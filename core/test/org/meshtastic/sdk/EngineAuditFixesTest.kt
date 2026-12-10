@@ -36,7 +36,6 @@ import org.meshtastic.sdk.testing.toFrame
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.time.Duration.Companion.seconds
 
@@ -429,8 +428,4 @@ class EngineAuditFixesTest {
         const val STAGE1_NONCE = 69420
         const val STAGE2_NONCE = 69421
     }
-
-    // Suppress unused for assertNotEquals (kept for future regression guards).
-    @Suppress("unused")
-    private fun unused() = assertNotEquals(0, 1)
 }

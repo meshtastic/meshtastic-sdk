@@ -1,0 +1,30 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosArm64, iosSimulatorArm64, iosX64, js, wasmJs]
+
+apply:
+  - //library.module-template.yaml
+  - //tests.module-template.yaml
+
+dependencies:
+  - //core: exported
+  - $libs.kable: exported
+  - $libs.atomicfu
+
+settings:
+  android:
+    namespace: org.meshtastic.sdk.transport.ble
+  publishing:
+    artifactId: sdk-transport-ble
+    pom:
+      name: sdk-transport-ble
+      description: "Multiplatform Kotlin SDK for Meshtastic mesh radios — module: transport-ble"
+
+# A consumer's JavaScript build names this module's output as it did when Gradle built the library. The tests link
+# under the same name: a test file with a main file's package and name would overwrite it there.
+settings@js:
+  kotlin:
+    freeCompilerArgs: [-Xir-per-module-output-name=meshtastic-sdk-transport-ble]
+settings@wasmJs:
+  kotlin:
+    freeCompilerArgs: [-Xir-per-module-output-name=meshtastic-sdk-transport-ble]

@@ -365,7 +365,8 @@ internal constructor(
             onDrop = { state ->
                 log.w(TAG) {
                     "Legacy DFU: Link dropped mid-stream at host in-flight offset $streamOffset/${firmware.size} " +
-                        "(state=$state, lastConfirmedPrn=$streamLastPrnOffset, lastPrnLatencyMs=$streamLastPrnLatencyMs)"
+                        "(state=$state, lastConfirmedPrn=$streamLastPrnOffset, " +
+                        "lastPrnLatencyMs=$streamLastPrnLatencyMs)"
                 }
                 midStreamDrop(firmware.size, state, cause = null)
             },
@@ -398,7 +399,8 @@ internal constructor(
                         if (latencyMs >= PRN_LATENCY_WARN_THRESHOLD_MS) {
                             log.w(TAG) {
                                 "Legacy DFU: PRN receipt latency ${latencyMs}ms at offset $streamOffset " +
-                                    "(>= ${PRN_LATENCY_WARN_THRESHOLD_MS}ms — possible bootloader backpressure or BLE scheduling delay)"
+                                    "(>= ${PRN_LATENCY_WARN_THRESHOLD_MS}ms — possible bootloader backpressure " +
+                                    "or BLE scheduling delay)"
                             }
                         } else {
                             log.d(TAG) { "Legacy DFU: PRN receipt at offset $streamOffset latency=${latencyMs}ms" }

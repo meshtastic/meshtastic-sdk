@@ -76,5 +76,5 @@ internal suspend fun <T> retryTransient(
             }
         }
     }
-    throw lastError ?: IllegalStateException("retryTransient: no error captured")
+    throw lastError ?: error("retryTransient: no error captured")
 }

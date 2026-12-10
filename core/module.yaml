@@ -1,0 +1,38 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosArm64, iosSimulatorArm64, iosX64, js, wasmJs]
+
+apply:
+  - //library.module-template.yaml
+  - //tests.module-template.yaml
+
+# ADR-008: core depends on no other module of this project, except //testing from its tests.
+dependencies:
+  - $libs.meshtasticProtobufs: exported
+  - $libs.coroutinesCore: exported
+  - $libs.atomicfu
+  - $libs.okio: exported
+
+dependencies@android:
+  - $libs.coroutinesAndroid
+
+test-dependencies:
+  - //testing
+
+settings:
+  android:
+    namespace: org.meshtastic.sdk
+  publishing:
+    artifactId: sdk-core
+    pom:
+      name: sdk-core
+      description: "Multiplatform Kotlin SDK for Meshtastic mesh radios — module: core"
+
+# A consumer's JavaScript build names this module's output as it did when Gradle built the library. The tests link
+# under the same name: a test file with a main file's package and name would overwrite it there.
+settings@js:
+  kotlin:
+    freeCompilerArgs: [-Xir-per-module-output-name=meshtastic-sdk-core]
+settings@wasmJs:
+  kotlin:
+    freeCompilerArgs: [-Xir-per-module-output-name=meshtastic-sdk-core]

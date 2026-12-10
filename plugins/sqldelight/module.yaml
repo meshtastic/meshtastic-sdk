@@ -1,0 +1,17 @@
+product: jvm/amper-plugin
+
+pluginInfo:
+  id: sqldelight
+  settingsClass: org.meshtastic.toolchain.sqldelight.Settings
+
+# From the consumer's catalog, so the compiler moves with the SQLDelight runtime the module depends on. The dialect on
+# this classpath is the one the compiler uses.
+dependencies:
+  - $libs.sqldelight.compiler
+  - $libs.sqldelight.dialect
+  - $libs.sqldelight.migrations
+  - $libs.sqldelight.migration.env
+  - $libs.sqldelight.compiler.env
+  - $libs.sql.psi.environment
+  # The compiler logs through SLF4J 1.x; without a binding every run prints a warning.
+  - org.slf4j:slf4j-nop:1.7.36: runtime-only

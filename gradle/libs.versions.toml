@@ -1,15 +1,8 @@
 # gradle/libs.versions.toml
 
 [versions]
-# --- Kotlin & build ---
+# --- Kotlin ---
 kotlin                      = "2.5.0"
-agp                         = "9.5.3"
-javaVersion                 = "21"               # toolchain
-jvmTarget                   = "17"               # published bytecode and JDK API level
-androidMinSdk               = "26"
-androidCompileSdk           = "37"
-androidCompileSdkMinor      = "2"                # CMP 1.13 AARs need 37.1+
-androidTargetSdk            = "37"
 
 # --- Coroutines / IO / time ---
 coroutines                  = "1.8.1"            # compile floor so 1.8.x runtimes (ATAK plugins) load :core, :storage-sqldelight, :transport-serial; Ktor and Kable lift tcp/websocket/ble to 1.11; Renovate holds it
@@ -25,7 +18,7 @@ meshtasticProtobufs         = "2.8.3"
 
 # --- Storage ---
 sqldelight                  = "2.4.1"
-sqliteWasm                  = "3.51.2-build9"
+sqlPsi                      = "0.8.1"            # what SQLDelight 2.4.1 builds against; the sqldelight plugin reads it
 
 # --- Transports ---
 kable                       = "0.46.1"           # tracks Kotlin; klib ABI must match our `kotlin` pin above
@@ -39,8 +32,7 @@ mosaic                      = "0.18.0"
 clikt                       = "5.2.1"
 mcpKotlinSdk                = "0.16.0"           # samples/cli `mcp` subcommand only
 
-# --- Compose Multiplatform (samples/parity-app) ---
-composeMultiplatform        = "1.13.0"
+# --- Compose (samples/parity-app) ---
 androidxActivityCompose     = "1.13.0"
 androidxLifecycleCompose    = "2.11.0"
 
@@ -50,23 +42,6 @@ kermit                      = "2.2.0"
 # --- Testing ---
 turbine                     = "1.2.1"
 kotest                      = "6.2.7"
-junit                       = "4.13.2"
-androidxTestRunner          = "1.7.0"
-androidxTestRules           = "1.7.0"
-
-# --- Publishing / iOS distribution ---
-vanniktechMavenPublish      = "0.37.0"
-kmmBridge                   = "1.2.1"
-applePrivacyManifests       = "1.0.0"            # App Store ITMS-91053 compliance
-dokka                       = "2.3.0"
-
-# --- Static analysis & tooling ---
-ktlint                      = "1.8.0"
-spotless                    = "8.12.0"
-detekt                      = "2.0.0-alpha.6"
-detektComposeRules          = "0.6.9"
-axionRelease                = "1.21.5"
-kover                       = "0.9.11"
 
 [libraries]
 coroutinesCore              = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core",        version.ref = "coroutines" }
@@ -83,11 +58,16 @@ meshtasticProtobufs         = { module = "org.meshtastic:protobufs",            
 sqldelightRuntime           = { module = "app.cash.sqldelight:runtime",                          version.ref = "sqldelight" }
 sqldelightAsyncExt          = { module = "app.cash.sqldelight:async-extensions",                 version.ref = "sqldelight" }
 sqldelightWebWorkerDriver   = { module = "app.cash.sqldelight:web-worker-driver",                version.ref = "sqldelight" }
-sqldelightCoroutinesExt     = { module = "app.cash.sqldelight:coroutines-extensions",            version.ref = "sqldelight" }
 sqldelightAndroidDriver     = { module = "app.cash.sqldelight:android-driver",                   version.ref = "sqldelight" }
 sqldelightSqliteDriver      = { module = "app.cash.sqldelight:sqlite-driver",                    version.ref = "sqldelight" }
 sqldelightNativeDriver      = { module = "app.cash.sqldelight:native-driver",                    version.ref = "sqldelight" }
-sqldelightGradlePlugin      = { module = "app.cash.sqldelight:gradle-plugin",                    version.ref = "sqldelight" }
+# The sqldelight plugin compiles with these: the compiler ships in the Gradle plugin artifact.
+sqldelight-compiler         = { module = "app.cash.sqldelight:core",                             version.ref = "sqldelight" }
+sqldelight-dialect          = { module = "app.cash.sqldelight:sqlite-3-18-dialect",              version.ref = "sqldelight" }
+sqldelight-migrations       = { module = "app.cash.sqldelight:migrations",                       version.ref = "sqldelight" }
+sqldelight-migration-env    = { module = "app.cash.sqldelight:migration-env",                    version.ref = "sqldelight" }
+sqldelight-compiler-env     = { module = "app.cash.sqldelight:compiler-env",                     version.ref = "sqldelight" }
+sql-psi-environment         = { module = "dev.lysine.sql-psi:environment",                       version.ref = "sqlPsi" }
 
 kable                       = { module = "com.juul.kable:kable-core",                            version.ref = "kable" }
 ktorNetwork                 = { module = "io.ktor:ktor-network",                                 version.ref = "ktor" }
@@ -109,40 +89,12 @@ mcpKotlinSdkServer          = { module = "io.modelcontextprotocol:kotlin-sdk-ser
 
 kermit                      = { module = "co.touchlab:kermit",                                   version.ref = "kermit" }
 
-kotlinTest                  = { module = "org.jetbrains.kotlin:kotlin-test",                     version.ref = "kotlin" }
+# The abi plugin reads klibs with the compiler's own ABI tools, so these move with `kotlin`.
+abi-tools                   = { module = "org.jetbrains.kotlin:abi-tools",                       version.ref = "kotlin" }
+abi-tools-api               = { module = "org.jetbrains.kotlin:abi-tools-api",                   version.ref = "kotlin" }
+
 turbine                     = { module = "app.cash.turbine:turbine",                             version.ref = "turbine" }
 kotestAssertions            = { module = "io.kotest:kotest-assertions-core",                     version.ref = "kotest" }
-junit                       = { module = "junit:junit",                                          version.ref = "junit" }
-androidxTestRunner          = { module = "androidx.test:runner",                              version.ref = "androidxTestRunner" }
-androidxTestRules           = { module = "androidx.test:rules",                               version.ref = "androidxTestRules" }
 
 androidxActivityCompose     = { module = "androidx.activity:activity-compose",                   version.ref = "androidxActivityCompose" }
 lifecycleRuntimeCompose     = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "androidxLifecycleCompose" }
-
-kotlinGradlePlugin          = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin",            version.ref = "kotlin" }
-agpGradlePlugin             = { module = "com.android.tools.build:gradle",                       version.ref = "agp" }
-vanniktechMavenPublishPlugin = { module = "com.vanniktech:gradle-maven-publish-plugin",          version.ref = "vanniktechMavenPublish" }
-dokkaGradlePlugin           = { module = "org.jetbrains.dokka:dokka-gradle-plugin",              version.ref = "dokka" }
-kotlinPowerAssertPlugin     = { module = "org.jetbrains.kotlin:kotlin-power-assert",             version.ref = "kotlin" }
-koverGradlePlugin           = { module = "org.jetbrains.kotlinx:kover-gradle-plugin",            version.ref = "kover" }
-
-detektComposeRules          = { module = "io.nlopez.compose.rules:detekt",                       version.ref = "detektComposeRules" }
-
-[plugins]
-kotlinMultiplatform         = { id = "org.jetbrains.kotlin.multiplatform",                       version.ref = "kotlin" }
-androidLibrary              = { id = "com.android.library",                                      version.ref = "agp" }
-androidKotlinMultiplatformLibrary = { id = "com.android.kotlin.multiplatform.library",           version.ref = "agp" }
-sqldelight                  = { id = "app.cash.sqldelight",                                      version.ref = "sqldelight" }
-vanniktechMavenPublish      = { id = "com.vanniktech.maven.publish",                             version.ref = "vanniktechMavenPublish" }
-androidApplication          = { id = "com.android.application",                                  version.ref = "agp" }
-composeMultiplatform        = { id = "org.jetbrains.compose",                                    version.ref = "composeMultiplatform" }
-kmmBridge                   = { id = "co.touchlab.kmmbridge",                                    version.ref = "kmmBridge" }
-applePrivacyManifests       = { id = "org.jetbrains.kotlin.apple-privacy-manifests",             version.ref = "applePrivacyManifests" }
-composeCompiler             = { id = "org.jetbrains.kotlin.plugin.compose",                      version.ref = "kotlin" }
-dokka                       = { id = "org.jetbrains.dokka",                                      version.ref = "dokka" }
-powerAssert                 = { id = "org.jetbrains.kotlin.plugin.power-assert",               version.ref = "kotlin" }
-kotlinSerialization         = { id = "org.jetbrains.kotlin.plugin.serialization",              version.ref = "kotlin" }
-spotless                    = { id = "com.diffplug.spotless",                                    version.ref = "spotless" }
-detekt                      = { id = "dev.detekt",                                               version.ref = "detekt" }
-axionRelease                = { id = "pl.allegro.tech.build.axion-release",                      version.ref = "axionRelease" }
-kover                       = { id = "org.jetbrains.kotlinx.kover",                              version.ref = "kover" }
