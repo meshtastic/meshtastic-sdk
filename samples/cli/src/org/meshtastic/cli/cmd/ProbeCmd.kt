@@ -358,7 +358,7 @@ internal fun probeExit(results: List<Summary>): Int = when {
     else -> ExitCodes.FAILURE
 }
 
-private fun emitSummary(results: List<Summary>, out: Output): Int {
+internal fun emitSummary(results: List<Summary>, out: Output): Int {
     out.human("")
     out.human("=== SUMMARY ===")
     out.human("transport                       pass/total   median ms   notes")
@@ -381,6 +381,10 @@ private fun emitSummary(results: List<Summary>, out: Output): Int {
         ExitCodes.OK -> "ok"
         ExitCodes.NO_DEVICE -> "no-device"
         else -> "probe-failed"
+    }
+    if (code != ExitCodes.OK) {
+        val failed = results.filterNot { it.fails == 0 && it.passes > 0 }
+        out.error(reason, "${failed.size} of ${results.size} probes did not pass: ${failed.joinToString { it.label }}")
     }
     out.done(reason, code)
     return code

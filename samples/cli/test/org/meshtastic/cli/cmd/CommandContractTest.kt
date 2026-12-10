@@ -7,7 +7,11 @@
  */
 package org.meshtastic.cli.cmd
 
+import org.meshtastic.cli.capturingEnvelopes
+import org.meshtastic.cli.data
 import org.meshtastic.cli.internal.ExitCodes
+import org.meshtastic.cli.internal.Output
+import org.meshtastic.cli.type
 import org.meshtastic.sdk.NodeId
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -42,6 +46,27 @@ class DestinationTest {
     }
 }
 
+class ProbeSummaryTest {
+    @Test
+    fun `a failed probe reports an error before its done envelope`() {
+        val (code, envelopes) = capturingEnvelopes {
+            emitSummary(listOf(Summary("serial x", 0, 0, emptyList(), "port not found")), Output(json = true))
+        }
+        assertEquals(ExitCodes.NO_DEVICE, code)
+        assertEquals(listOf("probe-summary", "error", "done"), envelopes.map { it.type() })
+        assertEquals("no-device", envelopes[1].data("code"))
+    }
+
+    @Test
+    fun `a probe that passes ends without an error`() {
+        val (code, envelopes) = capturingEnvelopes {
+            emitSummary(listOf(Summary("tcp x", 1, 0, listOf(10L))), Output(json = true))
+        }
+        assertEquals(ExitCodes.OK, code)
+        assertEquals(listOf("probe-summary", "done"), envelopes.map { it.type() })
+    }
+}
+
 class PacketFilterTest {
     @Test
     fun `a from clause reads a node number past the signed range`() {
@@ -55,5 +80,7 @@ class PacketFilterTest {
         assertNull(PacketFilter.parse("from=0xzz"))
         assertNull(PacketFilter.parse("form=1"))
         assertNull(PacketFilter.parse("TEXT_MESSAGE_APP"))
+        assertNull(PacketFilter.parse("portnum"))
+        assertNull(PacketFilter.parse("portnum="))
     }
 }

@@ -241,9 +241,10 @@ internal data class PacketFilter(val portnum: String?, val fromNum: Int?) {
             raw.split(",").filter { it.isNotBlank() }.forEach { clause ->
                 val k = clause.substringBefore('=').trim()
                 val v = clause.substringAfter('=', "").trim()
-                when (k) {
-                    "portnum" -> portnum = v
-                    "from" -> fromNum = parseNodeNum(v) ?: return null
+                when {
+                    v.isEmpty() -> return null
+                    k == "portnum" -> portnum = v
+                    k == "from" -> fromNum = parseNodeNum(v) ?: return null
                     else -> return null
                 }
             }

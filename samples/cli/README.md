@@ -91,7 +91,7 @@ cli --json probe all \
   | jq -c 'select(.type=="probe-summary")'
 ```
 
-Pass only the transports you have wired up; a blank target is skipped. The command exits `0` only when every configured transport saw at least one clean connect and no failures, and `4` when none of them found a device to connect to.
+Pass only the transports you have wired up; a blank target is skipped. The command exits `0` only when every configured transport saw at least one clean connect and no failures, and `4` when none of them found its device: a serial port that is absent, or no Bluetooth match. A TCP target that refuses is a failure, exit `1`.
 
 ### Pre-release conformance sweep
 
