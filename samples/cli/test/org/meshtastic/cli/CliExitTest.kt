@@ -34,6 +34,7 @@ import java.io.PrintStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 /** Runs [block] and returns its result with what it printed on stdout. */
 internal inline fun <T> capturingStdout(block: () -> T): Pair<T, String> {
@@ -91,7 +92,17 @@ class CliExitTest {
         assertEquals(ExitCodes.USAGE, code)
         assertEquals(listOf("error", "done"), envelopes.map { it.type() })
         assertEquals("usage", envelopes[0].data("code"))
+        // Two options are missing at once, and the message still names them.
+        assertTrue("--message" in envelopes[0].data("message"))
         assertEquals(ExitCodes.USAGE, envelopes[1].getValue("data").jsonObject.getValue("exit").jsonPrimitive.int)
+    }
+
+    @Test
+    fun `a missing subcommand is a usage error`() {
+        val (code, envelopes) = capturingEnvelopes { runCli(arrayOf("--json", "send")) }
+        assertEquals(ExitCodes.USAGE, code)
+        assertEquals(listOf("error", "done"), envelopes.map { it.type() })
+        assertEquals("usage", envelopes[0].data("code"))
     }
 
     private class Root : CliktCommand(name = "root") {

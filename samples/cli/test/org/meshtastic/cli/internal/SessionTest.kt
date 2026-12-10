@@ -15,6 +15,7 @@ import org.meshtastic.cli.type
 import org.meshtastic.sdk.InMemoryStorageProvider
 import org.meshtastic.sdk.RadioClient
 import org.meshtastic.sdk.TransportIdentity
+import org.meshtastic.sdk.TransportTarget
 import org.meshtastic.sdk.testing.FakeRadioTransport
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -28,6 +29,8 @@ class NodeNumTest {
         assertEquals(high, parseNodeNum("!c2c91376"))
         assertEquals(high, parseNodeNum("0xC2C91376"))
         assertEquals(high, parseNodeNum("3267957622"))
+        // The signed form is how `node` envelopes print `num`.
+        assertEquals(high, parseNodeNum("-1027009674"))
         assertEquals(0x33, parseNodeNum("51"))
     }
 
@@ -36,13 +39,22 @@ class NodeNumTest {
         assertNull(parseNodeNum("!zz"))
         assertNull(parseNodeNum("0x"))
         assertNull(parseNodeNum("4294967296"))
-        assertNull(parseNodeNum("-1"))
         assertNull(parseNodeNum("Base"))
     }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SessionTest {
+    @Test
+    fun `a serial port that does not exist is no device`() = runTest {
+        val (result, envelopes) = capturingEnvelopes {
+            connect(TransportTarget.Serial("cu.does-not-exist"), 1_000, Output(json = true))
+        }
+        assertEquals(SessionResult.Failed(ExitCodes.NO_DEVICE), result)
+        assertEquals(listOf("error", "done"), envelopes.map { it.type() })
+        assertEquals("no-device", envelopes[0].data("code"))
+    }
+
     @Test
     fun `a handshake that times out is reported once, as a timeout`() = runTest {
         val silent = FakeRadioTransport(identity = TransportIdentity("fake:silent"))

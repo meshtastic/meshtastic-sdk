@@ -5,7 +5,7 @@ One Kotlin/JVM binary (`cli`) for exercising and observing real Meshtastic nodes
 - Headless: every subcommand exits with a stable code. Add `--json` for line-delimited NDJSON envelopes that agents and CI can parse.
 - Interactive: `cli tui` renders a live [Mosaic][mosaic] dashboard.
 
-[Clikt][clikt] handles argument parsing, `--help` and exit codes.
+[Clikt][clikt] handles argument parsing and `--help`.
 
 [mosaic]: https://github.com/JakeWharton/mosaic
 [clikt]: https://ajalt.github.io/clikt/

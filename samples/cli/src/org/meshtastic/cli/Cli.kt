@@ -10,6 +10,8 @@ package org.meshtastic.cli
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.CliktError
 import com.github.ajalt.clikt.core.Context
+import com.github.ajalt.clikt.core.MultiUsageError
+import com.github.ajalt.clikt.core.PrintHelpMessage
 import com.github.ajalt.clikt.core.ProgramResult
 import com.github.ajalt.clikt.core.UsageError
 import com.github.ajalt.clikt.core.obj
@@ -44,8 +46,8 @@ import org.meshtastic.sdk.TransportTarget
 import kotlin.system.exitProcess
 
 /**
- * `cli` — Meshtastic physical test harness. Clikt owns argv parsing, `--help` generation,
- * and exit codes; subcommands live in [org.meshtastic.cli.cmd].
+ * `cli` — Meshtastic physical test harness. Clikt owns argv parsing and `--help` generation,
+ * [runCli] the exit codes; subcommands live in [org.meshtastic.cli.cmd].
  *
  * Pass `--json` at root level to switch every subcommand to line-delimited NDJSON envelopes
  * (see [Output] for the contract). Per-subcommand `--timeout`/`--transport` flags are shared
@@ -126,26 +128,24 @@ internal const val CLI_VERSION = "0.2.0-dev"
 
 /**
  * Parses and runs [args] on [root] and returns the process exit code. Clikt exits 1 for its own usage
- * errors; the CLI's contract is [ExitCodes.USAGE], with `error` and `done` envelopes under a root-level `--json`.
+ * errors and 0 for a missing subcommand; the CLI's contract is [ExitCodes.USAGE], with `error` and `done`
+ * envelopes under a root-level `--json`.
  */
 internal fun runCli(args: Array<String>, root: CliktCommand = CliRoot()): Int {
     val json = "--json" in args.takeWhile { it.startsWith("-") }
     return try {
         root.parse(args)
         ExitCodes.OK
-    } catch (e: UsageError) {
-        if (json) {
-            val message = e.context?.let { e.formatMessage(it.localization, ParameterFormatter.Plain) } ?: e.message
+    } catch (e: CliktError) {
+        val problem = e.usageProblem()
+        if (problem != null && json) {
             val out = Output(json = true)
-            out.error("usage", message ?: "usage error")
+            out.error("usage", problem)
             out.done("usage", ExitCodes.USAGE)
         } else {
             root.echoFormattedHelp(e)
         }
-        ExitCodes.USAGE
-    } catch (e: CliktError) {
-        root.echoFormattedHelp(e)
-        e.statusCode
+        if (problem != null) ExitCodes.USAGE else e.statusCode
     } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
         // A command that dies still owes a --json consumer its closing envelopes.
         val out = Output(json)
@@ -154,6 +154,18 @@ internal fun runCli(args: Array<String>, root: CliktCommand = CliRoot()): Int {
         out.done("internal", ExitCodes.FAILURE)
         ExitCodes.FAILURE
     }
+}
+
+/** What the caller got wrong, or null when this is not a usage error. Clikt answers a missing subcommand with help. */
+private fun CliktError.usageProblem(): String? = when (this) {
+    is MultiUsageError -> errors.joinToString("; ") { it.usageProblem().orEmpty() }
+
+    is UsageError -> context?.let { formatMessage(it.localization, ParameterFormatter.Plain) } ?: message
+        ?: "usage error"
+
+    is PrintHelpMessage -> if (error) "missing subcommand" else null
+
+    else -> null
 }
 
 /** Executable entry point. */
