@@ -36,7 +36,7 @@ Pushing a `vX.Y.Z` tag runs the same gates. The org forbids deleting tags, so a 
 3. `VERSION` and `published.module-template.yaml` agree with the version, and any existing `vX.Y.Z` tag points at this commit.
 4. `scripts/changelog.sh notes X.Y.Z` finds a non-empty section. It becomes the GitHub Release body verbatim, under an install snippet, with a `**BREAKING**` line when the section has `### Breaking`.
 5. `./kotlin build` and the JVM tests pass.
-6. The shared `kotlin-toolchain-publish` action from `meshtastic/.github` stages the modules and checks the Maven Central publication; a dry run rehearses the upload against a local stand-in Portal.
+6. The shared `kotlin-toolchain-publish` action from `meshtastic/kmp-toolchain` stages the modules and checks the Maven Central publication; a dry run rehearses the upload against a local stand-in Portal.
 7. The workflow builds the BOM bundle and keeps it as an artifact, and attests every staged artifact.
 8. It uploads each module as its own Central deployment and publishes them all or none. A version already uploaded is skipped, so a re-run is safe.
 
@@ -52,7 +52,7 @@ It then pushes the `vX.Y.Z` tag and creates or updates the GitHub Release.
 
 ## Toolchain updates
 
-`toolchain-update.yml` and `toolchain-plugins-update.yml` run nightly and open a PR for a new Kotlin Toolchain release or a new `meshtastic/toolchain-plugins` tag. A person merges them.
+`toolchain-update.yml` and `toolchain-plugins-update.yml` run nightly and open a PR for a new Kotlin Toolchain release or a new `meshtastic/kmp-toolchain` tag. A person merges them.
 
 ## After releasing
 

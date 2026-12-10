@@ -10,7 +10,7 @@ What each GitHub Actions workflow runs, and the local command for each gate. Too
 | [`prepare-release.yml`](../.github/workflows/prepare-release.yml) | `workflow_dispatch` | Opens the release PR `chore(release): <version>` ([`RELEASING.md`](../RELEASING.md)) | `ubuntu-latest` |
 | [`release.yml`](../.github/workflows/release.yml) | `push` to `main` touching `CHANGELOG.md`; `push` of a `v*` tag; `workflow_dispatch` | Gates, signs and publishes a release to Maven Central and creates the GitHub Release ([`RELEASING.md`](../RELEASING.md)) | `ubuntu-latest`, then `macos-latest` |
 | [`snapshot.yml`](../.github/workflows/snapshot.yml) | `workflow_dispatch` | Publishes a `-SNAPSHOT` of the dispatched ref to the Central snapshot repository | `macos-latest` |
-| [`toolchain-update.yml`](../.github/workflows/toolchain-update.yml), [`toolchain-plugins-update.yml`](../.github/workflows/toolchain-plugins-update.yml) | nightly `schedule`; `workflow_dispatch` | Open a PR for a new Kotlin Toolchain release or `meshtastic/toolchain-plugins` tag; a person merges it | `ubuntu-latest` |
+| [`toolchain-update.yml`](../.github/workflows/toolchain-update.yml), [`toolchain-plugins-update.yml`](../.github/workflows/toolchain-plugins-update.yml) | nightly `schedule`; `workflow_dispatch` | Open a PR for a new Kotlin Toolchain release or `meshtastic/kmp-toolchain` tag; a person merges it | `ubuntu-latest` |
 | [`tooling-check.yml`](../.github/workflows/tooling-check.yml) | `pull_request` and `push` to `main` touching `.github/**`, `.githooks/**`, `changelog.d/**` or `scripts/**` | Runs `bash .github/tooling/check.sh` | `ubuntu-latest` |
 | [`codeql.yml`](../.github/workflows/codeql.yml) | `push` and `pull_request` to `main`; weekly, Monday 06:00 UTC | CodeQL analysis for `java-kotlin` and `actions` | `ubuntu-latest` |
 | [`scorecard.yml`](../.github/workflows/scorecard.yml) | `push` to `main`; weekly, Monday 06:00 UTC; `branch_protection_rule` | OpenSSF Scorecard supply-chain report, uploaded as SARIF | `ubuntu-latest` |
@@ -19,18 +19,18 @@ What each GitHub Actions workflow runs, and the local command for each gate. Too
 
 ## `ci.yml` jobs
 
-Two jobs run in parallel on every merge-queue entry, so one run shows every failure. `CI scope` (meshtastic/.github's `actions/ci-scope`) skips the macOS job on a pull request that changes only files it never reads (docs, `changelog.d/`, other workflows) and on a push to `main` whose commit it already passed in the merge queue. The step list is in the workflow file.
+Two jobs run in parallel on every merge-queue entry, so one run shows every failure. `CI scope` (meshtastic/kmp-toolchain's `actions/ci-scope`) skips the macOS job on a pull request that changes only files it never reads (docs, `changelog.d/`, other workflows) and on a push to `main` whose commit it already passed in the merge queue. The step list is in the workflow file.
 
 | Job | Purpose |
 |---|---|
 | `Quality gate & Linux tests (JVM/Android/Wasm/JS)` | `./kotlin build`, `scripts/check-worker-jar.sh`, the vendored-plugin check, `scripts/check-architecture.sh`, `./kotlin check lint detekt sqldelight`, JVM tests with Kover coverage one module at a time, Android host and Wasm tests, `scripts/js-test.sh`, and the coverage upload to Codecov |
-| `Build, iOS tests & API check (all KMP targets)` | the iOS simulator tests, meshtastic/.github's `actions/kotlin-toolchain-abi`, which compiles every target's klib, Apple ones included, and runs `./kotlin check abi` on the eight libraries, then the iOS sample app for the simulator. It does not run `./kotlin build`, so no job links the native test binaries for the device and x64 targets or the iOS sample's device framework |
+| `Build, iOS tests & API check (all KMP targets)` | the iOS simulator tests, meshtastic/kmp-toolchain's `actions/kotlin-toolchain-abi`, which compiles every target's klib, Apple ones included, and runs `./kotlin check abi` on the eight libraries, then the iOS sample app for the simulator. It does not run `./kotlin build`, so no job links the native test binaries for the device and x64 targets or the iOS sample's device framework |
 
 Protobuf types resolve from the published `org.meshtastic:protobufs` artifact, so no job needs a submodule.
 
 ### Caching
 
-The `meshtastic/.github` `kotlin-toolchain-setup` action installs the Toolchain and restores its caches. Only a manual `ci.yml` run saves them; pull request runs only restore.
+The `meshtastic/kmp-toolchain` `kotlin-toolchain-setup` action installs the Toolchain and restores its caches. Only a manual `ci.yml` run saves them; pull request runs only restore.
 
 ### Required checks
 
@@ -51,7 +51,7 @@ The `main` ruleset lists the required checks. The release workflow reads the sam
 | Architecture rules | `scripts/check-architecture.sh` | `:core` has no in-tree dependency (ADR-008), no locks in the engine files (ADR-002), no old-layout source directories |
 | Worker scripts jar | `scripts/check-worker-jar.sh` (after `./kotlin build`) | the jar holds both scripts at its root, as `storage-sqldelight-web-worker/resources` has them |
 | SQLDelight migrations | `./kotlin check sqldelight` | the `sqldelight` plugin, against the `.db` snapshots in `storage-sqldelight/sqldelight/` |
-| Vendored plugins | `scripts/sync-toolchain-plugins.sh --verify` | the lock file and the `meshtastic/toolchain-plugins` tag |
+| Vendored plugins | `scripts/sync-toolchain-plugins.sh --verify` | the lock file and the `meshtastic/kmp-toolchain` tag |
 | Every registered check, and the tests | `./kotlin check` | every check `./kotlin show checks` lists (`abi`, `lint`, `detekt`, `sqldelight`, `tests`); on Linux `abi` refuses to run, because the dumps cover the Apple targets |
 | Agent tooling and changelog fragments | `bash .github/tooling/check.sh` | shellcheck, actionlint, markdownlint, ajv |
 

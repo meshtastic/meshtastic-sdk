@@ -31,10 +31,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Check the changelog tooling
-        uses: meshtastic/.github/actions/changelog@5220aa317452b44d0a9f92ebe89ca412e35a920c # master
+        uses: meshtastic/kmp-toolchain/actions/changelog@e5ce25edc9420159673b72b1eb754615dda74501 # main
 
       - name: Kotlin Toolchain setup
-        uses: meshtastic/.github/actions/kotlin-toolchain-setup@5220aa317452b44d0a9f92ebe89ca412e35a920c # master
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@e5ce25edc9420159673b72b1eb754615dda74501 # main
 
       - name: Build every module
         run: ./kotlin build
@@ -42,7 +42,7 @@ jobs:
       - name: Worker scripts jar
         run: scripts/check-worker-jar.sh
 
-      # plugins/ is vendored from meshtastic/toolchain-plugins: change a plugin there, then re-run the sync.
+      # plugins/ is vendored from meshtastic/kmp-toolchain: change a plugin there, then re-run the sync.
       - name: Vendored plugins match the lock and upstream
         run: scripts/sync-toolchain-plugins.sh --verify
 
@@ -61,55 +61,55 @@ jobs:
           ./kotlin do koverAgent
 
       - name: Tests, JVM (core)
-        uses: meshtastic/.github/actions/kotlin-toolchain-test@5220aa317452b44d0a9f92ebe89ca412e35a920c # master
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@e5ce25edc9420159673b72b1eb754615dda74501 # main
         with:
           title: "JVM: core"
           args: -m core -p jvm --jvm-args="$(cat build/kover/core.jvm-args)"
 
       - name: Tests, JVM (firmware-update)
-        uses: meshtastic/.github/actions/kotlin-toolchain-test@5220aa317452b44d0a9f92ebe89ca412e35a920c # master
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@e5ce25edc9420159673b72b1eb754615dda74501 # main
         with:
           title: "JVM: firmware-update"
           args: -m firmware-update -p jvm --jvm-args="$(cat build/kover/firmware-update.jvm-args)"
 
       - name: Tests, JVM (transport-tcp)
-        uses: meshtastic/.github/actions/kotlin-toolchain-test@5220aa317452b44d0a9f92ebe89ca412e35a920c # master
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@e5ce25edc9420159673b72b1eb754615dda74501 # main
         with:
           title: "JVM: transport-tcp"
           args: -m transport-tcp -p jvm --jvm-args="$(cat build/kover/transport-tcp.jvm-args)"
 
       - name: Tests, JVM (transport-ble)
-        uses: meshtastic/.github/actions/kotlin-toolchain-test@5220aa317452b44d0a9f92ebe89ca412e35a920c # master
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@e5ce25edc9420159673b72b1eb754615dda74501 # main
         with:
           title: "JVM: transport-ble"
           args: -m transport-ble -p jvm --jvm-args="$(cat build/kover/transport-ble.jvm-args)"
 
       - name: Tests, JVM (transport-serial)
-        uses: meshtastic/.github/actions/kotlin-toolchain-test@5220aa317452b44d0a9f92ebe89ca412e35a920c # master
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@e5ce25edc9420159673b72b1eb754615dda74501 # main
         with:
           title: "JVM: transport-serial"
           args: -m transport-serial -p jvm --jvm-args="$(cat build/kover/transport-serial.jvm-args)"
 
       - name: Tests, JVM (transport-websocket)
-        uses: meshtastic/.github/actions/kotlin-toolchain-test@5220aa317452b44d0a9f92ebe89ca412e35a920c # master
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@e5ce25edc9420159673b72b1eb754615dda74501 # main
         with:
           title: "JVM: transport-websocket"
           args: -m transport-websocket -p jvm --jvm-args="$(cat build/kover/transport-websocket.jvm-args)"
 
       - name: Tests, JVM (storage-sqldelight)
-        uses: meshtastic/.github/actions/kotlin-toolchain-test@5220aa317452b44d0a9f92ebe89ca412e35a920c # master
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@e5ce25edc9420159673b72b1eb754615dda74501 # main
         with:
           title: "JVM: storage-sqldelight"
           args: -m storage-sqldelight -p jvm --jvm-args="$(cat build/kover/storage-sqldelight.jvm-args)"
 
       - name: Tests, JVM (samples)
-        uses: meshtastic/.github/actions/kotlin-toolchain-test@5220aa317452b44d0a9f92ebe89ca412e35a920c # master
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@e5ce25edc9420159673b72b1eb754615dda74501 # main
         with:
           title: "JVM: samples/cli"
           args: -m cli -p jvm
 
       - name: Tests, Android host and Wasm
-        uses: meshtastic/.github/actions/kotlin-toolchain-test@5220aa317452b44d0a9f92ebe89ca412e35a920c # master
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@e5ce25edc9420159673b72b1eb754615dda74501 # main
         with:
           title: "Android host, wasmJs"
           args: -p android -p wasmJs
@@ -130,7 +130,7 @@ jobs:
           fail_ci_if_error: false
           token: ${{ secrets.CODECOV_TOKEN }}
 
-  # Decides whether the macOS job runs; meshtastic/.github's ci-scope action has the rules. The merge queue always runs
+  # Decides whether the macOS job runs; meshtastic/kmp-toolchain's ci-scope action has the rules. The merge queue always runs
   # it, and a failed scope job runs it rather than skip it.
   scope:
     name: CI scope
@@ -147,7 +147,7 @@ jobs:
 
       - name: Decide
         id: scope
-        uses: meshtastic/.github/actions/ci-scope@5220aa317452b44d0a9f92ebe89ca412e35a920c # master
+        uses: meshtastic/kmp-toolchain/actions/ci-scope@e5ce25edc9420159673b72b1eb754615dda74501 # main
         with:
           checks: Build, iOS tests & API check (all KMP targets)
 
@@ -165,10 +165,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Kotlin Toolchain setup
-        uses: meshtastic/.github/actions/kotlin-toolchain-setup@5220aa317452b44d0a9f92ebe89ca412e35a920c # master
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@e5ce25edc9420159673b72b1eb754615dda74501 # main
 
       - name: Tests (iOS simulator)
-        uses: meshtastic/.github/actions/kotlin-toolchain-test@5220aa317452b44d0a9f92ebe89ca412e35a920c # master
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@e5ce25edc9420159673b72b1eb754615dda74501 # main
         with:
           title: "iOS simulator"
           args: -p iosSimulatorArm64
@@ -182,7 +182,7 @@ jobs:
 
       # Compiles every target's jars and klibs, without the native test links a full build adds, then checks them.
       - name: API check
-        uses: meshtastic/.github/actions/kotlin-toolchain-abi@5220aa317452b44d0a9f92ebe89ca412e35a920c # master
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-abi@e5ce25edc9420159673b72b1eb754615dda74501 # main
         with:
           modules: ${{ steps.libraries.outputs.modules }}
 
