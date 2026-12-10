@@ -117,7 +117,7 @@ The `meshtastic.kmp.library` convention plugin ([`KmpLibraryConventionPlugin.kt`
 | `:transport-ble` | ✅ Kable btleplug backend | ✅ | ✅ | ✅ Web Bluetooth | Kable backend per platform. |
 | `:transport-serial` | ✅ | ✅ | common types only | ❌ | jSerialComm in a custom `jvmAndroidMain` group (see [`transport-serial/build.gradle.kts`](../transport-serial/build.gradle.kts)). The iOS klibs carry `SerialFrameAssembler`, `SerialPortInfo` and the vendor ID set, and no backend. |
 | `:transport-websocket` | ✅ CIO | ✅ CIO | ✅ Darwin | ✅ Js engine | Ktor client; CIO shared through a `jvmAndroidMain` group. |
-| `:firmware-update` | ✅ | ✅ | ✅ | ✅ | Scaffold; `nonWebMain` group (jvm, android, native) for code with no web API. |
+| `:firmware-update` | ✅ | ✅ | ✅ | ✅ | Kable BLE link; WiFi OTA in a `nonWebMain` group (jvm, android, native). The web updater fails every update. |
 | `:testing` | ✅ | ✅ | ✅ | ✅ | Same targets as `:core`. |
 | `:bom` | Java platform | — | — | — | Maven BOM with no Kotlin sources. |
 

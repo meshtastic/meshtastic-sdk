@@ -54,7 +54,7 @@ Read an arrow as "is a dependency of": `:core → :transport-ble` means `:transp
 | Module | android | jvm | iosArm64 | iosX64 | iosSimulatorArm64 | js | wasmJs |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | `:core` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `:transport-ble` | ✓ | ✓ | ✓ | ✓ | ✓ | — | — |
+| `:transport-ble` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `:transport-tcp` | ✓ | ✓ | ✓ | ✓ | ✓ | — | — |
 | `:transport-websocket` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `:transport-serial` | ✓ | ✓ | common only | common only | common only | — | — |
