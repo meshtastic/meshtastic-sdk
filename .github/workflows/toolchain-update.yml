@@ -22,7 +22,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: meshtastic/.github/.github/workflows/toolchain-update.yml@09a16d4a4a6d887ffd755201429bfb948ed3f6f5
+    uses: meshtastic/.github/.github/workflows/toolchain-update.yml@5220aa317452b44d0a9f92ebe89ca412e35a920c # master
     with:
       review-notes: |-
         Before merging, check the Kotlin pin in `common.module-template.yaml`, compare a staged publication (`./kotlin publish mavenLocal`) with the last release as RELEASING.md describes, and read the [Toolchain release notes](https://github.com/JetBrains/kotlin-toolchain/releases).
