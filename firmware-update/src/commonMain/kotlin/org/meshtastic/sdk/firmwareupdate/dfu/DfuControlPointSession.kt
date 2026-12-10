@@ -137,6 +137,9 @@ internal class DfuProtocolIds(
  * radio's application, and is recorded on [locator] and skipped. Throws [DfuException.ConnectionFailed] when no
  * candidate is found, or the last candidate's failure when none connects.
  *
+ * A candidate at the radio's own address has its platform service cache cleared and is connected a second time, where
+ * the platform can clear it: the cache can hold the application's table, whose handles are not the bootloader's.
+ *
  * @param notFoundHint Appended to the not-found error, for protocol-specific advice.
  */
 @Suppress("LongParameterList", "LongMethod")
@@ -176,7 +179,7 @@ private suspend fun LinkConnection.connectToDfuControlPoint(
         if (locator?.isRejected(device) != true) onCandidate(normalizeAddress(device.address), true)
         log.i(TAG) { "$tag: Connecting to DFU mode device at ${device.address.redacted()}..." }
         try {
-            connectAndVerify(device, log, tag, serviceUuid, controlPoint, onNotification, timings, ready)
+            connectAndVerify(device, address, log, tag, serviceUuid, controlPoint, onNotification, timings, ready)
             locator?.resolved(device, serviceUuid)
             return device
         } catch (e: CancellationException) {
@@ -202,6 +205,7 @@ private suspend fun LinkConnection.connectToDfuControlPoint(
 @Suppress("LongParameterList")
 private suspend fun LinkConnection.connectAndVerify(
     device: LinkPeripheral,
+    target: String,
     log: LogSink,
     tag: String,
     serviceUuid: Uuid,
@@ -210,8 +214,19 @@ private suspend fun LinkConnection.connectAndVerify(
     timings: DfuTransportTimings,
     ready: suspend CoroutineScope.(LinkService) -> Unit,
 ) {
-    if (connectAndAwait(device, timings.connectTimeout) is LinkState.Disconnected) {
-        throw DfuException.ConnectionFailed("Failed to connect to DFU device ${device.address.redacted()}")
+    suspend fun connectOrThrow() {
+        if (connectAndAwait(device, timings.connectTimeout) is LinkState.Disconnected) {
+            throw DfuException.ConnectionFailed("Failed to connect to DFU device ${device.address.redacted()}")
+        }
+    }
+    connectOrThrow()
+    // A bootloader at the radio's own address can sit behind the application's cached service table, which the
+    // connect above may have read. Clearing the cache only takes effect on the next discovery, so connect again.
+    if (normalizeAddress(device.address) == normalizeAddress(target) && invalidateServiceCache()) {
+        log.i(TAG) { "$tag: Cleared the service cache at the radio's own address; reconnecting to rediscover" }
+        disconnect()
+        delay(timings.cacheRefreshReconnectDelay)
+        connectOrThrow()
     }
 
     translateGattSetupTimeout(device) {
