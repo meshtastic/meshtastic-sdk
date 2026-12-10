@@ -29,9 +29,11 @@ import org.meshtastic.proto.LoRaPresetGroup
 import org.meshtastic.proto.LoRaRegionPresetMap
 import org.meshtastic.proto.LoRaRegionPresets
 import org.meshtastic.proto.MeshPacket
+import org.meshtastic.proto.ModuleConfig
 import org.meshtastic.proto.MyNodeInfo
 import org.meshtastic.proto.NodeInfo
 import org.meshtastic.proto.PortNum
+import org.meshtastic.proto.Team
 import org.meshtastic.proto.ToRadio
 import org.meshtastic.proto.User
 import org.meshtastic.sdk.testing.toFrame
@@ -99,6 +101,27 @@ class DeviceFactsHandshakeTest {
 
         assertEquals(ConnectionState.Connected, client.connection.value)
         assertEquals(PRESETS, client.configBundle.value?.regionPresets)
+    }
+
+    @Test
+    fun takAndMeshBeaconModuleConfigsAreCapturedFromStage1() = runTest {
+        val sections = listOf(
+            ModuleConfig.Builder().also { wb ->
+                wb.mqtt = ModuleConfig.MQTTConfig.Builder().also { it.enabled = true }.build()
+            }.build(),
+            ModuleConfig.Builder().also { wb ->
+                wb.tak = ModuleConfig.TAKConfig.Builder().also { it.team = Team.Cyan }.build()
+            }.build(),
+            ModuleConfig.Builder().also { wb ->
+                wb.mesh_beacon = ModuleConfig.MeshBeaconConfig.Builder().also { it.flags = 2 }.build()
+            }.build(),
+        )
+        val transport = FactsDevice(TransportIdentity("fake:tak-beacon"), moduleConfigs = sections)
+        val client = buildClient(transport)
+
+        client.connect()
+
+        assertEquals(sections, client.configBundle.value?.moduleConfigs)
     }
 
     @Test
@@ -170,6 +193,7 @@ class DeviceFactsHandshakeTest {
         override val identity: TransportIdentity,
         private val presets: LoRaRegionPresetMap? = null,
         private val excludedModules: Int = 0,
+        private val moduleConfigs: List<ModuleConfig> = emptyList(),
     ) : RadioTransport {
 
         private val stateFlow = MutableStateFlow<TransportState>(TransportState.Disconnected)
@@ -205,7 +229,7 @@ class DeviceFactsHandshakeTest {
 
         fun outboundToRadio(): List<ToRadio> = sent.mapNotNull(::decodeToRadio)
 
-        // Firmware order: my_info, own node, metadata, region_presets, channels, configs, complete.
+        // Firmware order: my_info, own node, metadata, region_presets, channels, configs, module configs, complete.
         private fun streamStage1() {
             emit(
                 FromRadio.Builder().also { wb ->
@@ -241,6 +265,9 @@ class DeviceFactsHandshakeTest {
                     }.build()
                 }.build(),
             )
+            moduleConfigs.forEach { section ->
+                emit(FromRadio.Builder().also { wb -> wb.moduleConfig = section }.build())
+            }
             emit(FromRadio.Builder().also { wb -> wb.config_complete_id = NONCE_STAGE1 }.build())
         }
 

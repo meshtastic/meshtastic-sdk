@@ -7,12 +7,14 @@
  */
 package org.meshtastic.sdk.internal
 
+import org.meshtastic.proto.AdminMessage
 import org.meshtastic.proto.Config
 import org.meshtastic.proto.Config.BluetoothConfig
 import org.meshtastic.proto.Config.DeviceConfig
 import org.meshtastic.proto.Config.DisplayConfig
 import org.meshtastic.proto.Config.LoRaConfig
 import org.meshtastic.proto.Config.PowerConfig
+import org.meshtastic.proto.DeviceUIConfig
 import org.meshtastic.proto.ModuleConfig
 import org.meshtastic.proto.ModuleConfig.MQTTConfig
 import org.meshtastic.proto.ModuleConfig.TelemetryConfig
@@ -155,4 +157,67 @@ class ConfigMergeTest {
         )
         assertEquals(null, ModuleConfig.Builder().build().sectionKey())
     }
+
+    @Test
+    fun everyConfigSectionIsKeyedByItsProtoFieldName() {
+        assertEquals(AdminMessage.ConfigType.entries.size, configSections.size)
+        assertEquals(configSections.map { it.first }, configSections.map { it.second.sectionKey() })
+    }
+
+    @Test
+    fun everyModuleConfigSectionIsKeyedByItsProtoFieldName() {
+        assertEquals(AdminMessage.ModuleConfigType.entries.size, moduleSections.size)
+        assertEquals(moduleSections.map { it.first }, moduleSections.map { it.second.sectionKey() })
+    }
+
+    @Test
+    fun everyModuleConfigSectionIsHeldOnceWhenMergedOneAtATime() {
+        val sections = moduleSections.map { it.second }
+
+        val held = sections.fold(emptyList<ModuleConfig>()) { acc, section -> mergeModuleConfigs(acc, listOf(section)) }
+
+        assertEquals(sections, held)
+        assertEquals(sections, sections.fold(held) { acc, section -> mergeModuleConfigs(acc, listOf(section)) })
+    }
+
+    private fun config(fill: (Config.Builder) -> Unit): Config = Config.Builder().also(fill).build()
+
+    private fun module(fill: (ModuleConfig.Builder) -> Unit): ModuleConfig = ModuleConfig.Builder().also(fill).build()
+
+    // One sample per member of Config.payload_variant, under its proto field name.
+    private val configSections: List<Pair<String, Config>> = listOf(
+        "device" to config { it.device = DeviceConfig.Builder().build() },
+        "position" to config { it.position = Config.PositionConfig.Builder().build() },
+        "power" to config { it.power = PowerConfig.Builder().build() },
+        "network" to config { it.network = Config.NetworkConfig.Builder().build() },
+        "display" to config { it.display = DisplayConfig.Builder().build() },
+        "lora" to config { it.lora = LoRaConfig.Builder().build() },
+        "bluetooth" to config { it.bluetooth = BluetoothConfig.Builder().build() },
+        "security" to config { it.security = Config.SecurityConfig.Builder().build() },
+        "sessionkey" to config { it.sessionkey = Config.SessionkeyConfig.Builder().build() },
+        "device_ui" to config { it.device_ui = DeviceUIConfig.Builder().build() },
+    )
+
+    // One sample per member of ModuleConfig.payload_variant, under its proto field name.
+    private val moduleSections: List<Pair<String, ModuleConfig>> = listOf(
+        "mqtt" to module { it.mqtt = MQTTConfig.Builder().build() },
+        "serial" to module { it.serial = ModuleConfig.SerialConfig.Builder().build() },
+        "external_notification" to
+            module { it.external_notification = ModuleConfig.ExternalNotificationConfig.Builder().build() },
+        "store_forward" to module { it.store_forward = ModuleConfig.StoreForwardConfig.Builder().build() },
+        "range_test" to module { it.range_test = ModuleConfig.RangeTestConfig.Builder().build() },
+        "telemetry" to module { it.telemetry = TelemetryConfig.Builder().build() },
+        "canned_message" to module { it.canned_message = ModuleConfig.CannedMessageConfig.Builder().build() },
+        "audio" to module { it.audio = ModuleConfig.AudioConfig.Builder().build() },
+        "remote_hardware" to module { it.remote_hardware = ModuleConfig.RemoteHardwareConfig.Builder().build() },
+        "neighbor_info" to module { it.neighbor_info = ModuleConfig.NeighborInfoConfig.Builder().build() },
+        "ambient_lighting" to module { it.ambient_lighting = ModuleConfig.AmbientLightingConfig.Builder().build() },
+        "detection_sensor" to module { it.detection_sensor = ModuleConfig.DetectionSensorConfig.Builder().build() },
+        "paxcounter" to module { it.paxcounter = ModuleConfig.PaxcounterConfig.Builder().build() },
+        "statusmessage" to module { it.statusmessage = ModuleConfig.StatusMessageConfig.Builder().build() },
+        "traffic_management" to
+            module { it.traffic_management = ModuleConfig.TrafficManagementConfig.Builder().build() },
+        "tak" to module { it.tak = ModuleConfig.TAKConfig.Builder().build() },
+        "mesh_beacon" to module { it.mesh_beacon = ModuleConfig.MeshBeaconConfig.Builder().build() },
+    )
 }
