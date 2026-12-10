@@ -21,19 +21,19 @@ Use this skill when implementing a new transport module or making non-trivial tr
 - docs/decisions/002-architecture.md
 - docs/decisions/006-multi-module-rationale.md
 - docs/error-taxonomy.md
-- The `RadioTransport` KDoc in core/src/commonMain/kotlin/org/meshtastic/sdk/Transport.kt
+- The `RadioTransport` KDoc in core/src/org/meshtastic/sdk/Transport.kt
 
 ## Guardrails
-- :core must not gain transport implementation dependencies; `:core:verifyModuleBoundary` fails the build if :core declares any project dependency.
+- :core must not gain transport implementation dependencies; `scripts/check-architecture.sh` fails if :core declares any project dependency.
 - Transport modules depend on :core only; the wire types arrive transitively through it.
 - Preserve FIFO semantics for outbound frames.
 - Pre-handshake bytes must not leak into ready session state.
 - Keep reconnect and error behavior aligned with taxonomy and connection-state semantics.
 
 ## New module checklist
-- `include` the module in settings.gradle.kts and apply `meshtastic.kmp.library` and `meshtastic.publishing`, plus the platform plugins for its targets.
+- Create `<module>/module.yaml` with `product: kmp/lib`, its `platforms`, and `apply` of `//library.module-template.yaml` and `//tests.module-template.yaml`, and list the module in `project.yaml`.
 - Implement `RadioTransport`: `frames()` is cold with one collector, `disconnect()` is idempotent and tolerated at any point, and `state` reports `TransportState.Error(recoverable)`, which decides whether auto-reconnect retries.
-- Add a `Module.md` (Dokka includes it), add the module to `libraryModules` in the root build.gradle.kts and to bom/build.gradle.kts, and commit its ABI dump with `updateKotlinAbi`.
+- Add a `Module.md`, add the module to `bom/pom.xml`, the module lists in `.github/workflows/release.yml` and `scripts/bom-bundle.sh`, and a per-module JVM test step in `.github/workflows/ci.yml`, and commit its ABI dump with `./kotlin do updateAbi`.
 - Update docs/architecture/module-graph.md and transport-comparison.md.
 
 ## Workflow
@@ -45,8 +45,9 @@ Use this skill when implementing a new transport module or making non-trivial tr
 6. Update docs when transport behavior changes observable contracts.
 
 ## Validation Commands
-- ./gradlew jvmTest
-- ./gradlew check
+- ./kotlin test -p jvm
+- ./kotlin check lint detekt sqldelight
+- scripts/check-architecture.sh
 
 ## Deliverable
 - Changed files summary

@@ -1,6 +1,6 @@
 # Transport comparison
 
-This page compares the four first-party transport modules so you can pick one per platform and use case. Each implements the [`RadioTransport`](../../core/src/commonMain/kotlin/org/meshtastic/sdk/Transport.kt) interface from `:core`, and the engine treats them all the same. [ADR-006](../decisions/006-multi-module-rationale.md) explains why they are separate modules, and [ADR-012](../decisions/012-transport-threading.md) sets the threading contract.
+This page compares the four first-party transport modules so you can pick one per platform and use case. Each implements the [`RadioTransport`](../../core/src/org/meshtastic/sdk/Transport.kt) interface from `:core`, and the engine treats them all the same. [ADR-006](../decisions/006-multi-module-rationale.md) explains why they are separate modules, and [ADR-012](../decisions/012-transport-threading.md) sets the threading contract.
 
 ## Feature matrix
 
@@ -12,7 +12,7 @@ This page compares the four first-party transport modules so you can pick one pe
 | Throughput | Highest: network-bound | Lowest: ATT MTU and acknowledged-write cadence | 115 200 baud (about 11 KB/s) | Network-bound |
 | Requires hardware | None (a routable host) | Bluetooth on the host and the node | USB host port and a USB-serial bridge | None (a routable host) |
 | Multiple nodes per host | Yes, one `RadioClient` per `(host, port)` | Yes, one `RadioClient` per peripheral | Yes, one `RadioClient` per port | Yes, one `RadioClient` per URL |
-| Bonding and pairing | None | Surfaced as [`TransportState.Bonding`](../../core/src/commonMain/kotlin/org/meshtastic/sdk/Transport.kt) on first encrypted read | None | None; `wss://` needs a trusted certificate |
+| Bonding and pairing | None | Surfaced as [`TransportState.Bonding`](../../core/src/org/meshtastic/sdk/Transport.kt) on first encrypted read | None | None; `wss://` needs a trusted certificate |
 | Discovery | mDNS `_meshtastic._tcp` through `TcpDiscovery.discover()`: `JvmTcpDiscovery` (JmDNS), `AndroidTcpDiscovery` (`NsdManager`), `IosTcpDiscovery` (`NSNetServiceBrowser`). A known host and port works without it. | `BleScanner.scan()` (Kable `Scanner` filtered on `BleConstants.MESH_SERVICE_UUID`), then `BleTransport(radio)` | Port enumeration through `JvmSerialPorts.list()` and `findMeshtastic()`, `AndroidSerialPorts.list()`; USB host devices through `AndroidUsbSerialPorts.list(context)` | None; the host supplies the URL |
 | Known nodes without a scan | None | Android: `bondedBleDevices(context)` lists every bonded device (not only nodes, and not proof of presence); `BleTransport(device)` connects. iOS and JVM have no such list. | `JvmSerialPorts.list()`, `AndroidSerialPorts.list()` | None |
 | Link recovery | None beyond engine backoff | 3 GATT connect retries; Android opt-ins through `BleResilience`: bond first, `autoConnect` fallback, GATT cache refresh | None | Detects a contested slot (another client keeps taking the node) and waits 30 s after a 1013 close |

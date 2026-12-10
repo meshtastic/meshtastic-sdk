@@ -18,8 +18,7 @@ the [Meshtastic](https://meshtastic.org) ecosystem.
 ## Decision Making
 
 1. **Day-to-day changes** (bug fixes, doc edits, additive non-breaking work)
-   land via pull request with one maintainer approval and a green
-   `./gradlew check`.
+   land via pull request with one maintainer approval and green CI.
 2. **Behavior changes that affect public API, wire protocol, or module
    boundaries** require an Architecture Decision Record (see
    [`docs/decisions/_template.md`](docs/decisions/_template.md)) merged

@@ -2,11 +2,11 @@
 
 A Maven [Bill of Materials](https://maven.apache.org/guides/introduction/introduction-to-dependency-mechanism.html#bill-of-materials-bom-poms) that pins every published `org.meshtastic:sdk-*` artifact to one version. Import it once and drop the version from each SDK dependency.
 
-All `sdk-*` artifacts are released together from one git tag and tested as a set, so the BOM is how a build stays on a tested combination. Mixing versions, such as `sdk-core:0.2.0` with `sdk-transport-ble:0.1.0`, is unsupported and can fail at runtime. Upgrading the SDK becomes a one-line change, and two libraries that both depend on `sdk-core` resolve to the BOM's version without a `resolutionStrategy`.
+All `sdk-*` artifacts are released together at one version and tested as a set, so the BOM is how a build stays on a tested combination. Mixing versions, such as `sdk-core:0.2.0` with `sdk-transport-ble:0.1.0`, is unsupported and can fail at runtime. Upgrading the SDK becomes a one-line change, and two libraries that both depend on `sdk-core` resolve to the BOM's version without a `resolutionStrategy`.
 
 ## Usage
 
-`<version>` is the latest release ([Maven Central](https://central.sonatype.com/artifact/org.meshtastic/sdk-bom)).
+`<version>` is the latest release ([Maven Central](https://central.sonatype.com/artifact/org.meshtastic/sdk-bom)). A release's BOM is uploaded after its modules, so it can reach Central a little later than they do.
 
 ### Gradle Kotlin DSL
 
@@ -61,7 +61,7 @@ dependencies {
 
 ## Pinned artifacts
 
-Each artifact is constrained to the BOM's own version, which axion-release derives from the git tag. [`bom/build.gradle.kts`](./build.gradle.kts) is the source.
+Each artifact is constrained to the BOM's own version, which `scripts/set-version.sh` writes into [`bom/pom.xml`](./pom.xml), the source. The Kotlin Toolchain has no product type for a BOM, so a release uploads it by hand ([`RELEASING.md`](../RELEASING.md)); a snapshot has none.
 
 | Artifact | Module | Purpose |
 |---|---|---|

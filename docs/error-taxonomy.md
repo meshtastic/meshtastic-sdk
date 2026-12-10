@@ -21,7 +21,7 @@ The session-drop signals come from the engine's liveness watchdog, which fails t
 
 ## `MeshtasticException` hierarchy
 
-Source: [`MeshtasticException.kt`](../core/src/commonMain/kotlin/org/meshtastic/sdk/MeshtasticException.kt).
+Source: [`MeshtasticException.kt`](../core/src/org/meshtastic/sdk/MeshtasticException.kt).
 
 ```text
 MeshtasticException                     sealed

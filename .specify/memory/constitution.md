@@ -1,22 +1,17 @@
 <!--
 === Sync Impact Report ===
-Version change: 1.0.0 → 2.0.0
-Bump rationale: MAJOR. Principle II redefines how protobuf types
-  are sourced (published artifact per ADR-015, not a vendored
-  submodule), which a change compliant with 1.0.0 would violate.
+Version change: 2.0.0 → 2.1.0
+Bump rationale: MINOR. The build moves from Gradle to the Kotlin
+  Toolchain. No principle changes meaning; the commands and
+  directory names they cite do.
 
 Modified principles:
-  - I: the canonical target set adds js and wasmJs for :core,
-    :testing, :transport-websocket and :firmware-update (ADR-017).
-  - II: protobuf types come from org.meshtastic:protobufs; the
-    device, not the SDK, decrypts mesh traffic.
-  - IV: :core depends only on the protobufs artifact; transports
-    implement RadioTransport; WebSocket joins the transport list.
-  - V: breaking changes are recorded as changelog.d fragments.
+  - I: source directories are named as the Toolchain lays them
+    out (`src`, `src@<platform>`); the Android target is `android`.
+  - III: tests live in `test`; the ABI gate is `./kotlin check abi`.
 
-Other changes: Technology Constraints and Development Workflow
-  match the above; documentation duty is KDoc plus the ABI dumps;
-  Spec Kit lifecycle references removed with its scaffolding.
+Other changes: Technology Constraints names the Kotlin Toolchain
+  as the build; Development Workflow lists its CI gates.
 
 Follow-up TODOs: none
 ===========================
@@ -29,14 +24,15 @@ Follow-up TODOs: none
 ### I. Library-First, Multiplatform
 
 The SDK is a **protocol library**, not an application. Every module
-MUST target `commonMain` as the source of truth. Platform-specific
-code (`androidMain`, `iosMain`, `jvmMain`) is permitted only to
-bind a transport or storage backend — never to impose app-level
+MUST keep common code (`src`) as the source of truth.
+Platform-specific code (`src@android`, `src@ios`, `src@jvm`) is
+permitted only to bind a transport or storage backend — never to
+impose app-level
 policy (no Compose, SwiftUI, Hilt, lifecycle, navigation, or
 foreground-service code).
 
 All published modules MUST compile for the canonical target set
-(`jvm`, `androidTarget`, `iosArm64`, `iosX64`,
+(`jvm`, `android`, `iosArm64`, `iosX64`,
 `iosSimulatorArm64`) unless a transport has no platform API on a
 given target (e.g., USB-serial on iOS), in which case an empty
 actual is acceptable. `:core`, `:testing`, `:transport-websocket`
@@ -75,12 +71,12 @@ a mesh network.
 All new public API surface MUST be accompanied by tests before
 implementation proceeds (red-green-refactor). Specifically:
 
-- **Unit tests** in `commonTest` for protocol logic, state
+- **Unit tests** in `test` for protocol logic, state
   machines, serialization, and codec paths.
 - **Contract tests** for each transport and storage interface to
   verify adapter compliance.
-- **ABI validation** via Kotlin's built-in klib ABI checker
-  (`checkKotlinAbi`) MUST run as a hard gate in CI from day one.
+- **ABI validation** against the committed dumps
+  (`./kotlin check abi`) MUST run as a hard gate in CI.
   Any PR that changes `api/*.api` files MUST commit the
   regenerated dump.
 - **Manual device-conformance tests** (documented in
@@ -109,7 +105,7 @@ The SDK MUST maintain a strict module boundary:
   test suites.
 
 Module boundaries are enforced by
-`:core:verifyModuleBoundary` in CI. No module may depend on
+`scripts/check-architecture.sh` in CI. No module may depend on
 another module's internals. Consumers pick only the artifacts
 they need.
 
@@ -151,9 +147,10 @@ breakage and communicates intent clearly.
   (serial).
 - **Storage**: SQLDelight (default adapter); interface-based so
   consumers may substitute.
-- **Build**: Gradle with convention plugins in `build-logic/`;
-  `axion-release-plugin` for tag-driven versioning;
-  Vanniktech `maven-publish-plugin` for Maven Central publishing.
+- **Build**: the Kotlin Toolchain (`./kotlin`), with shared
+  settings in module templates and the checks in plugins vendored
+  from `meshtastic/toolchain-plugins`. `scripts/set-version.sh`
+  writes the version; the Toolchain publishes to Maven Central.
 - **Android**: `minSdk = 26` (Android 8.0 Oreo). No lower API
   level is supported; the SDK fails the dependency resolution at
   build time for lower targets.
@@ -167,16 +164,17 @@ breakage and communicates intent clearly.
   be signed off (`git commit -s`). The GitHub DCO App blocks
   unsigned PRs.
 - **CI gates** (all MUST pass before merge):
-  1. `./gradlew check` (build + test + lint + `checkKotlinAbi`
-     + detekt + `:core:verifyModuleBoundary`)
+  1. `./kotlin build`, the tests, `./kotlin check lint detekt
+     abi sqldelight` and `scripts/check-architecture.sh` (the
+     `:core` module boundary)
   2. ABI dump comparison (`api/*.api` files)
   3. DCO sign-off verification
 - **Code review**: At least one maintainer approval required.
   Reviewers MUST verify constitution compliance — particularly
   module-boundary and breaking-change rules.
 - **Documentation**: Public API changes MUST carry KDoc and
-  commit the regenerated ABI dumps (`updateKotlinAbi`, checked by
-  `checkKotlinAbi`). Protocol changes MUST update
+  commit the regenerated ABI dumps (`./kotlin do updateAbi`,
+  checked by `./kotlin check abi`). Protocol changes MUST update
   `docs/protocol.md`.
 - **Branching**: Feature branches off `main`; squash-merge
   preferred.
@@ -201,4 +199,4 @@ local conventions, and ad-hoc decisions.
   `docs/decisions/` ADRs) for implementation-level guidance that
   supplements but does not override these principles.
 
-**Version**: 2.0.0 | **Ratified**: 2026-05-09 | **Last Amended**: 2026-11-20
+**Version**: 2.1.0 | **Ratified**: 2026-05-09 | **Last Amended**: 2026-12-10

@@ -8,11 +8,13 @@ The apps under `samples/` consume `meshtastic-sdk` the way a host app does. They
 |---|---|---|
 | [`samples/cli`](#cli) | JVM (TUI and headless) | Bluetooth LE, TCP and serial; the full handshake; a Mosaic dashboard; headless reconnect probes for regression testing; the pre-release conformance sweep |
 | [`samples/parity-app`](#parity-app) | Android, iOS, JVM desktop | One shared Compose Multiplatform UI consuming the SDK over TCP, proving the public surface compiles and renders on all three hosts. |
-| [`samples/parity-android-app`](#parity-android-app) | Android | The Android application shell around `parity-app`, which keeps the APK separate from the KMP shared-UI module |
+| [`samples/parity-android-app`](#app-shells) | Android | The Android application around `parity-app` |
+| [`samples/parity-desktop-app`](#app-shells) | JVM desktop | The desktop window around `parity-app` |
+| [`samples/parity-ios-app`](#app-shells) | iOS | The SwiftUI application around `parity-app` |
 
 ## `cli`
 
-One Kotlin/JVM binary with a Clikt subcommand tree. Build it with `./gradlew :samples:cli:installDist` and run `samples/cli/build/install/cli/bin/cli`. [`samples/cli/README.md`](../samples/cli/README.md) is the full catalog; the main subcommands are:
+One Kotlin/JVM binary with a Clikt subcommand tree. Run it with `./kotlin run --no-compose-hot-reload -m cli -- <subcommand>`, or package it as a jar as [`samples/cli/README.md`](../samples/cli/README.md#build-and-run) describes. [`samples/cli/README.md`](../samples/cli/README.md) is the full catalog; the main subcommands are:
 
 | Subcommand | Purpose |
 |---|---|
@@ -41,30 +43,28 @@ A Compose Multiplatform sample with one shared UI on Android, iOS and JVM deskto
 
 | Target | Build or run |
 |---|---|
-| Android | `./gradlew :samples:parity-android-app:assembleDebug` |
-| iOS Simulator | `./gradlew :samples:parity-app:linkReleaseFrameworkIosSimulatorArm64`, then open `samples/parity-app/iosApp/iosApp.xcodeproj` in Xcode |
-| JVM desktop | `./gradlew :samples:parity-app:run` |
+| Android | `./kotlin build -m parity-android-app` |
+| iOS Simulator | `./kotlin build -m parity-ios-app -p iosSimulatorArm64`, or open `samples/parity-ios-app/module.xcodeproj` in Xcode |
+| JVM desktop | `./kotlin run -m parity-desktop-app` |
 
 The sample is a smoke test for the cross-platform surface, not a transport showcase. TCP avoids Android Bluetooth permissions, iOS Bluetooth entitlements and the pairing dialog, so it runs from a laptop on the same Wi-Fi as a node. The CLI's `probe ble` covers Bluetooth.
 
-`samples/parity-app` builds a `ComposeApp.framework` for `iosArm64` and `iosSimulatorArm64` (Compose Multiplatform publishes no `iosX64`). `iosApp.xcodeproj` consumes it through the standard `embedAndSignAppleFrameworkForXcode` run-script phase. The SDK publishes no `RadioClient` XCFramework for SwiftPM ([ADR-007](./decisions/007-ios-distribution.md)); the sample shows the KMP-to-Swift surface works end to end.
+`parity-app` targets `iosArm64` and `iosSimulatorArm64` (Compose Multiplatform publishes no `iosX64`). The iOS app links it as the `KotlinModules` framework. The SDK publishes no `RadioClient` XCFramework for SwiftPM ([ADR-007](./decisions/007-ios-distribution.md)); the sample shows the KMP-to-Swift surface works end to end.
 
-CI checks that:
+CI builds every sample with `./kotlin build`: the Android APK and the desktop app on Linux, and the iOS app on macOS. The SwiftUI shell calls `MainViewControllerKt.mainViewController()`, so the iOS build proves the framework's Objective-C export reaches Swift ([`samples/parity-ios-app/README.md`](../samples/parity-ios-app/README.md)).
 
-- The Android APK assembles with `:samples:parity-android-app:assembleDebug`.
-- The iOS framework links with `:samples:parity-app:linkReleaseFrameworkIosSimulatorArm64`.
-- `xcodebuild build` on `iosApp.xcodeproj` succeeds. The SwiftUI shell calls `MainViewControllerKt.MainViewController()`, which proves the framework's Objective-C export reaches Swift ([`SwiftIntegrationTests/README.md`](../samples/parity-app/iosApp/SwiftIntegrationTests/README.md)).
+## App shells
 
-`:samples:parity-app:run` opens the desktop window.
+A Toolchain module has one product, so `parity-app` is a library holding the shared UI and each host gets its own application module depending on it:
 
-## `parity-android-app`
-
-The Android application module. It exists because AGP 9 rejects `com.android.application` alongside the KMP plugin in one module. It applies only `com.android.application` and `composeCompiler`, and depends on `:samples:parity-app` (the KMP library with the shared UI) and `:storage-sqldelight` (for `AndroidContextHolder`). Build it with `./gradlew :samples:parity-android-app:assembleDebug`.
+- `parity-android-app` (`android/app`) also depends on `storage-sqldelight`, for `AndroidContextHolder`.
+- `parity-desktop-app` (`jvm/app`) holds the desktop `main`.
+- `parity-ios-app` (`ios/app`) holds the SwiftUI shell and the Xcode project the Toolchain manages, `module.xcodeproj`.
 
 ## Shared rules
 
 - Sample-only dependencies (Mosaic, Clikt, Compose) stay in the samples and never reach the library modules.
-- Samples depend on the SDK modules as Gradle project dependencies, so they always build against the current source.
+- Samples depend on the SDK modules as module dependencies (`//core`), so they always build against the current source.
 
 ## Related
 

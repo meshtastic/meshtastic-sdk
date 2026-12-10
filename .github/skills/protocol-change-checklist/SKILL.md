@@ -35,8 +35,9 @@ Read before editing:
 5. Validate docs and update protocol docs when behavior changes.
 
 ## Validation Commands
-- ./gradlew jvmTest
-- ./gradlew check
+- ./kotlin test -p jvm
+- ./kotlin check lint detekt sqldelight
+- scripts/check-architecture.sh
 
 ## Deliverable
 Provide:

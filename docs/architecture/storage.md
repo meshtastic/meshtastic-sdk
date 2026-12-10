@@ -1,10 +1,10 @@
 # Storage architecture
 
-This page explains how `DeviceStorage` is shaped, what the SDK persists, and what it leaves to the consumer. The KDoc on [`DeviceStorage`](../../core/src/commonMain/kotlin/org/meshtastic/sdk/Storage.kt) is the authoritative contract; this page gives the rationale and the deliberate gaps.
+This page explains how `DeviceStorage` is shaped, what the SDK persists, and what it leaves to the consumer. The KDoc on [`DeviceStorage`](../../core/src/org/meshtastic/sdk/Storage.kt) is the authoritative contract; this page gives the rationale and the deliberate gaps.
 
 ## What the SDK persists
 
-Databases are keyed by the node, not the transport: one physical node has one database, whether it's reached over BLE, TCP or serial. The built-in [`SqlDelightStorageProvider`](../../storage-sqldelight/src/commonMain/kotlin/org/meshtastic/sdk/storage/sqldelight/SqlDelightStorageProvider.kt) keeps an index file (`<baseDir>/.meshtastic-index`) that maps both [`TransportIdentity`](../../core/src/commonMain/kotlin/org/meshtastic/sdk/Transport.kt) aliases and NodeNums to opaque per-node database ids:
+Databases are keyed by the node, not the transport: one physical node has one database, whether it's reached over BLE, TCP or serial. The built-in [`SqlDelightStorageProvider`](../../storage-sqldelight/src/org/meshtastic/sdk/storage/sqldelight/SqlDelightStorageProvider.kt) keeps an index file (`<baseDir>/.meshtastic-index`) that maps both [`TransportIdentity`](../../core/src/org/meshtastic/sdk/Transport.kt) aliases and NodeNums to opaque per-node database ids:
 
 ```text
 <baseDir>/
@@ -18,7 +18,7 @@ On `activate(identity)`:
 2. Otherwise the returned storage is deferred: reads before the handshake return empty defaults and writes buffer in memory until the engine calls `recordOwnNode(nodeNum, …)`. The provider then adopts the existing database for that NodeNum (the node was reached before over another transport) or allocates a new `dbId`, replays the buffered state, and writes both bindings to the index.
 3. When a later `recordOwnNode` reports a different NodeNum, the provider moves the NodeNum binding to the new value, so the old NodeNum no longer resolves to this database. Whether the contents are kept is covered in [Identity-rebind detection](#identity-rebind-detection-s-p0-2).
 
-The tables are defined in [`Mesh.sq`](../../storage-sqldelight/src/commonMain/sqldelight/org/meshtastic/sdk/storage/sqldelight/internal/Mesh.sq):
+The tables are defined in [`Mesh.sq`](../../storage-sqldelight/sqldelight/org/meshtastic/sdk/storage/sqldelight/internal/Mesh.sq):
 
 | Concept | Table or mechanism | Purpose |
 |---|---|---|
@@ -30,7 +30,7 @@ The tables are defined in [`Mesh.sq`](../../storage-sqldelight/src/commonMain/sq
 
 ## Schema versioning
 
-The SQLDelight schema is at version 3. Migrations live under [`storage-sqldelight/src/commonMain/sqldelight/databases/`](../../storage-sqldelight/src/commonMain/sqldelight/databases/) with the SQLDelight 2.x naming convention (`<n>.sqm` migrates from version `n` to `n+1`) and are verified at build time (`verifyMigrations = true`):
+The SQLDelight schema is at version 3. Migrations live under [`storage-sqldelight/sqldelight/databases/`](../../storage-sqldelight/sqldelight/databases/) with the SQLDelight 2.x naming convention (`<n>.sqm` migrates from version `n` to `n+1`) and are verified at build time (`verifyMigrations = true`):
 
 | File | Transition | What it does |
 |---|---|---|
@@ -45,7 +45,7 @@ Message history is a product decision, not a protocol one. Consumers want anythi
 
 ## Identity-rebind detection (S-P0-2)
 
-The engine calls `recordOwnNode(nodeNum, firmwareVersion)` right after the handshake. The contract in the [`DeviceStorage` KDoc](../../core/src/commonMain/kotlin/org/meshtastic/sdk/Storage.kt):
+The engine calls `recordOwnNode(nodeNum, firmwareVersion)` right after the handshake. The contract in the [`DeviceStorage` KDoc](../../core/src/org/meshtastic/sdk/Storage.kt):
 
 1. The first call for an identity stores `(nodeNum, firmwareVersion)`.
 2. A later call with the same `nodeNum` does nothing.
@@ -67,7 +67,7 @@ When the node reports a NodeNum different from the persisted one, the engine emi
 
 The engine actor does the detection. At `connect()` it reads the previously recorded `MyNodeInfo.my_node_num` from `storage.loadConfig()` and the previous hardware id from `storage.loadOwnDeviceId()`. When Stage 2 commits the new `MyNodeInfo`, it compares them on the actor and emits the event before any state change consumers can observe. `reason` is `"identity_mismatch"` when storage is cleared and `"node_renumbered"` when the same trusted `device_id` came back under a new NodeNum and storage was kept. Session passkeys are dropped in both cases.
 
-[rebind]: ../../core/src/commonMain/kotlin/org/meshtastic/sdk/Node.kt
+[rebind]: ../../core/src/org/meshtastic/sdk/Node.kt
 
 See also: [`error-taxonomy.md` § identity rebind](../error-taxonomy.md#identity-rebind).
 
@@ -94,8 +94,8 @@ A storage failure while activating storage at `connect()` fails the connect with
 
 ## Related
 
-- [`Storage.kt`](../../core/src/commonMain/kotlin/org/meshtastic/sdk/Storage.kt): the interface and its KDoc contract
-- [`Mesh.sq`](../../storage-sqldelight/src/commonMain/sqldelight/org/meshtastic/sdk/storage/sqldelight/internal/Mesh.sq): the schema
+- [`Storage.kt`](../../core/src/org/meshtastic/sdk/Storage.kt): the interface and its KDoc contract
+- [`Mesh.sq`](../../storage-sqldelight/sqldelight/org/meshtastic/sdk/storage/sqldelight/internal/Mesh.sq): the schema
 - [ADR-014](../decisions/014-storage-pragmas.md): SQLite PRAGMAs
 - [ADR-005](../decisions/005-api-shape.md): the three response shapes
 - [`error-taxonomy.md`](../error-taxonomy.md): failure mapping

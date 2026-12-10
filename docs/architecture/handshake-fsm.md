@@ -1,6 +1,6 @@
 # Handshake FSM
 
-This page shows the engine's handshake state machine, the implementation of [`../protocol.md`](../protocol.md) §6 under [ADR-002](../decisions/002-architecture.md). [`MeshEngine`](../../core/src/commonMain/kotlin/org/meshtastic/sdk/internal/MeshEngine.kt) runs it; the `HandshakeStage` enum lives in [`EngineMessage.kt`](../../core/src/commonMain/kotlin/org/meshtastic/sdk/internal/EngineMessage.kt).
+This page shows the engine's handshake state machine, the implementation of [`../protocol.md`](../protocol.md) §6 under [ADR-002](../decisions/002-architecture.md). [`MeshEngine`](../../core/src/org/meshtastic/sdk/internal/MeshEngine.kt) runs it; the `HandshakeStage` enum lives in [`EngineMessage.kt`](../../core/src/org/meshtastic/sdk/internal/EngineMessage.kt).
 
 ## States
 

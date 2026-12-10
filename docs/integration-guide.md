@@ -262,7 +262,7 @@ transport.injectPacket(somePacket)      // drive inbound traffic
 val sent = transport.outboundPackets()  // inspect what the client sent
 ```
 
-`FakeRadioTransport` also injects admin, telemetry, traceroute, and routing replies. [testing/Module.md](../testing/Module.md) and `core/src/commonTest/` have working patterns.
+`FakeRadioTransport` also injects admin, telemetry, traceroute, and routing replies. [testing/Module.md](../testing/Module.md) and `core/test/` have working patterns.
 
 ## 10. PKI direct messages
 

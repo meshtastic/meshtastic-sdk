@@ -61,7 +61,7 @@ flowchart LR
 
 How to read it:
 
-- The boxes inside the engine are responsibilities of [`MeshEngine`](../../core/src/commonMain/kotlin/org/meshtastic/sdk/internal/MeshEngine.kt). `WireCodec`, `CommandDispatcher` and `MeshState` are their own types; the handshake stages and pending-send tracking live in `MeshEngine` itself.
+- The boxes inside the engine are responsibilities of [`MeshEngine`](../../core/src/org/meshtastic/sdk/internal/MeshEngine.kt). `WireCodec`, `CommandDispatcher` and `MeshState` are their own types; the handshake stages and pending-send tracking live in `MeshEngine` itself.
 - Every input funnels into one inbox, which the engine drains in order.
 - Only the engine's own loop writes to a public flow. No transport coroutine calls `state.update { … }`.
 - The outbound writer is a separate coroutine, so a slow socket never backpressures the engine. The `outbound` channel is `Channel.UNLIMITED` because the engine produces frames inside its own coroutine and must never suspend on its own output; the transport's `send` is what waits.
@@ -137,7 +137,7 @@ Unbounded with no suspension is deliberate. A bounded inbox that suspends would 
 
 ## EngineMessage variants
 
-[`EngineMessage.kt`](../../core/src/commonMain/kotlin/org/meshtastic/sdk/internal/EngineMessage.kt) defines the sealed interface the engine `when`-matches over; there is no other entry point that mutates state.
+[`EngineMessage.kt`](../../core/src/org/meshtastic/sdk/internal/EngineMessage.kt) defines the sealed interface the engine `when`-matches over; there is no other entry point that mutates state.
 
 | Group | Variants |
 |---|---|

@@ -3,7 +3,7 @@
 This page summarizes which code runs where in `meshtastic-sdk`, for contributors and for consumers. The decisions live in ADRs:
 
 - [ADR-002](decisions/002-architecture.md): the engine is a single-writer actor.
-- [ADR-008](decisions/008-architecture-enforcement.md): how the actor invariant is enforced (detekt `ForbiddenImport` and Gradle).
+- [ADR-008](decisions/008-architecture-enforcement.md): how the actor invariant is enforced (`scripts/check-architecture.sh` and detekt).
 - [ADR-012](decisions/012-transport-threading.md): the transport threading contract.
 
 The ADRs give the reasons; this page gives the rules.
@@ -62,7 +62,7 @@ The engine owns its state. Consumers and transports reach it by posting messages
 - Deterministic tests: `runTest { … }` advances the engine one message at a time.
 - No reentrancy hazards: the engine never calls a transport while holding a state lock, because there are none.
 
-detekt enforces it in the engine's own files (`MeshEngine`, `EngineMessage`, `MeshState`, `CommandDispatcher`, `WireCodec`): the `ForbiddenImport/engine` rule in `config/detekt/detekt.yml` bans `kotlinx.coroutines.sync.{Mutex,Semaphore}` and `java.util.concurrent.locks.ReentrantLock` there. Outside the engine a `Mutex` is allowed; a transport-side one carries its `// ADR-012:` comment, which review checks. See the [`docs/architecture/enforcement.md`](architecture/enforcement.md) matrix.
+`scripts/check-architecture.sh` enforces it in the engine's own files (`MeshEngine`, `EngineMessage`, `MeshState`, `CommandDispatcher`, `WireCodec`): it bans `kotlinx.coroutines.sync.{Mutex,Semaphore}` and `java.util.concurrent.locks.ReentrantLock` there. Outside the engine a `Mutex` is allowed; a transport-side one carries its `// ADR-012:` comment, which review checks. See the [`docs/architecture/enforcement.md`](architecture/enforcement.md) matrix.
 
 ## What you may write
 
@@ -79,10 +79,11 @@ See the `transport-module-authoring` skill in [`.github/skills/`](../.github/ski
 ## Verifying
 
 ```shell
-./gradlew detekt :core:verifyModuleBoundary
+scripts/check-architecture.sh
+./kotlin check detekt
 ```
 
-Both run as part of `./gradlew check`. The engine test suite runs the engine under `runTest`, which exercises the non-blocking property.
+CI runs both. The engine test suite runs the engine under `runTest`, which exercises the non-blocking property.
 
 ## Consumer-side threading guide
 
