@@ -2,294 +2,184 @@ name: CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-    branches: [ main ]
+    branches: [main]
   merge_group:
+  # A manual run also saves the Toolchain caches; pull request runs only restore them.
+  workflow_dispatch:
 
+# A push to main is never canceled: it may be the one run that saves a new cache key.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
+env:
+  KOTLIN_CLI_NO_WELCOME_BANNER: 1
+
 jobs:
-  test-jvm:
+  # Lint, the full build, every test that executes on Linux (JVM, Android host, Wasm, JS under Node) and Kover.
+  linux:
+    name: Quality gate & Linux tests (JVM/Android/Wasm/JS)
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        java-version: [ 17, 21 ]
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: recursive
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Determine cache mode
-        id: cache_config
-        shell: bash
+      - name: Check the changelog tooling
+        uses: meshtastic/.github/actions/changelog@09a16d4a4a6d887ffd755201429bfb948ed3f6f5 # changelog
+
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/.github/actions/kotlin-toolchain-setup@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
+
+      - name: Build every module
+        run: ./kotlin build
+
+      # plugins/ is vendored from meshtastic/toolchain-plugins: change a plugin there, then re-run the sync.
+      - name: Vendored plugins match the lock and upstream
+        run: scripts/sync-toolchain-plugins.sh --verify
+
+      - name: Architecture rules (ADR-008, ADR-002, source layout)
+        run: scripts/check-architecture.sh
+
+      # lint also refuses test names Kotlin/Native rejects (commas, parentheses).
+      - name: Lint (detekt, ktlint, license headers) and SQLDelight migrations
+        run: ./kotlin check lint detekt sqldelight
+
+      # Kover instruments JVM bytecode only. --jvm-args reaches every module of a test run, and each module has its
+      # own agent arguments, so the JVM tests run one module at a time.
+      - name: Kover agents
         run: |
-          if [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
-            echo "cache_read_only=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "cache_read_only=true" >> "$GITHUB_OUTPUT"
-          fi
+          # shellcheck disable=SC1010 # `do` is the Toolchain's command for plugin commands
+          ./kotlin do koverAgent
 
-      - uses: ./.github/actions/gradle-setup
+      - name: Tests, JVM (core)
+        uses: meshtastic/.github/actions/kotlin-toolchain-test@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
         with:
-          java_version: ${{ matrix.java-version }}
-          cache_read_only: ${{ steps.cache_config.outputs.cache_read_only }}
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
+          title: "JVM: core"
+          args: -m core -p jvm --jvm-args="$(cat build/kover/core.jvm-args)"
 
-      - name: Build and test (JVM)
-        run: ./gradlew jvmTest
-
-      - name: Lint (Spotless, detekt)
-        run: ./gradlew spotlessCheck detekt
-
-  test-android:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Tests, JVM (firmware-update)
+        uses: meshtastic/.github/actions/kotlin-toolchain-test@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
         with:
-          submodules: recursive
+          title: "JVM: firmware-update"
+          args: -m firmware-update -p jvm --jvm-args="$(cat build/kover/firmware-update.jvm-args)"
 
-      - name: Determine cache mode
-        id: cache_config
-        shell: bash
+      - name: Tests, JVM (transport-tcp)
+        uses: meshtastic/.github/actions/kotlin-toolchain-test@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
+        with:
+          title: "JVM: transport-tcp"
+          args: -m transport-tcp -p jvm --jvm-args="$(cat build/kover/transport-tcp.jvm-args)"
+
+      - name: Tests, JVM (transport-ble)
+        uses: meshtastic/.github/actions/kotlin-toolchain-test@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
+        with:
+          title: "JVM: transport-ble"
+          args: -m transport-ble -p jvm --jvm-args="$(cat build/kover/transport-ble.jvm-args)"
+
+      - name: Tests, JVM (transport-serial)
+        uses: meshtastic/.github/actions/kotlin-toolchain-test@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
+        with:
+          title: "JVM: transport-serial"
+          args: -m transport-serial -p jvm --jvm-args="$(cat build/kover/transport-serial.jvm-args)"
+
+      - name: Tests, JVM (transport-websocket)
+        uses: meshtastic/.github/actions/kotlin-toolchain-test@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
+        with:
+          title: "JVM: transport-websocket"
+          args: -m transport-websocket -p jvm --jvm-args="$(cat build/kover/transport-websocket.jvm-args)"
+
+      - name: Tests, JVM (storage-sqldelight)
+        uses: meshtastic/.github/actions/kotlin-toolchain-test@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
+        with:
+          title: "JVM: storage-sqldelight"
+          args: -m storage-sqldelight -p jvm --jvm-args="$(cat build/kover/storage-sqldelight.jvm-args)"
+
+      - name: Tests, JVM (samples)
+        uses: meshtastic/.github/actions/kotlin-toolchain-test@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
+        with:
+          title: "JVM: samples/cli"
+          args: -m cli -p jvm
+
+      - name: Tests, Android host and Wasm
+        uses: meshtastic/.github/actions/kotlin-toolchain-test@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
+        with:
+          title: "Android host, wasmJs"
+          args: -p android -p wasmJs
+
+      # The Toolchain links the js tests but has no task that runs them.
+      - name: Tests, JS under Node
+        run: scripts/js-test.sh
+
+      - name: Coverage reports (Kover XML)
         run: |
-          if [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
-            echo "cache_read_only=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "cache_read_only=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - uses: ./.github/actions/gradle-setup
-        with:
-          cache_read_only: ${{ steps.cache_config.outputs.cache_read_only }}
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-
-      - name: Test Android (host unit tests) and assemble
-        run: ./gradlew :core:testAndroidHostTest :core:assembleAndroidMain
-
-  test-js:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: recursive
-
-      - name: Determine cache mode
-        id: cache_config
-        shell: bash
-        run: |
-          if [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
-            echo "cache_read_only=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "cache_read_only=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26.14.0
-
-      - uses: ./.github/actions/gradle-setup
-        with:
-          cache_read_only: ${{ steps.cache_config.outputs.cache_read_only }}
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-
-      - name: Build and test (Kotlin/JS and Kotlin/Wasm, Node.js)
-        run: ./gradlew jsNodeTest wasmJsNodeTest
-
-      - name: Test browser storage (Kotlin/JS, headless Chrome)
-        run: ./gradlew jsBrowserTest
-
-  test-ios:
-    runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        ios-target: [ iosSimulatorArm64 ]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: recursive
-
-      - name: Determine cache mode
-        id: cache_config
-        shell: bash
-        run: |
-          if [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
-            echo "cache_read_only=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "cache_read_only=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Cache Konan
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.konan
-          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml','gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: |
-            konan-${{ runner.os }}-
-
-      - uses: ./.github/actions/gradle-setup
-        with:
-          cache_read_only: ${{ steps.cache_config.outputs.cache_read_only }}
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-
-      - name: Build & test iOS (${{ matrix.ios-target }})
-        run: ./gradlew :core:${{ matrix.ios-target }}Test
-
-      - name: Assemble Compose-app iOS framework
-        run: ./gradlew :samples:parity-app:linkReleaseFrameworkIosSimulatorArm64
-
-      - name: Compile SwiftUI iosApp shell
-        run: |
-          xcodebuild \
-            -project samples/parity-app/iosApp/iosApp.xcodeproj \
-            -scheme iosApp \
-            -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            -configuration Debug \
-            CODE_SIGNING_ALLOWED=NO \
-            build
-
-  api-check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: recursive
-
-      - uses: ./.github/actions/gradle-setup
-        with:
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-
-      - name: Check public API compatibility
-        run: ./gradlew checkKotlinAbi
-
-  arch-consistency:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: recursive
-
-      - uses: ./.github/actions/gradle-setup
-        with:
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-
-      - name: Verify architecture rules (ADR-008)
-        run: ./gradlew :core:verifyModuleBoundary detekt
-
-  full-check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: recursive
-
-      - name: Determine cache mode
-        id: cache_config
-        shell: bash
-        run: |
-          if [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
-            echo "cache_read_only=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "cache_read_only=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - uses: ./.github/actions/gradle-setup
-        with:
-          cache_read_only: ${{ steps.cache_config.outputs.cache_read_only }}
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-
-      - name: Run full check (gate)
-        run: ./gradlew check
-
-  coverage:
-    name: Coverage (Kover -> Codecov)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: recursive
-
-      - name: Determine cache mode
-        id: cache_config
-        shell: bash
-        run: |
-          if [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
-            echo "cache_read_only=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "cache_read_only=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - uses: ./.github/actions/gradle-setup
-        with:
-          cache_read_only: ${{ steps.cache_config.outputs.cache_read_only }}
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-
-      - name: Generate coverage report (Kover XML)
-        run: ./gradlew koverXmlReport
+          # shellcheck disable=SC1010 # `do` is the Toolchain's command for plugin commands
+          ./kotlin do koverReport
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
-          files: build/reports/kover/report.xml
+          files: build/kover/core.xml,build/kover/firmware-update.xml,build/kover/storage-sqldelight.xml,build/kover/transport-ble.xml,build/kover/transport-serial.xml,build/kover/transport-tcp.xml,build/kover/transport-websocket.xml
           fail_ci_if_error: false
           token: ${{ secrets.CODECOV_TOKEN }}
 
-  publish-snapshot:
-    name: Publish snapshot to Sonatype Central
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [test-jvm, test-android, test-ios, api-check, arch-consistency, full-check]
+  # Decides whether the macOS job runs; scripts/ci-scope.sh has the rules. The merge queue always runs it, and a
+  # failed scope job runs it rather than skip it.
+  scope:
+    name: CI scope
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
+      checks: read
+    outputs:
+      macos: ${{ steps.scope.outputs.macos }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: recursive
-          fetch-depth: 0
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: ./.github/actions/gradle-setup
-        with:
-          cache_read_only: 'true'
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-
-      - name: Check publishing secrets
-        id: secrets
+      - name: Decide
+        id: scope
         env:
-          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+          CHECK: Build, iOS tests & API check (all KMP targets)
         run: |
-          if [ -z "${MAVEN_CENTRAL_USERNAME}" ]; then
-            echo "::warning::MAVEN_CENTRAL_USERNAME not configured; skipping snapshot publish."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-          fi
+          if [ -n "$BASE" ]; then git fetch --quiet --depth=1 origin "$BASE" || true; fi
+          scripts/ci-scope.sh "$EVENT" "$GITHUB_REF" "$BASE" >> "$GITHUB_OUTPUT"
 
-      - name: Publish snapshot
-        if: steps.secrets.outputs.skip != 'true'
-        env:
-          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
-          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
-          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_IN_MEMORY_KEY }}
-          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_IN_MEMORY_KEY_PASSWORD }}
-        run: |
-          ./gradlew \
-            -Prelease.forceSnapshot \
-            publishAllPublicationsToMavenCentralRepository \
-            --no-configuration-cache
+  # Apple tests need macOS, and the ABI check runs here because it reads every target's klib, Apple ones included.
+  # It compiles only what those two read; `./kotlin build` would also link each native test binary for the device
+  # and x64 targets. release.yml requires this job green on the commit it releases.
+  macos:
+    name: Build, iOS tests & API check (all KMP targets)
+    needs: scope
+    if: ${{ !cancelled() && (github.event_name == 'merge_group' || needs.scope.outputs.macos != 'false') }}
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/.github/actions/kotlin-toolchain-setup@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
+
+      - name: Tests (iOS simulator)
+        uses: meshtastic/.github/actions/kotlin-toolchain-test@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
+        with:
+          title: "iOS simulator"
+          args: -p iosSimulatorArm64
+
+      - name: Compile every target's jars and klibs for the API check
+        run: scripts/abi-klibs.sh
+
+      - name: API check
+        run: ./kotlin check abi
+
+      - name: iOS sample app (simulator)
+        run: ./kotlin build -m parity-ios-app -p iosSimulatorArm64

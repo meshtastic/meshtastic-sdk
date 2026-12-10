@@ -32,22 +32,15 @@ jobs:
           - language: actions
             build-mode: none
           # java-kotlin is off until a CodeQL release reads Kotlin 2.5 (github/codeql#23167):
-          # every bundle, nightly included, refuses it. Restore this entry then; Kotlin
-          # needs a traced build, since build-mode none extracts nothing.
+          # every bundle, nightly included, refuses it. Restore this entry then, with a traced
+          # `./kotlin build -p jvm` between init and analyze; build-mode none extracts nothing.
           #   - language: java-kotlin
           #     build-mode: manual
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The traced Gradle build runs repository-controlled logic; keep the
-          # job token out of the git config it could read.
           persist-credentials: false
-
-      - uses: ./.github/actions/gradle-setup
-        if: matrix.language == 'java-kotlin'
-        with:
-          java_version: '21'
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
@@ -55,10 +48,6 @@ jobs:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
           tools: linked
-
-      - name: Build (java-kotlin)
-        if: matrix.language == 'java-kotlin'
-        run: ./gradlew compileKotlinJvm --no-daemon --no-build-cache
 
       - name: Perform CodeQL analysis
         uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
