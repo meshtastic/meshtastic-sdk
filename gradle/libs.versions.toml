@@ -73,9 +73,9 @@ coroutinesCore              = { module = "org.jetbrains.kotlinx:kotlinx-coroutin
 coroutinesAndroid           = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android",     version.ref = "coroutines" }
 coroutinesTest              = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test",        version.ref = "coroutinesTest" }
 kotlinxDatetime             = { module = "org.jetbrains.kotlinx:kotlinx-datetime",               version.ref = "kotlinxDatetime" }
+kotlinxSerializationJson    = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json",     version.ref = "kotlinxSerialization" }
 atomicfu                    = { module = "org.jetbrains.kotlinx:atomicfu",                       version.ref = "atomicfu" }
 okio                        = { module = "com.squareup.okio:okio",                               version.ref = "okio" }
-kotlinxSerializationJson    = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json",     version.ref = "kotlinxSerialization" }
 
 wireMoshiAdapter            = { module = "com.squareup.wire:wire-moshi-adapter",                 version.ref = "wire" }
 meshtasticProtobufs         = { module = "org.meshtastic:protobufs",                             version.ref = "meshtasticProtobufs" }
