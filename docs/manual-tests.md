@@ -477,6 +477,18 @@ Each test gives the transport, steps, expected result, how to verify it, and any
   6. On Android, run `./gradlew :transport-ble:connectedAndroidTest` (`BleDeviceLogsDeviceTest`).
 - **Expected:** records arrive in order with plausible levels; with the slow collector some records are skipped but the sends and the link are unaffected; cancel stops delivery; step 4 delivers again; step 5 delivers nothing and does not fail.
 
+### J. Firmware update
+
+#### J1: nRF52 DFU reaches a bootloader that keeps the radio's address
+- **Transport:** BLE (Android; JVM for comparison)
+- **Pre-req:** an nRF52 node whose bootloader accepts the firmware's peer data, so it advertises from the node's own address under a name ending in `DFU`; the phone bonded to the node; a firmware `.zip` for it.
+- **Steps:**
+  1. Run a firmware update through `:firmware-update` from the bonded Android phone.
+  2. Read the log for `gatt-cache-refresh` and the connects around it.
+  3. After the node restarts, connect to it again without unpairing.
+  4. Repeat step 1 from a JVM host.
+- **Expected:** step 1 completes; the log shows one connect to the node's own address, `gatt-cache-refresh outcome=refreshed`, a disconnect and a second connect before the Control Point is subscribed; step 3 connects with the bond intact; step 4 completes with a single connect and no refresh.
+
 ## Recording results
 
 For each release, copy this template into `docs/release-history/vX.Y.Z-conformance.md` and fill it in:
