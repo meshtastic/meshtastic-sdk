@@ -549,7 +549,7 @@ message Data {
 | `PAGING_APP` | 38 | reserved | — | Acknowledged paging; 2.8.2 defines no payload message |
 | `SERIAL_APP` | 64 | UTF-8 / bytes | both | Serial-bridge module |
 | `STORE_FORWARD_APP` | 65 | `StoreAndForward` | both | Store-and-forward router |
-| `RANGE_TEST_APP` | 66 | UTF-8 sequence numbers | both | Range testing module |
+| `RANGE_TEST_APP` | 66 | UTF-8 sequence numbers | both | Range testing module; deprecated since 2.8.0, which compiles it out |
 | `TELEMETRY_APP` | 67 | `Telemetry` | both | DeviceMetrics / EnvironmentMetrics / etc. |
 | `ZPS_APP` | 68 | proprietary | — | Reserved |
 | `SIMULATOR_APP` | 69 | proprietary | — | Reserved |

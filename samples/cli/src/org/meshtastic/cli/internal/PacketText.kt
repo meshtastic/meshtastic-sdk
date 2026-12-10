@@ -11,6 +11,7 @@ import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
 
 // The ports portnums.proto documents as plain text; every other payload is binary and can hold secrets.
+@Suppress("DEPRECATION") // older firmware still sends RANGE_TEST_APP
 private val TEXT_PORTS = setOf(
     PortNum.TEXT_MESSAGE_APP,
     PortNum.DETECTION_SENSOR_APP,
