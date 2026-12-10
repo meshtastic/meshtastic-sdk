@@ -95,7 +95,7 @@ It doesn't run formatters or tests, so run `./kotlin do lintFormat` and `./kotli
 
 ## Public API changes
 
-`:core`, `:firmware-update`, the `:transport-*` modules, `:storage-sqldelight` and `:testing` are published, and their public Kotlin surface is captured in `<module>/api/<module>.klib.api` and `<module>/api/jvm/<module>.api`. The `abi` plugin fails CI when the live surface differs from the committed dumps.
+`:core`, `:firmware-update`, the `:transport-*` modules, `:storage-sqldelight` and `:testing` are the published libraries (`:storage-sqldelight-web-worker` is published too and has no Kotlin), and their public Kotlin surface is captured in `<module>/api/<module>.klib.api` and `<module>/api/jvm/<module>.api`. The `abi` plugin fails CI when the live surface differs from the committed dumps.
 
 | Task | Effect | When to run |
 |---|---|---|

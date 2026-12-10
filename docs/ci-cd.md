@@ -23,7 +23,7 @@ Two jobs run in parallel on every merge-queue entry, so one run shows every fail
 
 | Job | Purpose |
 |---|---|
-| `Quality gate & Linux tests (JVM/Android/Wasm/JS)` | `./kotlin build`, the vendored-plugin check, `scripts/check-architecture.sh`, `./kotlin check lint detekt sqldelight`, JVM tests with Kover coverage one module at a time, Android host and Wasm tests, `scripts/js-test.sh`, and the coverage upload to Codecov |
+| `Quality gate & Linux tests (JVM/Android/Wasm/JS)` | `./kotlin build`, `scripts/check-worker-jar.sh`, the vendored-plugin check, `scripts/check-architecture.sh`, `./kotlin check lint detekt sqldelight`, JVM tests with Kover coverage one module at a time, Android host and Wasm tests, `scripts/js-test.sh`, and the coverage upload to Codecov |
 | `Build, iOS tests & API check (all KMP targets)` | the iOS simulator tests, `scripts/abi-klibs.sh` and `./kotlin check abi`, which reads every target's klib, Apple ones included, then the iOS sample app for the simulator. It does not run `./kotlin build`, so no job links the native test binaries for the device and x64 targets or the iOS sample's device framework |
 
 Protobuf types resolve from the published `org.meshtastic:protobufs` artifact, so no job needs a submodule.
@@ -49,6 +49,7 @@ The `main` ruleset lists the required checks. The release workflow reads the sam
 | JS tests | `scripts/js-test.sh [<module>...]` (Node.js 20.6 or later on `PATH`) | `kotlin.test` on Node.js |
 | Public API check | `./kotlin check abi` (after `./kotlin build`) | the `abi` plugin |
 | Architecture rules | `scripts/check-architecture.sh` | `:core` has no in-tree dependency (ADR-008), no locks in the engine files (ADR-002), no old-layout source directories |
+| Worker scripts jar | `scripts/check-worker-jar.sh` (after `./kotlin build`) | the jar holds both scripts at its root, as `storage-sqldelight-web-worker/resources` has them |
 | SQLDelight migrations | `./kotlin check sqldelight` | the `sqldelight` plugin, against the `.db` snapshots in `storage-sqldelight/sqldelight/` |
 | Vendored plugins | `scripts/sync-toolchain-plugins.sh --verify` | the lock file and the `meshtastic/toolchain-plugins` tag |
 | Every registered check, and the tests | `./kotlin check` | every check `./kotlin show checks` lists (`abi`, `lint`, `detekt`, `sqldelight`, `tests`); on Linux `abi` refuses to run, because the dumps cover the Apple targets |
@@ -85,6 +86,7 @@ scripts/js-test.sh                             # JS tests (Node.js on PATH)
 ./kotlin do updateAbi                          # rewrite the api/ dumps (commit when intended)
 ./kotlin do lintFormat                         # formatting, rewrite
 scripts/check-architecture.sh                  # ADR-008, ADR-002 and source layout
+scripts/check-worker-jar.sh                    # the worker scripts jar (after ./kotlin build)
 bash .github/tooling/check.sh                  # agent tooling and changelog fragments
 ./kotlin do koverAgent                         # coverage: run the JVM tests with the printed agent args,
 ./kotlin do koverReport                        # then write the report; one per module, no aggregate
@@ -99,7 +101,7 @@ bash .github/tooling/check.sh                  # agent tooling and changelog fra
 
 ## Module targets
 
-[`project.yaml`](../project.yaml) lists the modules. Each `module.yaml` names its `platforms` and applies the root templates: `common.module-template.yaml` to every module, `library.module-template.yaml` (publishing, explicit API, the `abi`, `dokka` and `kover` plugins, `-Werror` per platform) to the eight libraries, and `tests.module-template.yaml` (shared test dependencies and Power-Assert) to their tests. The web modules ([ADR-017](./decisions/017-web-targets.md)) add `js` and `wasmJs`.
+[`project.yaml`](../project.yaml) lists the modules. Each `module.yaml` names its `platforms` and applies the root templates: `common.module-template.yaml` to every module, `published.module-template.yaml` (publishing) to every published module, `library.module-template.yaml` (explicit API, the `abi` and `dokka` plugins, `-Werror` per platform) to the eight libraries, and `tests.module-template.yaml` (shared test dependencies, Power-Assert and the `kover` plugin) to their tests. The web modules ([ADR-017](./decisions/017-web-targets.md)) add `js` and `wasmJs`. `storage-sqldelight-web-worker` is a `jvm/lib` with no code: the Toolchain packs resources into JVM and Android artifacts only, so the browser worker scripts ship as its jar.
 
 | Module | JVM | Android | iOS¹ | JS and Wasm² | Notes |
 |---|:-:|:-:|:-:|:-:|---|
@@ -111,6 +113,7 @@ bash .github/tooling/check.sh                  # agent tooling and changelog fra
 | `:transport-websocket` | ✅ CIO | ✅ CIO | ✅ Darwin | ✅ Js engine | Ktor client; CIO shared through `src@jvmAndroid`. |
 | `:firmware-update` | ✅ | ✅ | ✅ | ✅ | Kable BLE link; WiFi OTA in `src@nonWeb` (alias of jvm, android and the iOS targets). The web updater fails every update. |
 | `:testing` | ✅ | ✅ | ✅ | ✅ | Same targets as `:core`. |
+| `:storage-sqldelight-web-worker` | ✅ jar | ❌ | ❌ | ❌ | No code: the two browser worker scripts at the root of a `jvm/lib` jar. |
 | `:bom` | Java platform | — | — | — | Maven BOM, `bom/pom.xml`, with no Kotlin sources. |
 
 ¹ The three iOS targets: `iosArm64`, `iosX64` and `iosSimulatorArm64`. No watchOS, tvOS, macOS, Linux or Windows native target is built. Adding a target changes the module's `platforms` and is a SemVer minor change (a new artifact).
@@ -119,7 +122,7 @@ bash .github/tooling/check.sh                  # agent tooling and changelog fra
 
 ### Source layout
 
-Common code is in `<module>/src` and its tests in `<module>/test`. Platform code is in `src@<platform>` and `test@<platform>` (`src@jvm`, `src@android`, `test@jvm`), and code shared by a family in `src@<alias>`: the Toolchain's `apple`, `ios` and `web` (`js` and `wasmJs`), plus aliases a module declares under `aliases:` (`jvmAndroid`, `nonWeb`, `file`). Web resources are in `resources@js` and `testResources@js`. `scripts/check-architecture.sh` fails on a `src/commonMain` style directory.
+Common code is in `<module>/src` and its tests in `<module>/test`. Platform code is in `src@<platform>` and `test@<platform>` (`src@jvm`, `src@android`, `test@jvm`), and code shared by a family in `src@<alias>`: the Toolchain's `apple`, `ios` and `web` (`js` and `wasmJs`), plus aliases a module declares under `aliases:` (`jvmAndroid`, `nonWeb`, `file`). Web test resources are in `testResources@js`. `scripts/check-architecture.sh` fails on a `src/commonMain` style directory.
 
 `:transport-serial` and `:transport-websocket` declare `jvmAndroid` for jSerialComm and CIO code, and `:firmware-update` declares `nonWeb` for code that has no `js` or `wasmJs` platform API. `:storage-sqldelight` puts its `NativeSqliteDriver` factory in `src@apple` rather than `src@ios`, so the code would also compile for a macOS target.
 

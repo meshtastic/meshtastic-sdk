@@ -4,7 +4,7 @@ meshtastic-sdk publishes every `org.meshtastic:sdk-*` module to Maven Central at
 
 ## Version
 
-Three files hold the version: `VERSION`, `settings.publishing.version` in `library.module-template.yaml`, and `bom/pom.xml`. `scripts/set-version.sh <version>` writes all three; no version is derived from a git tag. The release workflow creates the annotated `v<version>` tag, so nobody tags by hand. Tags are unsigned; the artifacts are GPG-signed.
+Three files hold the version: `VERSION`, `settings.publishing.version` in `published.module-template.yaml`, and `bom/pom.xml`. `scripts/set-version.sh <version>` writes all three; no version is derived from a git tag. The release workflow creates the annotated `v<version>` tag, so nobody tags by hand. Tags are unsigned; the artifacts are GPG-signed.
 
 [`docs/versioning.md`](docs/versioning.md) says which bump a change needs.
 
@@ -33,7 +33,7 @@ Pushing a `vX.Y.Z` tag runs the same gates. The org forbids deleting tags, so a 
 
 1. The version and the commit that cut it. The commit must be on `main` (a dry run is exempt).
 2. CI passed on that commit (the `green-ci` gate of the shared `kotlin-toolchain-release` action). The release runner builds and tests on macOS, so the iOS tests are guaranteed by that CI run.
-3. `VERSION` and `library.module-template.yaml` agree with the version, and any existing `vX.Y.Z` tag points at this commit.
+3. `VERSION` and `published.module-template.yaml` agree with the version, and any existing `vX.Y.Z` tag points at this commit.
 4. `scripts/changelog.sh notes X.Y.Z` finds a non-empty section. It becomes the GitHub Release body verbatim, under an install snippet, with a `**BREAKING**` line when the section has `### Breaking`.
 5. `./kotlin build` and the JVM tests pass.
 6. The shared `kotlin-toolchain-publish` action from `meshtastic/.github` stages the modules and checks the Maven Central publication; a dry run rehearses the upload against a local stand-in Portal.

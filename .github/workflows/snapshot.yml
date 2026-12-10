@@ -89,7 +89,7 @@ jobs:
           MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
         run: |
-          # library.module-template.yaml names ./build/central-snapshots.properties, which resolves against the root.
+          # published.module-template.yaml names ./build/central-snapshots.properties, which resolves against the root.
           umask 077
           mkdir -p build
           printf 'user=%s\npassword=%s\n' "$MAVEN_CENTRAL_USERNAME" "$MAVEN_CENTRAL_PASSWORD" > build/central-snapshots.properties

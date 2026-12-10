@@ -41,6 +41,7 @@
 
 # Storage
 /storage-sqldelight/                                    @meshtastic/sdk-maintainers @meshtastic/storage
+/storage-sqldelight-web-worker/                         @meshtastic/sdk-maintainers @meshtastic/storage
 
 # iOS distribution
 /samples/parity-ios-app/                                @meshtastic/sdk-maintainers @meshtastic/ios

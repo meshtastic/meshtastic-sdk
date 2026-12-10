@@ -1,0 +1,14 @@
+# The scripts a browser host bundles or serves to run storage-sqldelight's database in a Web Worker. The Kotlin
+# Toolchain packs resources into JVM and Android artifacts only, so they ship in this jar and not in the js klib.
+product: jvm/lib
+
+apply:
+  - //common.module-template.yaml
+  - //published.module-template.yaml
+
+settings:
+  publishing:
+    artifactId: sdk-storage-sqldelight-web-worker
+    pom:
+      name: sdk-storage-sqldelight-web-worker
+      description: "The worker scripts a browser host bundles or serves to run the sdk-storage-sqldelight database in a Web Worker"

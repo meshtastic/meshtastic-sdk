@@ -8,6 +8,8 @@ Bump rationale: MINOR. The build moves from Gradle to the Kotlin
 Modified principles:
   - I: source directories are named as the Toolchain lays them
     out (`src`, `src@<platform>`); the Android target is `android`.
+    The target rule names published library modules, so a module
+    that publishes only resources is outside it.
   - III: tests live in `test`; the ABI gate is `./kotlin check abi`.
 
 Other changes: Technology Constraints names the Kotlin Toolchain
@@ -31,7 +33,7 @@ impose app-level
 policy (no Compose, SwiftUI, Hilt, lifecycle, navigation, or
 foreground-service code).
 
-All published modules MUST compile for the canonical target set
+All published library modules MUST compile for the canonical target set
 (`jvm`, `android`, `iosArm64`, `iosX64`,
 `iosSimulatorArm64`) unless a transport has no platform API on a
 given target (e.g., USB-serial on iOS), in which case an empty

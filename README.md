@@ -169,7 +169,7 @@ The [integration guide](docs/integration-guide.md) has per-platform setup: Andro
 
 ## Targets
 
-Every published module builds `jvm`, `android` (`minSdk` 26), `iosArm64`, `iosX64` and `iosSimulatorArm64`. Every module but `transport-tcp` also publishes a `js` klib, and all of those but `storage-sqldelight` a `wasmJs` klib ([ADR-017](docs/decisions/017-web-targets.md)). Each module's `module.yaml` lists its platforms; a dash below means the target has no backend. [`docs/architecture/module-graph.md`](docs/architecture/module-graph.md) has the dependency graph.
+Every published library builds `jvm`, `android` (`minSdk` 26), `iosArm64`, `iosX64` and `iosSimulatorArm64`. Every library but `transport-tcp` also publishes a `js` klib, and all of those but `storage-sqldelight` a `wasmJs` klib ([ADR-017](docs/decisions/017-web-targets.md)). Each module's `module.yaml` lists its platforms; a dash below means the target has no backend. [`docs/architecture/module-graph.md`](docs/architecture/module-graph.md) has the dependency graph.
 
 | Module                     | JVM | Android (`minSdk 26`) | iOS Arm64 | iOS Sim Arm64 | iOS X64 | JS  | Wasm | Notes |
 |----------------------------|:---:|:---------------------:|:---------:|:-------------:|:-------:|:---:|:----:|-------|
@@ -183,6 +183,8 @@ Every published module builds `jvm`, `android` (`minSdk` 26), `iosArm64`, `iosX6
 | `testing`                  | ✓   | ✓                     | ✓         | ✓             | ✓       | ✓   | ✓    | `FakeRadioTransport` and `TestClock` for common tests. |
 
 ✓ means built and tested in CI. — means no artifact for that target, or no platform API for that transport.
+
+`org.meshtastic:sdk-storage-sqldelight-web-worker` is a jar with the two worker scripts a browser host bundles or serves for `storage-sqldelight`.
 
 The JS and Wasm klibs (`org.meshtastic:sdk-core-js`, `org.meshtastic:sdk-core-wasm-js`) are compiled into the consumer's own bundle, Compose Multiplatform for web included. `transport-websocket` reaches a node from either, `transport-ble` does from a browser with Web Bluetooth through `requestBleTransport()`, and a host can supply its own `RadioTransport` (Web Serial). CI tests both targets on Node.js, not in a browser.
 

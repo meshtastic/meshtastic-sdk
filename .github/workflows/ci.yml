@@ -39,6 +39,9 @@ jobs:
       - name: Build every module
         run: ./kotlin build
 
+      - name: Worker scripts jar
+        run: scripts/check-worker-jar.sh
+
       # plugins/ is vendored from meshtastic/toolchain-plugins: change a plugin there, then re-run the sync.
       - name: Vendored plugins match the lock and upstream
         run: scripts/sync-toolchain-plugins.sh --verify

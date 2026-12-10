@@ -4,7 +4,7 @@ How SDK versions are numbered, what each bump allows, and how the ABI dumps enfo
 
 ## SemVer
 
-`MAJOR.MINOR.PATCH`, held in `VERSION`, `library.module-template.yaml` and `bom/pom.xml` (`scripts/set-version.sh` writes all three) and tagged `vX.Y.Z` by the release workflow:
+`MAJOR.MINOR.PATCH`, held in `VERSION`, `published.module-template.yaml` and `bom/pom.xml` (`scripts/set-version.sh` writes all three) and tagged `vX.Y.Z` by the release workflow:
 
 | Bump | When |
 |---|---|
@@ -39,7 +39,7 @@ From `1.0.0`:
 
 ## ABI tooling
 
-The `abi` plugin, vendored under `plugins/abi` and enabled for every published module by `library.module-template.yaml`:
+The `abi` plugin, vendored under `plugins/abi` and enabled for the eight libraries by `library.module-template.yaml`:
 
 - `./kotlin check abi` fails if the committed dumps differ from the public surface. Run `./kotlin build` first. `./kotlin check` runs it, and so does the macOS CI job.
 - `./kotlin do updateAbi` regenerates the dumps; commit the result.
@@ -89,6 +89,7 @@ How a release is cut, which secrets it uses and which gates it runs are in [`REL
 | `org.meshtastic:sdk-transport-websocket` | `:transport-websocket` |
 | `org.meshtastic:sdk-firmware-update` | `:firmware-update` |
 | `org.meshtastic:sdk-storage-sqldelight` | `:storage-sqldelight` |
+| `org.meshtastic:sdk-storage-sqldelight-web-worker` | `:storage-sqldelight-web-worker` (a jar of the two browser worker scripts, no code) |
 | `org.meshtastic:sdk-testing` | `:testing` |
 
 All modules ship at the same version. Each KMP target publishes under its own coordinates (`sdk-core-jvm`, `sdk-core-iosarm64`, `sdk-core-js`, `sdk-core-wasm-js`, and so on) behind the root artifact. The `RadioClient` XCFramework that [ADR-007](./decisions/007-ios-distribution.md) describes isn't published.

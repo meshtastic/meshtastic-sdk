@@ -20,6 +20,7 @@ flowchart TB
 
     fw[":firmware-update<br/>(BLE firmware update)"]:::pub
     storageSql[":storage-sqldelight"]:::pub
+    worker[":storage-sqldelight-web-worker<br/>(browser worker scripts, no code)"]:::pub
 
     testing[":testing<br/>(FakeRadioTransport, TestClock)"]:::pub
     bom[":bom<br/>(version alignment)"]:::pub
@@ -61,6 +62,7 @@ Read an arrow as "is a dependency of": `:core → :transport-ble` means `:transp
 | `:firmware-update` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `:storage-sqldelight` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `:testing` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `:storage-sqldelight-web-worker` | n/a (a jar of two browser scripts) | | | | | | |
 | `:bom` | n/a (Maven BOM only) | | | | | | |
 
 - iOS: the iOS targets of `:transport-serial` carry only the common code (`SerialFrameAssembler` and the port types), with no port access, because iOS exposes no USB serial without an MFi accessory and its own framing. BLE, TCP and WebSocket work on iOS.

@@ -17,7 +17,7 @@ The SDK is pre-1.0. Only the latest published release receives security fixes, a
 
 In scope:
 
-- The SDK modules: `:core`, the `:transport-*` modules, `:storage-sqldelight` and `:testing`.
+- The SDK modules: `:core`, the `:transport-*` modules, `:storage-sqldelight` with the worker scripts in `:storage-sqldelight-web-worker`, and `:testing`.
 - Build infrastructure: `project.yaml`, the `*.module-template.yaml` files, `scripts/`, the vendored `plugins/`, the GitHub Actions workflows and dependency sources.
 - Code the SDK generates or handles from the `org.meshtastic:protobufs` schema. Report schema-level vulnerabilities to [`meshtastic/protobufs`](https://github.com/meshtastic/protobufs).
 

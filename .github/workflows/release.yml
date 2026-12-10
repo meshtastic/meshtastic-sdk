@@ -195,9 +195,9 @@ jobs:
           V: ${{ steps.version.outputs.version }}
         run: |
           VF=$(tr -d '[:space:]' < VERSION)
-          VM=$(yq -r '.settings.publishing.version' library.module-template.yaml | tr -d '[:space:]')
+          VM=$(yq -r '.settings.publishing.version' published.module-template.yaml | tr -d '[:space:]')
           if [ "$V" != "$VF" ] || [ "$V" != "$VM" ]; then
-            echo "::error::releasing $V, but VERSION is $VF and library.module-template.yaml is $VM"
+            echo "::error::releasing $V, but VERSION is $VF and published.module-template.yaml is $VM"
             exit 1
           fi
           git fetch --quiet origin "refs/tags/v$V:refs/tags/v$V" 2>/dev/null || true
@@ -266,11 +266,21 @@ jobs:
         with:
           phase: check
           version: ${{ steps.version.outputs.version }}
-          modules: core testing firmware-update transport-tcp transport-ble transport-serial transport-websocket storage-sqldelight
+          modules: >-
+            core testing firmware-update transport-tcp transport-ble transport-serial transport-websocket
+            storage-sqldelight storage-sqldelight-web-worker
           wasm-ids: >-
             sdk-core-wasm-js sdk-testing-wasm-js sdk-firmware-update-wasm-js sdk-transport-ble-wasm-js
             sdk-transport-serial-wasm-js sdk-transport-websocket-wasm-js
           dry-run: ${{ env.DRY_RUN }}
+
+      # The publication gates compare this jar only with its own bundle.
+      - name: Check the worker scripts jar
+        env:
+          V: ${{ steps.version.outputs.version }}
+        run: >-
+          scripts/check-worker-jar.sh
+          "$MAVEN_LOCAL/org/meshtastic/sdk-storage-sqldelight-web-worker/$V/sdk-storage-sqldelight-web-worker-$V.jar"
 
       # The Toolchain has no product type for a BOM, so sdk-bom is uploaded by hand from this bundle (RELEASING.md).
       # A dry run builds it unsigned.
@@ -309,7 +319,7 @@ jobs:
           phase: upload
           version: ${{ steps.version.outputs.version }}
           jvm-artifact: >-
-            sdk-core-jvm,sdk-testing-jvm,sdk-firmware-update-jvm,sdk-transport-tcp-jvm,sdk-transport-ble-jvm,sdk-transport-serial-jvm,sdk-transport-websocket-jvm,sdk-storage-sqldelight-jvm
+            sdk-core-jvm,sdk-testing-jvm,sdk-firmware-update-jvm,sdk-transport-tcp-jvm,sdk-transport-ble-jvm,sdk-transport-serial-jvm,sdk-transport-websocket-jvm,sdk-storage-sqldelight-jvm,sdk-storage-sqldelight-web-worker
           dry-run: ${{ env.DRY_RUN }}
           force-upload: ${{ env.FORCE_UPLOAD }}
 

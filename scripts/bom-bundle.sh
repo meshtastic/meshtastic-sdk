@@ -18,7 +18,8 @@ pom=$root/bom/pom.xml
 # The BOM pins itself and every module to one version; a stale one would pin consumers to the last release.
 stale=$(grep -n '<version>' "$pom" | grep -vF "<version>$version</version>" || true)
 [ -z "$stale" ] || { echo "bom/pom.xml is not all at $version:" >&2; echo "$stale" >&2; exit 1; }
-for module in core testing firmware-update transport-tcp transport-ble transport-serial transport-websocket storage-sqldelight; do
+for module in core testing firmware-update transport-tcp transport-ble transport-serial transport-websocket storage-sqldelight \
+  storage-sqldelight-web-worker; do
   grep -qF "<artifactId>sdk-$module</artifactId>" "$pom" || { echo "bom/pom.xml lacks sdk-$module" >&2; exit 1; }
 done
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Sets the version every published module carries, in the three places that hold it: VERSION, the publishing block
-# of library.module-template.yaml, and bom/pom.xml.
+# of published.module-template.yaml, and bom/pom.xml.
 #
 #   scripts/set-version.sh <version>
 set -euo pipefail
@@ -10,7 +10,7 @@ version=$1
 root=$(cd "$(dirname "$0")/.." && pwd)
 old=$(tr -d '[:space:]' < "$root/VERSION")
 
-template=$root/library.module-template.yaml
+template=$root/published.module-template.yaml
 awk -v v="$version" '/^  publishing:/ { p = 1 } p && /^    version:/ { $0 = "    version: " v; p = 0; n++ } 1; END { exit n != 1 }' \
   "$template" > "$template.tmp" || { rm -f "$template.tmp"; echo "no publishing version in $template" >&2; exit 1; }
 mv "$template.tmp" "$template"

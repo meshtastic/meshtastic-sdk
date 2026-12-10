@@ -13,6 +13,7 @@ modules:
   - samples/parity-desktop-app
   - samples/parity-ios-app
   - storage-sqldelight
+  - storage-sqldelight-web-worker
   - testing
   - transport-ble
   - transport-serial

@@ -173,7 +173,7 @@ class IdentityRebindExampleTest {
 
 To exercise SQL itself (migrations, PRAGMA selection, transaction isolation), use the real SQLDelight driver with an in-memory database in `:storage-sqldelight`'s `test@jvm`, as `StorageDriverTest` does. That tier covers the platform `createDriver()` factories and the schema in [`Mesh.sq`](../storage-sqldelight/sqldelight/org/meshtastic/sdk/storage/sqldelight/internal/Mesh.sq); `./kotlin check sqldelight` checks the migrations against the committed `.db` snapshots.
 
-The `storage-sqldelight` `js` tests (5 tests over a Web Worker and OPFS) need a browser. The build compiles them and nothing runs them: the Toolchain has no browser runner for `js` tests.
+The `storage-sqldelight` `js` tests (5 tests over a Web Worker and OPFS) need a browser. The build compiles them and nothing runs them: the Toolchain has no browser runner for `js` tests. A browser run serves `storage-sqldelight/testResources@js`, `storage-sqldelight-web-worker/resources`, where the test worker's core script is, and the `@sqlite.org/sqlite-wasm` package at `/sqlite-wasm/`.
 
 ## Manual hardware tests
 

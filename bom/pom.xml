@@ -67,6 +67,11 @@
       </dependency>
       <dependency>
         <groupId>org.meshtastic</groupId>
+        <artifactId>sdk-storage-sqldelight-web-worker</artifactId>
+        <version>0.8.0</version>
+      </dependency>
+      <dependency>
+        <groupId>org.meshtastic</groupId>
         <artifactId>sdk-testing</artifactId>
         <version>0.8.0</version>
       </dependency>
