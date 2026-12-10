@@ -18,6 +18,8 @@ import org.meshtastic.sdk.firmwareupdate.link.FakeFirmwareLink
 import org.meshtastic.sdk.firmwareupdate.link.FakeLinkPeripheral
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -52,6 +54,22 @@ internal class DfuServiceCacheRefreshTest {
             listOf("connect", "invalidate", "disconnect", "connect", "profile"),
             connect(bootloaderAt = address.lowercase(), cacheCleared = true).calls,
         )
+    }
+
+    @Test
+    fun `fails the connect without subscribing when the reconnect fails`() = runTest {
+        val link = FakeFirmwareLink()
+        val connection = link.connection
+        connection.invalidateServiceCacheResult = true
+        connection.beforeConnect = { call -> if (call == 2) connection.failNextN = 1 }
+        val transport = LegacyDfuTransport(link, address, Dispatchers.Unconfined, log = LogSink.Silent)
+        link.emitDevice(FakeLinkPeripheral(address))
+
+        val failure = transport.connectToDfuMode().exceptionOrNull()
+
+        assertIs<DfuException.ConnectionFailed>(failure)
+        assertEquals(listOf("connect", "invalidate", "disconnect", "connect"), connection.calls.take(4))
+        assertFalse("profile" in connection.calls)
     }
 
     @Test

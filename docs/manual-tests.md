@@ -485,9 +485,9 @@ Each test gives the transport, steps, expected result, how to verify it, and any
 - **Steps:**
   1. Run a firmware update through `:firmware-update` from the bonded Android phone.
   2. Read the log for `gatt-cache-refresh` and the connects around it.
-  3. After the node restarts, connect to it again without unpairing.
+  3. After the node restarts, call `BleTransport.refreshGattCacheOnNextConnect()` and connect to it again without unpairing.
   4. Repeat step 1 from a JVM host.
-- **Expected:** step 1 completes; the log shows one connect to the node's own address, `gatt-cache-refresh outcome=refreshed`, a disconnect and a second connect before the Control Point is subscribed; step 3 connects with the bond intact; step 4 completes with a single connect and no refresh.
+- **Expected:** step 1 completes; the log shows one connect to the node's own address, `gatt-cache-refresh outcome=refreshed`, a disconnect and a second connect before the Control Point is subscribed; step 3 connects with the bond intact and the node's own service table; step 4 completes with a single connect and no refresh.
 
 ## Recording results
 
