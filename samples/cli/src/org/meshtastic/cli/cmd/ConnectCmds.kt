@@ -28,6 +28,7 @@ import org.meshtastic.cli.internal.ProtoJson
 import org.meshtastic.cli.internal.SessionHandle
 import org.meshtastic.cli.internal.SessionResult
 import org.meshtastic.cli.internal.connect
+import org.meshtastic.cli.internal.packetText
 import org.meshtastic.cli.internal.parseNodeNum
 import org.meshtastic.cli.optionalDurationMs
 import org.meshtastic.proto.MeshPacket
@@ -214,7 +215,7 @@ internal class PacketsCmd : BaseCommand(name = "packets") {
                     if (!f.matches(p)) return@collect
                     val from = "0x" + p.from.toUInt().toString(16)
                     val to = "0x" + p.to.toUInt().toString(16)
-                    val text = p.decoded?.payload?.utf8() ?: "<binary>"
+                    val text = packetText(p)
                     val portnum = p.decoded?.portnum?.name ?: "?"
                     out.human("← $from→$to [$portnum] $text")
                     out.emitRaw("packet", ProtoJson.toJson(p))

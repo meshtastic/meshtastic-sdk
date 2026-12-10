@@ -12,6 +12,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import okio.ByteString.Companion.decodeHex
 import okio.ByteString.Companion.toByteString
+import org.meshtastic.cli.internal.Reveal
 import org.meshtastic.proto.Config
 import org.meshtastic.proto.ModuleConfig
 import kotlin.test.Test
@@ -89,7 +90,33 @@ class ProtoPathsTest {
         val security = Config.SecurityConfig.Builder().also {
             it.private_key = ByteArray(32) { 7 }.toByteString()
         }.build()
-        assertEquals(security, ProtoPaths.fromJson(Config.SecurityConfig::class.java, ProtoPaths.toJson(security)))
+        assertEquals(
+            security,
+            ProtoPaths.fromJson(Config.SecurityConfig::class.java, ProtoPaths.toJson(security, Reveal.ALL)),
+        )
+    }
+
+    @Test
+    fun secretsOptInsKeepWhatTheyName() {
+        fun args(raw: String) = Args(Json.parseToJsonElement(raw).jsonObject)
+        assertEquals(Reveal.NONE, revealOf(args("{}")))
+        assertEquals(Reveal.PRIVATE_KEY, revealOf(args("""{"include_private_key":true}""")))
+        assertEquals(Reveal.ALL, revealOf(args("""{"include_secrets":true,"include_private_key":true}""")))
+    }
+
+    @Test
+    fun mergeKeepsTheSecretsItDoesNotEdit() {
+        val network = Config.NetworkConfig.Builder().also {
+            it.wifi_ssid = "lab"
+            it.wifi_psk = "hunter2"
+        }.build()
+        val merged = ProtoPaths.merge(
+            Config.NetworkConfig::class.java,
+            network,
+            mapOf("wifi_ssid" to JsonPrimitive("shop")),
+        )
+        assertEquals("shop", merged.wifi_ssid)
+        assertEquals("hunter2", merged.wifi_psk)
     }
 
     @Test

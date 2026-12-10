@@ -15,6 +15,8 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import org.meshtastic.cli.internal.Reveal
+import org.meshtastic.cli.internal.Secrets
 import java.lang.reflect.Modifier
 
 /**
@@ -26,10 +28,11 @@ internal object ProtoPaths {
     // Identity values are written so a reader always sees every field, not only the non-defaults.
     private val moshi: Moshi = Moshi.Builder().add(WireJsonAdapterFactory(writeIdentityValues = true)).build()
 
-    fun toJson(message: Message<*, *>): JsonObject {
+    /** [message] as JSON, without the secrets [reveal] does not keep. */
+    fun toJson(message: Message<*, *>, reveal: Reveal = Reveal.NONE): JsonObject {
         val adapter = moshi.adapter(message.javaClass)
         // Wire writes camelCase json names; callers see the proto field names.
-        return snakeKeys(Json.parseToJsonElement(adapter.toJson(message))) as JsonObject
+        return Secrets.redact(snakeKeys(Json.parseToJsonElement(adapter.toJson(message))), reveal) as JsonObject
     }
 
     private fun snakeKeys(element: JsonElement): JsonElement = when (element) {
@@ -86,7 +89,8 @@ internal object ProtoPaths {
 
     /** [base] with each dotted path in [edits] (relative to [type]) set to its value. */
     fun <M : Message<*, *>> merge(type: Class<M>, base: M, edits: Map<String, JsonElement>): M {
-        var tree = toJson(base)
+        // The tree is written back to the radio, so it keeps every secret.
+        var tree = toJson(base, Reveal.ALL)
         for ((path, value) in edits) {
             tree = set(tree, canonical(type, path), value)
         }

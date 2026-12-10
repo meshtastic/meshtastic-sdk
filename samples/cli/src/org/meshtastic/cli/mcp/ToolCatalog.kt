@@ -10,6 +10,8 @@ package org.meshtastic.cli.mcp
 import org.meshtastic.proto.Channel
 
 private const val DEST_DOC = "Remote node (!aabbccdd, 0xHEX or decimal); omit for the connected radio."
+private const val SECRETS_DOC = "Keep every field the protos mark sensitive: channel PSKs and URL, Wi-Fi and MQTT " +
+    "passwords, PINs and the private key (default left out)."
 private const val TIMEOUT_DOC = "Per-request reply timeout in ms (default 30000)."
 
 private fun SchemaBuilder.remote() {
@@ -115,7 +117,8 @@ internal val deviceTools: List<ToolDef> = listOf(
             prop("owner", "boolean", "Include the owner (user).")
             prop("metadata", "boolean", "Include device metadata.")
             prop("live", "boolean", "Ask the radio instead of using the handshake copy.")
-            prop("include_private_key", "boolean", "Keep security.private_key (default redacted).")
+            prop("include_private_key", "boolean", "Keep security.private_key (default left out).")
+            prop("include_secrets", "boolean", SECRETS_DOC)
             remote()
         },
         RADIO_READ,
@@ -232,9 +235,11 @@ internal val deviceTools: List<ToolDef> = listOf(
     ),
     ToolDef(
         "profile_export",
-        "Export the radio's settings as a DeviceProfile (connected radio only). Returns `{profile}`.",
+        "Export the radio's settings as a DeviceProfile (connected radio only). Its channels travel in the channel " +
+            "URL, a secret, so they are left out unless include_secrets is set. Returns `{profile}`.",
         schema {
             prop("include_private_key", "boolean", "Include the security private key (default false).")
+            prop("include_secrets", "boolean", SECRETS_DOC)
             prop("include_device_text", "boolean", "Read ringtone and canned messages too (default true).")
         },
         RADIO_READ,

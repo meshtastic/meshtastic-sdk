@@ -16,6 +16,7 @@ dependencies:
   - $libs.wireMoshiAdapter
   - $libs.clikt
   - $libs.mcpKotlinSdkServer
+  - $libs.slf4jSimple: runtime-only
 
 test-dependencies:
   - //testing
