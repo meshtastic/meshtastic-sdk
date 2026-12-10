@@ -4,15 +4,15 @@ These tests need a real Meshtastic node, so CI cannot run them; they run on a de
 
 ## Scripted via `cli conformance`
 
-The `cli conformance` subcommand scripts six scenarios (`cs1` to `cs6`) that map onto the manual entries in the following sections. Build the sample CLI as [`samples/cli/README.md`](../samples/cli/README.md) describes, then run it before a release against your bench node:
+The `cli conformance` subcommand scripts seven scenarios (`cs1` to `cs7`) that map onto the manual entries in the following sections. Build the sample CLI as [`samples/cli/README.md`](../samples/cli/README.md) describes, then run it before a release against your bench node:
 
 ```shell
-samples/cli/build/install/cli/bin/cli conformance --transport=tcp:<NODE_HOST> --peer-node='<PEER_NODE_ID>' --candidate=<VERSION_RC> --output MANUAL-TEST-RESULTS.md
+java -jar build/tasks/_cli_executableJarJvm/cli-jvm-executable.jar conformance --transport=tcp:<NODE_HOST> --peer-node='<PEER_NODE_ID>' --candidate=<VERSION_RC> --output MANUAL-TEST-RESULTS.md
 ```
 
-`<NODE_HOST>` is the node's hostname or IP address, `<PEER_NODE_ID>` a second node's id in `!xxxxxxxx` form, and `<VERSION_RC>` the release candidate tag, such as `v0.3.0-rc1`.
+`<NODE_HOST>` is the node's hostname or IP address, `<PEER_NODE_ID>` a second node's id in `!xxxxxxxx` form, and `<VERSION_RC>` the release candidate tag, such as `v0.3.0-rc1`. The steps in the following sections write `cli` for that `java -jar` launcher.
 
-The command prints one line per scenario, writes a markdown transcript matching the "Recording results" template, and exits non-zero on any FAIL. `--scenario cs1,cs3` restricts the run to those scenarios. Scenarios that need a second node (cs4) SKIP when `--peer-node` is omitted without affecting the exit code, and the transcript still shows the gap.
+The command prints one line per scenario, writes a markdown transcript matching the "Recording results" template, and exits non-zero on any FAIL. `--scenario cs1,cs3` restricts the run to those scenarios. Scenarios that need a second node (cs4, cs7) SKIP when `--peer-node` is omitted without affecting the exit code, and the transcript still shows the gap.
 
 | Scenario | Manual analogue | What it asserts |
 |---|---|---|
@@ -22,6 +22,7 @@ The command prints one line per scenario, writes a markdown transcript matching 
 | cs4 | — | `client.routing.traceRoute(peer)` returns a `RouteDiscovery` with at least one hop. |
 | cs5 | B1 | `client.nodeSnapshot()` has at least `--min-nodes` nodes (default 1) within 30 s. |
 | cs6 | A4 | A disconnect and reconnect cycle keeps the same `NodeNum`. |
+| cs7 | C2 | A direct message to the peer resolves to `SendOutcome.Success` within 30 s. |
 
 Scenarios that cannot be scripted (BLE pairing prompts in I1, stale-frame discard in A5, the over-the-air NodeInfo check in A6) still run by hand.
 
@@ -50,14 +51,14 @@ Each test gives the transport, steps, expected result, how to verify it, and any
 - **Steps:**
   1. Power-cycle the node.
   2. Wait until it is on the network.
-  3. Run `samples/cli/build/install/cli/bin/cli info --transport=tcp:<NODE_HOST>`.
+  3. Run `cli info --transport=tcp:<NODE_HOST>`.
 - **Expected:** within 30 s the CLI prints `Connected.` followed by `Own node: 0x…`.
 - **Verify:** `client.connection` moves `Connecting → Configuring(Stage1) → Configuring(Settling) → Configuring(Stage2) → Connected`.
 
 #### A2: Cold connect over BLE completes
 - **Transport:** BLE
 - **Steps:**
-  1. Run `samples/cli/build/install/cli/bin/cli info --transport=ble:<NEEDLE>`, where `<NEEDLE>` is part of the node's advertised name or address (empty for the first Meshtastic advertisement).
+  1. Run `cli info --transport=ble:<NEEDLE>`, where `<NEEDLE>` is part of the node's advertised name or address (empty for the first Meshtastic advertisement).
   2. Accept the pairing prompt if the node is not bonded.
 - **Expected:** `Connected` within 30 s; `ownNode` populated.
 
@@ -65,8 +66,8 @@ Each test gives the transport, steps, expected result, how to verify it, and any
 - **Transport:** Serial (JVM)
 - **Steps:**
   1. Plug the node into USB.
-  2. Find the port with `samples/cli/build/install/cli/bin/cli scan serial`.
-  3. Run `samples/cli/build/install/cli/bin/cli info --transport=serial:<PORT>`.
+  2. Find the port with `cli scan serial`.
+  3. Run `cli info --transport=serial:<PORT>`.
 - **Expected:** `Connected` within 30 s.
 
 #### A3b: Cold connect over Android USB serial (usb-serial-for-android) completes
@@ -407,7 +408,7 @@ Each test gives the transport, steps, expected result, how to verify it, and any
 - **Transport:** BLE
 - **Pre-req:** a node not bonded to the host (factory-reset, or removed in the OS Bluetooth settings).
 - **Steps:**
-  1. Watch the transport's `state` flow: `cli --json events --transport=ble:<NEEDLE> --watch` prints it in its `state` envelopes, or attach a collector in code.
+  1. Attach a collector to the transport's `state` flow.
   2. Call `client.connect()`.
   3. When the OS pairing prompt appears (an Android system dialog, an iOS pop-up, a macOS keychain prompt), do not accept it yet; note the transport state.
   4. Accept the prompt.

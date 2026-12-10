@@ -57,7 +57,8 @@ The probe subcommands (`cli probe ble|tcp|serial`) take a positional `<target>` 
 | `probe serial PORT[:BAUD] [--runs N]` | Serial reconnect loop. |
 | `probe all [--serial T] [--tcp T] [--ble N] [--runs N]` | Run every supplied transport back to back and aggregate. |
 | `tui --transport=… [-m TEXT]` | Interactive Mosaic dashboard. |
-| `conformance --transport=… [--peer-node=…] [-o transcript.md]` | Pre-release acceptance sweep: six scenarios (`cs1` to `cs6`), a markdown transcript, and a non-zero exit on any FAIL. See [docs/manual-tests.md](../../docs/manual-tests.md#scripted-via-cli-conformance). |
+| `mcp` | Serve MCP over stdio from one long-lived radio session: connect, config, admin, send and request tools. Logs go to stderr. |
+| `conformance --transport=… [--peer-node=…] [-o transcript.md]` | Pre-release acceptance sweep: seven scenarios (`cs1` to `cs7`), a markdown transcript, and a non-zero exit on any FAIL. See [docs/manual-tests.md](../../docs/manual-tests.md#scripted-via-cli-conformance). |
 
 Durations accept `30s`, `5m`, `500ms` or a bare integer in milliseconds. `--json` is a root-level flag and switches the output of every subcommand.
 
