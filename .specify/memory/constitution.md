@@ -151,7 +151,7 @@ breakage and communicates intent clearly.
   consumers may substitute.
 - **Build**: the Kotlin Toolchain (`./kotlin`), with shared
   settings in module templates and the checks in plugins vendored
-  from `meshtastic/toolchain-plugins`. `scripts/set-version.sh`
+  from `meshtastic/kmp-toolchain`. `scripts/set-version.sh`
   writes the version; the Toolchain publishes to Maven Central.
 - **Android**: `minSdk = 26` (Android 8.0 Oreo). No lower API
   level is supported; the SDK fails the dependency resolution at

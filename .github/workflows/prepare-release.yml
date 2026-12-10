@@ -22,7 +22,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: meshtastic/.github/.github/workflows/prepare-release.yml@09a16d4a4a6d887ffd755201429bfb948ed3f6f5 # kotlin-toolchain-release
+    uses: meshtastic/kmp-toolchain/.github/workflows/prepare-release.yml@e5ce25edc9420159673b72b1eb754615dda74501 # main
     with:
       version: ${{ inputs.version }}
       set-version: scripts/set-version.sh "$V"
