@@ -72,9 +72,8 @@ internal class ProbeBle : BaseCommand(name = "ble") {
 
     override fun run() = runBlocking {
         val summary = runBleProbe(needle, runs, scanSeconds, out, skipNodeDb)
-        emitSummary(listOf(summary), out)
-        val ok = summary.fails == 0 && summary.passes > 0
-        if (!ok) exit(ExitCodes.FAILURE)
+        val code = emitSummary(listOf(summary), out)
+        if (code != ExitCodes.OK) exit(code)
     }
 }
 
@@ -91,8 +90,8 @@ internal class ProbeTcp : BaseCommand(name = "tcp") {
     override fun run() = runBlocking {
         val (host, port) = parseHostPort(target)
         val summary = runTcpProbe(host, port, runs, out, skipNodeDb)
-        emitSummary(listOf(summary), out)
-        if (summary.fails > 0) exit(ExitCodes.FAILURE)
+        val code = emitSummary(listOf(summary), out)
+        if (code != ExitCodes.OK) exit(code)
     }
 }
 
@@ -109,8 +108,8 @@ internal class ProbeSerial : BaseCommand(name = "serial") {
     override fun run() = runBlocking {
         val (port, baud) = parsePortBaud(target)
         val summary = runSerialProbe(port, baud, runs, out, skipNodeDb)
-        emitSummary(listOf(summary), out)
-        if (summary.fails > 0) exit(ExitCodes.FAILURE)
+        val code = emitSummary(listOf(summary), out)
+        if (code != ExitCodes.OK) exit(code)
     }
 }
 
@@ -118,7 +117,7 @@ internal class ProbeSerial : BaseCommand(name = "serial") {
 internal class ProbeAll : BaseCommand(name = "all") {
     private val serial by option("--serial", help = "Serial target (PORT or PORT:BAUD).", metavar = "TARGET")
     private val tcp by option("--tcp", help = "TCP target (HOST or HOST:PORT).", metavar = "TARGET")
-    private val ble by option("--ble", help = "BLE needle (substring; empty = first match).", metavar = "NEEDLE")
+    private val ble by option("--ble", help = "BLE needle (substring).", metavar = "NEEDLE")
     private val runs by option("--runs", help = "Runs per transport.").int().default(DEFAULT_RUNS)
     private val skipNodeDb by option("--skip-nodedb", help = CONFIG_ONLY_HELP).flag()
     private val scanSeconds by option(
@@ -126,22 +125,23 @@ internal class ProbeAll : BaseCommand(name = "all") {
         help = "BLE scan duration (default ${DEFAULT_SCAN_SECONDS}s).",
     ).int().default(DEFAULT_SCAN_SECONDS)
 
-    override fun help(context: Context) = "Run serial, tcp, and/or ble probes back-to-back; aggregate summary."
+    override fun help(context: Context) =
+        "Run serial, tcp, and/or ble probes back-to-back; aggregate summary. A blank target is skipped."
 
     override fun run() = runBlocking {
         val results = mutableListOf<Summary>()
 
-        serial?.let {
+        serial.supplied()?.let {
             val (port, baud) = parsePortBaud(it)
             results += runSerialProbe(port, baud, runs, out, skipNodeDb)
             delay(INTER_TRANSPORT_PAUSE_MS)
         }
-        tcp?.let {
+        tcp.supplied()?.let {
             val (host, port) = parseHostPort(it)
             results += runTcpProbe(host, port, runs, out, skipNodeDb)
             delay(INTER_TRANSPORT_PAUSE_MS)
         }
-        ble?.let {
+        ble.supplied()?.let {
             results += runBleProbe(it, runs, scanSeconds, out, skipNodeDb)
         }
 
@@ -150,13 +150,15 @@ internal class ProbeAll : BaseCommand(name = "all") {
             out.done("usage", ExitCodes.USAGE)
             exit(ExitCodes.USAGE)
         }
-        emitSummary(results, out)
-        val allGreen = results.all { it.fails == 0 && (it.passes > 0 || it.notes.isNotEmpty()) }
-        if (!allGreen) exit(ExitCodes.FAILURE)
+        val code = emitSummary(results, out)
+        if (code != ExitCodes.OK) exit(code)
     }
 }
 
 // ---- Shared probe machinery ----------------------------------------------------------------------
+
+/** A target left blank, as an unset variable leaves it, is a transport that was not asked for. */
+private fun String?.supplied(): String? = this?.takeIf { it.isNotBlank() }
 
 private const val CONFIG_ONLY_HELP =
     "Config-only connect: stop after Stage 1, skip the NodeDB download (RadioClient.Builder.skipNodeDb)."
@@ -345,7 +347,18 @@ private suspend fun runProbeLoop(
     return Summary(label, pass, fail, elapsed)
 }
 
-private fun emitSummary(results: List<Summary>, out: Output) {
+/**
+ * The exit code a probe earns: OK only when every transport connected cleanly at least once, and
+ * NO_DEVICE when none of them found a device to connect to. A summary with no runs and a note is a
+ * device that was never found.
+ */
+internal fun probeExit(results: List<Summary>): Int = when {
+    results.all { it.fails == 0 && it.passes > 0 } -> ExitCodes.OK
+    results.all { it.passes + it.fails == 0 && it.notes.isNotEmpty() } -> ExitCodes.NO_DEVICE
+    else -> ExitCodes.FAILURE
+}
+
+private fun emitSummary(results: List<Summary>, out: Output): Int {
     out.human("")
     out.human("=== SUMMARY ===")
     out.human("transport                       pass/total   median ms   notes")
@@ -363,6 +376,12 @@ private fun emitSummary(results: List<Summary>, out: Output) {
             put("notes", r.notes)
         }
     }
-    val allGreen = results.all { it.fails == 0 && (it.passes > 0 || it.notes.isNotEmpty()) }
-    out.done(if (allGreen) "ok" else "probe-failed", if (allGreen) ExitCodes.OK else ExitCodes.FAILURE)
+    val code = probeExit(results)
+    val reason = when (code) {
+        ExitCodes.OK -> "ok"
+        ExitCodes.NO_DEVICE -> "no-device"
+        else -> "probe-failed"
+    }
+    out.done(reason, code)
+    return code
 }

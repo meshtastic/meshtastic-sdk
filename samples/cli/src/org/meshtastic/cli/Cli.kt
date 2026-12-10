@@ -8,12 +8,15 @@
 package org.meshtastic.cli
 
 import com.github.ajalt.clikt.core.CliktCommand
+import com.github.ajalt.clikt.core.CliktError
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.ProgramResult
-import com.github.ajalt.clikt.core.main
+import com.github.ajalt.clikt.core.UsageError
 import com.github.ajalt.clikt.core.obj
+import com.github.ajalt.clikt.core.parse
 import com.github.ajalt.clikt.core.requireObject
 import com.github.ajalt.clikt.core.subcommands
+import com.github.ajalt.clikt.output.ParameterFormatter
 import com.github.ajalt.clikt.parameters.groups.OptionGroup
 import com.github.ajalt.clikt.parameters.options.RawOption
 import com.github.ajalt.clikt.parameters.options.convert
@@ -34,9 +37,11 @@ import org.meshtastic.cli.cmd.ScanCmd
 import org.meshtastic.cli.cmd.SendCmd
 import org.meshtastic.cli.cmd.TuiCmd
 import org.meshtastic.cli.internal.DEFAULT_CONNECT_TIMEOUT_MS
+import org.meshtastic.cli.internal.ExitCodes
 import org.meshtastic.cli.internal.Output
 import org.meshtastic.cli.internal.parseDurationMs
 import org.meshtastic.sdk.TransportTarget
+import kotlin.system.exitProcess
 
 /**
  * `cli` — Meshtastic physical test harness. Clikt owns argv parsing, `--help` generation,
@@ -119,5 +124,40 @@ internal fun RawOption.optionalDurationMs() = convert { raw -> parseDurationMs(r
 
 internal const val CLI_VERSION = "0.2.0-dev"
 
-/** Executable entry point — Clikt handles help, unknown flags, usage errors, and exit codes. */
-fun main(args: Array<String>) = CliRoot().main(args)
+/**
+ * Parses and runs [args] on [root] and returns the process exit code. Clikt exits 1 for its own usage
+ * errors; the CLI's contract is [ExitCodes.USAGE], with `error` and `done` envelopes under a root-level `--json`.
+ */
+internal fun runCli(args: Array<String>, root: CliktCommand = CliRoot()): Int {
+    val json = "--json" in args.takeWhile { it.startsWith("-") }
+    return try {
+        root.parse(args)
+        ExitCodes.OK
+    } catch (e: UsageError) {
+        if (json) {
+            val message = e.context?.let { e.formatMessage(it.localization, ParameterFormatter.Plain) } ?: e.message
+            val out = Output(json = true)
+            out.error("usage", message ?: "usage error")
+            out.done("usage", ExitCodes.USAGE)
+        } else {
+            root.echoFormattedHelp(e)
+        }
+        ExitCodes.USAGE
+    } catch (e: CliktError) {
+        root.echoFormattedHelp(e)
+        e.statusCode
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // A command that dies still owes a --json consumer its closing envelopes.
+        val out = Output(json)
+        out.diag(e.stackTraceToString())
+        out.error("internal", "${e::class.simpleName}: ${e.message}")
+        out.done("internal", ExitCodes.FAILURE)
+        ExitCodes.FAILURE
+    }
+}
+
+/** Executable entry point. */
+fun main(args: Array<String>) {
+    val code = runCli(args)
+    if (code != ExitCodes.OK) exitProcess(code)
+}

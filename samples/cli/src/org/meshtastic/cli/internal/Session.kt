@@ -7,6 +7,8 @@
  */
 package org.meshtastic.cli.internal
 
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import org.meshtastic.sdk.AutoReconnectConfig
@@ -58,13 +60,24 @@ internal suspend fun connect(ref: TransportTarget, timeoutMs: Long, out: Output)
         .build()
 
     out.human("Connecting via ${ref.label} (${opened.displayName}) …")
+    return awaitConnected(client, opened.displayName, timeoutMs, out)
+}
 
+/** Connects [client] within [timeoutMs]. A failure is reported once, with the exit code it earns. */
+internal suspend fun awaitConnected(
+    client: RadioClient,
+    displayName: String,
+    timeoutMs: Long,
+    out: Output,
+): SessionResult {
     val outcome = withTimeoutOrNull(timeoutMs) {
         try {
             client.connect()
             client.connection.first { it is ConnectionState.Connected }
             Outcome.OK
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // When it is the timeout that canceled the handshake, the timeout is the error to report.
+            currentCoroutineContext().ensureActive()
             out.error("handshake", "${e::class.simpleName}: ${e.message}")
             Outcome.HandshakeFailed
         }
@@ -73,7 +86,7 @@ internal suspend fun connect(ref: TransportTarget, timeoutMs: Long, out: Output)
     return when (outcome) {
         Outcome.OK -> {
             out.human("Connected.")
-            SessionResult.Ready(SessionHandle(client, opened.displayName))
+            SessionResult.Ready(SessionHandle(client, displayName))
         }
 
         Outcome.Timeout -> {
