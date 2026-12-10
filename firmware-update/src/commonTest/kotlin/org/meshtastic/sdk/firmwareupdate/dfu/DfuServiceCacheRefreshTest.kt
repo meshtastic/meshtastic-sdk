@@ -8,18 +8,25 @@
 package org.meshtastic.sdk.firmwareupdate.dfu
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.sdk.LogSink
+import org.meshtastic.sdk.firmwareupdate.DfuTransportTimings
 import org.meshtastic.sdk.firmwareupdate.link.FakeFirmwareLink
 import org.meshtastic.sdk.firmwareupdate.link.FakeLinkPeripheral
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 /** The DFU connect clears the platform's service cache only for a bootloader at the radio's own address. */
+@OptIn(ExperimentalCoroutinesApi::class)
 internal class DfuServiceCacheRefreshTest {
 
-    private val address = "00:11:22:33:44:55"
-    private val dfuAddress = "00:11:22:33:44:56"
+    private val address = "AA:BB:CC:DD:EE:F0"
+    private val dfuAddress = "AA:BB:CC:DD:EE:F1"
 
     @Test
     fun `reconnects after clearing the service cache of a bootloader at the radio address`() = runTest {
@@ -27,32 +34,56 @@ internal class DfuServiceCacheRefreshTest {
         // connect, the only point where the platform discovers again.
         assertEquals(
             listOf("connect", "invalidate", "disconnect", "connect", "profile"),
-            connectCalls(bootloaderAt = address, cacheCleared = true),
+            connect(bootloaderAt = address, cacheCleared = true).calls,
+        )
+    }
+
+    @Test
+    fun `waits out the reconnect delay between the disconnect and the second connect`() = runTest {
+        assertEquals(
+            DfuTransportTimings().cacheRefreshReconnectDelay,
+            connect(bootloaderAt = address, cacheCleared = true).reconnectGap,
+        )
+    }
+
+    @Test
+    fun `takes a scan address in another case for the radio address`() = runTest {
+        assertEquals(
+            listOf("connect", "invalidate", "disconnect", "connect", "profile"),
+            connect(bootloaderAt = address.lowercase(), cacheCleared = true).calls,
         )
     }
 
     @Test
     fun `leaves the service cache of a bootloader at MAC plus one alone`() = runTest {
-        assertEquals(listOf("connect", "profile"), connectCalls(bootloaderAt = dfuAddress, cacheCleared = true))
+        assertEquals(listOf("connect", "profile"), connect(bootloaderAt = dfuAddress, cacheCleared = true).calls)
     }
 
     @Test
     fun `connects once when the platform cannot clear the service cache`() = runTest {
         assertEquals(
             listOf("connect", "invalidate", "profile"),
-            connectCalls(bootloaderAt = address, cacheCleared = false),
+            connect(bootloaderAt = address, cacheCleared = false).calls,
         )
     }
 
-    /** The link calls one [LegacyDfuTransport.connectToDfuMode] makes, in order, for a bootloader at [bootloaderAt]. */
-    private suspend fun connectCalls(bootloaderAt: String, cacheCleared: Boolean): List<String> {
+    /** The link calls of one connect in order, and the virtual time from the disconnect to the next connect. */
+    private class Connect(val calls: List<String>, val reconnectGap: Duration?)
+
+    /** Runs one [LegacyDfuTransport.connectToDfuMode] against a bootloader at [bootloaderAt]. */
+    private suspend fun TestScope.connect(bootloaderAt: String, cacheCleared: Boolean): Connect {
         val link = FakeFirmwareLink()
-        link.connection.invalidateServiceCacheResult = cacheCleared
+        val connection = link.connection
+        connection.invalidateServiceCacheResult = cacheCleared
+        var disconnectedAt: Long? = null
+        var reconnectGap: Duration? = null
+        connection.onDisconnect = { disconnectedAt = currentTime }
+        connection.beforeConnect = { disconnectedAt?.let { reconnectGap = (currentTime - it).milliseconds } }
         val transport = LegacyDfuTransport(link, address, Dispatchers.Unconfined, log = LogSink.Silent)
         link.emitDevice(FakeLinkPeripheral(bootloaderAt))
 
         transport.connectToDfuMode().getOrThrow()
 
-        return link.connection.calls.toList()
+        return Connect(connection.calls.toList(), reconnectGap)
     }
 }
