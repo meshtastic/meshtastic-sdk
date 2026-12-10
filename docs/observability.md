@@ -104,6 +104,9 @@ The SDK doesn't bundle a metrics library. Subscribe to `events`, `connection`, a
 | `cli health` | Exit 0 when the handshake completes and the own node is known |
 | `cli send text` | Send a text message and wait for `Acked`, `Delivered`, or `Failed` |
 | `cli probe ble`, `tcp`, `serial`, `all` | Connect-disconnect loops with per-run timing |
+| `cli tui` | Interactive dashboard |
+| `cli conformance` | Pre-release acceptance sweep with a markdown transcript |
+| `cli mcp` | Serve MCP over stdio from one long-lived radio session |
 
 ## What the SDK doesn't do
 

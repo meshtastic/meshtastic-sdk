@@ -86,7 +86,7 @@ flowchart LR
     parityAndroid --> sqlstore
 ```
 
-`:samples/cli` is a JVM sample that exercises the TCP, BLE and serial transports and persistent storage from one entry point: a Mosaic-rendered TUI dashboard (`tui`), `scan` and `probe` subcommands per transport that serve as connection-robustness regression harnesses, and `conformance` ([`../manual-tests.md`](../manual-tests.md)).
+`:samples/cli` is a JVM sample that exercises the TCP, BLE and serial transports and the SQLDelight store, in memory, from one entry point: a Mosaic-rendered TUI dashboard (`tui`), `scan` and `probe` subcommands per transport that serve as connection-robustness regression harnesses, `conformance` ([`../manual-tests.md`](../manual-tests.md)) and an MCP server over stdio (`mcp`).
 
 `:samples/parity-app` is a Compose Multiplatform reference app for Android and desktop (JVM). `:samples/parity-android-app` is a minimal Android-only companion for the Android integration path (permissions, foreground service, lifecycle). There is no iOS sample.
 
