@@ -320,6 +320,8 @@ public fun List<ModuleConfig>.toLocalModuleConfig(): LocalModuleConfig = LocalMo
         m.serial?.let { wb.serial = it }
         m.external_notification?.let { wb.external_notification = it }
         m.store_forward?.let { wb.store_forward = it }
+        // Deprecated since 2.8.0, kept so profiles from older firmware round-trip.
+        @Suppress("DEPRECATION")
         m.range_test?.let { wb.range_test = it }
         m.telemetry?.let { wb.telemetry = it }
         m.canned_message?.let { wb.canned_message = it }
@@ -350,6 +352,8 @@ public fun LocalModuleConfig.toModuleConfigSections(): List<ModuleConfig> = list
     moduleSection(serial) { it.serial = serial },
     moduleSection(external_notification) { it.external_notification = external_notification },
     moduleSection(store_forward) { it.store_forward = store_forward },
+    // Deprecated since 2.8.0, kept so profiles from older firmware round-trip.
+    @Suppress("DEPRECATION")
     moduleSection(range_test) { it.range_test = range_test },
     moduleSection(telemetry) { it.telemetry = telemetry },
     moduleSection(canned_message) { it.canned_message = canned_message },

@@ -32,6 +32,7 @@ internal object Sections {
         Section("serial", module = ModuleConfigType.SERIAL_CONFIG),
         Section("external_notification", module = ModuleConfigType.EXTNOTIF_CONFIG),
         Section("store_forward", module = ModuleConfigType.STOREFORWARD_CONFIG),
+        @Suppress("DEPRECATION") // older firmware still serves the section
         Section("range_test", module = ModuleConfigType.RANGETEST_CONFIG),
         Section("telemetry", module = ModuleConfigType.TELEMETRY_CONFIG),
         Section("canned_message", module = ModuleConfigType.CANNEDMSG_CONFIG),

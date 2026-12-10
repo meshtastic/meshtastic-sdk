@@ -39,7 +39,7 @@ internal fun ModuleConfig.sectionKey(): String? = when {
     serial != null -> "serial"
     external_notification != null -> "external_notification"
     store_forward != null -> "store_forward"
-    range_test != null -> "range_test"
+    hasRangeTest -> "range_test"
     telemetry != null -> "telemetry"
     canned_message != null -> "canned_message"
     audio != null -> "audio"
@@ -52,6 +52,10 @@ internal fun ModuleConfig.sectionKey(): String? = when {
     traffic_management != null -> "traffic_management"
     else -> null
 }
+
+/** Range Test is deprecated since protobufs 2.8.0, but older firmware still serves the section. */
+@Suppress("DEPRECATION")
+internal val ModuleConfig.hasRangeTest: Boolean get() = range_test != null
 
 /**
  * Merge [written] configs into [existing], replacing sections that share a [sectionKey].
