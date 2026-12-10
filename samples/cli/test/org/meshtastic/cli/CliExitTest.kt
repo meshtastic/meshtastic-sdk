@@ -20,11 +20,13 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.meshtastic.cli.cmd.endStream
 import org.meshtastic.cli.cmd.withSession
 import org.meshtastic.cli.internal.ExitCodes
 import org.meshtastic.cli.internal.Output
 import org.meshtastic.cli.internal.SessionHandle
 import org.meshtastic.cli.internal.SessionResult
+import org.meshtastic.cli.internal.StreamEnd
 import org.meshtastic.sdk.InMemoryStorageProvider
 import org.meshtastic.sdk.RadioClient
 import org.meshtastic.sdk.TransportIdentity
@@ -136,6 +138,12 @@ class CliExitTest {
         }
     }
 
+    private inner class Drops : BaseCommand(name = "drops") {
+        override fun run() = runBlocking {
+            withSession(session(), "packets") { endStream(StreamEnd.DISCONNECT) }
+        }
+    }
+
     private class Dies : BaseCommand(name = "dies") {
         override fun run(): Unit = error("boom")
     }
@@ -157,6 +165,16 @@ class CliExitTest {
         assertEquals(ExitCodes.FAILURE, thrown.statusCode)
         assertEquals(listOf("error", "done"), envelopes.map { it.type() })
         assertEquals("send", envelopes[0].data("code"))
+    }
+
+    @Test
+    fun `a stream whose radio link went down exits 1 after error and done envelopes`() {
+        val (thrown, envelopes) = capturingEnvelopes {
+            assertFailsWith<ProgramResult> { Root().subcommands(Drops()).parse(arrayOf("--json", "drops")) }
+        }
+        assertEquals(ExitCodes.FAILURE, thrown.statusCode)
+        assertEquals(listOf("error", "done"), envelopes.map { it.type() })
+        assertEquals("disconnect", envelopes[1].data("reason"))
     }
 
     @Test

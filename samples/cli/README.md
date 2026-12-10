@@ -57,7 +57,7 @@ The probe subcommands (`cli probe ble|tcp|serial`) take a positional `<target>` 
 | `probe serial PORT[:BAUD] [--runs N]` | Serial reconnect loop. |
 | `probe all [--serial T] [--tcp T] [--ble N] [--runs N]` | Run every supplied transport back to back and aggregate. |
 | `tui --transport=… [-m TEXT]` | Interactive Mosaic dashboard. |
-| `mcp` | Serve MCP over stdio from one long-lived radio session: connect, config, admin, send and request tools. Logs go to stderr. |
+| `mcp` | Serve MCP over stdio from one long-lived radio session that reconnects after a drop: connect, config, admin, send and request tools. While it reconnects, device tools fail at once and `connection_state` reports `Reconnecting`. Logs go to stderr. |
 | `conformance --transport=… [--peer-node=…] [-o transcript.md]` | Pre-release acceptance sweep: seven scenarios (`cs1` to `cs7`), a markdown transcript, and a non-zero exit on any FAIL. See [docs/manual-tests.md](../../docs/manual-tests.md#scripted-via-cli-conformance). |
 
 Durations accept `30s`, `5m`, `500ms` or a bare integer in milliseconds. A node, in `--to` and `--filter from=`, is `!hex`, `0xHEX` or decimal; `--to` also takes `BROADCAST`. `--json` is a root-level flag and switches the output of every subcommand.
@@ -137,6 +137,8 @@ Streaming commands always end with a `done` envelope:
 {"type":"done","ts":1729500010456,"data":{"reason":"timeout","exit":0}}
 ```
 
+`--stream-timeout` ending the stream is a success, `reason` `timeout` and exit 0. A radio link that goes down ends it with an `error` envelope, then `reason` `disconnect` and exit 1.
+
 Errors go to stdout, so `--json` consumers see them, and to stderr as human text. `node`, `packet`, `event.notification` and `event.queueStatus` carry canonical proto-JSON from [`wire-moshi-adapter`][wma]: fields use the generated camelCase names (`longName`, `lastHeard`) and `bytes` fields are base64. [ADR-013](../../docs/decisions/013-proto-json-envelope.md) records the format.
 
 No output carries a field the protos mark sensitive: channel PSKs and URLs, Wi-Fi and MQTT passwords, PINs, the private key and the payload of an admin or mesh beacon packet are left out, and human output prints only text ports as text. `events` still prints a key verification's security number, which is there to be compared. In `mcp` mode, `config_get` and `profile_export` take `include_secrets` (or `include_private_key` for the key alone) to keep them.
@@ -162,9 +164,9 @@ No output carries a field the protos mark sensitive: channel PSKs and URLs, Wi-F
 | Code | Meaning |
 |---|---|
 | 0 | Success |
-| 1 | Operation failed (handshake error, send rejected, probe failed) |
+| 1 | Operation failed (handshake error, send rejected, probe failed, a stream's radio link went down) |
 | 2 | Usage error (bad flag, missing argument) |
-| 3 | Timeout (`--timeout`, `--await` or `--stream-timeout` exceeded) |
+| 3 | Timeout (`--timeout` or `--await` exceeded) |
 | 4 | No device found (empty scan, Bluetooth needle miss, serial port absent, TCP host unreachable) |
 | 5 | Transport unsupported on this platform |
 | 130 | Interrupted (Ctrl+C) |

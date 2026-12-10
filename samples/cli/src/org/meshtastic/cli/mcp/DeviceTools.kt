@@ -145,7 +145,7 @@ internal suspend fun adminAction(client: RadioClient, args: Args): JsonObject {
         t.dest?.let { put("dest", it.toString()) }
         if (restarts && t.dest == null) {
             put("reconnect_required", true)
-            put("note", "the radio restarts or drops the link; call connect again before the next tool")
+            put("note", "the radio restarts or drops the link; the session reconnects, see connection_state")
         }
     }
 }

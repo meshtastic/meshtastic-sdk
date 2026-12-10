@@ -11,15 +11,19 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.meshtastic.cli.internal.NoDeviceException
+import org.meshtastic.cli.internal.OpenedTransport
 import org.meshtastic.cli.internal.openTransport
 import org.meshtastic.sdk.AutoReconnectConfig
 import org.meshtastic.sdk.ConnectionState
@@ -48,7 +52,10 @@ internal data class LiveRadio(
  * queued call runs as a child of its caller, so a call cancelled while it waits never replaces
  * the live session; reads take the current value without waiting.
  */
-internal class RadioHolder(scope: CoroutineScope) {
+internal class RadioHolder(
+    scope: CoroutineScope,
+    private val open: suspend (TransportTarget) -> OpenedTransport = ::openTransport,
+) {
     private val current = MutableStateFlow<LiveRadio?>(null)
     private val commands = Channel<suspend () -> Unit>(Channel.UNLIMITED)
 
@@ -67,29 +74,22 @@ internal class RadioHolder(scope: CoroutineScope) {
         }
         val started = System.nanoTime()
         val opened = try {
-            openTransport(ref)
+            open(ref)
         } catch (e: NoDeviceException) {
             toolError("no-device: ${e.message}", e)
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             toolError("transport-open: ${e::class.simpleName}: ${e.message}", e)
         }
+        // A long-lived session reconnects after a drop, reopening the target each time (a BLE needle rescans).
         val client = RadioClient.Builder()
-            .autoReconnect(AutoReconnectConfig.Disabled)
-            .transport(opened.transport)
+            .autoReconnect(AutoReconnectConfig())
+            .transport(opened.transport.identity) { attempt, _ ->
+                if (attempt == 0) opened.transport else open(ref).transport
+            }
             .storage(SqlDelightStorageProvider(baseDir = ""))
             .build()
         val outcome = try {
-            withTimeoutOrNull(timeoutMs) {
-                try {
-                    client.connect()
-                    client.connection.first { it is ConnectionState.Connected }
-                    OK
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                    "handshake: ${e::class.simpleName}: ${e.message}"
-                }
-            } ?: "timeout: no handshake in ${timeoutMs}ms"
+            withTimeoutOrNull(timeoutMs) { firstSession(client) ?: OK } ?: "timeout: no handshake in ${timeoutMs}ms"
         } catch (e: CancellationException) {
             // The caller went away mid-handshake: do not leave a half-open client behind.
             withContext(NonCancellable) { runCatching { client.disconnect() } }
@@ -138,5 +138,29 @@ internal class RadioHolder(scope: CoroutineScope) {
     private companion object {
         const val NANOS_PER_MS = 1_000_000L
         const val OK = "ok"
+    }
+}
+
+/**
+ * Connects [client]; returns null once it is up, or the error that ended its first session. With reconnect on,
+ * `connect()` retries a first failure forever, so the first [ConnectionState.Reconnecting] ends the attempt.
+ */
+internal suspend fun firstSession(client: RadioClient): String? = coroutineScope {
+    var retrying: ConnectionState.Reconnecting? = null
+    val connecting = async { client.connect() }
+    val watcher = launch {
+        retrying = client.connection.filterIsInstance<ConnectionState.Reconnecting>().first()
+        connecting.cancel()
+    }
+    try {
+        connecting.await()
+        null
+    } catch (e: CancellationException) {
+        val cause = retrying?.cause ?: throw e
+        "handshake: ${cause::class.simpleName}: ${cause.message}"
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        "handshake: ${e::class.simpleName}: ${e.message}"
+    } finally {
+        watcher.cancel()
     }
 }
