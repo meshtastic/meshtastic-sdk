@@ -66,10 +66,8 @@ class PortPayloadAccessorsTest {
         assertEquals("door open", text)
     }
 
-    @Suppress("DEPRECATION")
-    @Test
-    fun detectionSensorTextWrongPortReturnsNull() {
-        assertNull(pkt(PortNum.RANGE_TEST_APP, "x".encodeUtf8().toByteArray()).asDetectionSensorText())
+    @Test fun detectionSensorTextWrongPortReturnsNull() {
+        assertNull(pkt(PortNum.ALERT_APP, "x".encodeUtf8().toByteArray()).asDetectionSensorText())
     }
 
     // ── Protobuf portnums ─────────────────────────────────────────────────
