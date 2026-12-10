@@ -89,7 +89,7 @@ private fun moduleConfigSection(config: ModuleConfig): String = when {
     config.serial != null -> "serial"
     config.external_notification != null -> "external_notification"
     config.store_forward != null -> "store_forward"
-    config.range_test != null -> "range_test"
+    config.hasRangeTest -> "range_test"
     config.telemetry != null -> "telemetry"
     config.canned_message != null -> "canned_message"
     config.audio != null -> "audio"

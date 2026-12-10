@@ -161,7 +161,16 @@ public suspend fun AdminApi.setStoreForwardConfig(
         ModuleConfig.Builder().also { wb -> wb.store_forward = it }.build()
     }
 
-/** Read the device's [ModuleConfig.RangeTestConfig], apply [block] to it and write the result back. */
+/**
+ * Read the device's [ModuleConfig.RangeTestConfig], apply [block] to it and write the result back.
+ *
+ * Range Test is deprecated in the protobufs since 2.8.0, and firmware 2.8 compiles the module out.
+ */
+@Deprecated(
+    "Range Test is deprecated in the protobufs since 2.8.0; firmware 2.8 compiles the module out.",
+    level = DeprecationLevel.WARNING,
+)
+@Suppress("DEPRECATION") // the signature and body name the deprecated RangeTestConfig
 public suspend fun AdminApi.setRangeTestConfig(
     block: ModuleConfig.RangeTestConfig.() -> ModuleConfig.RangeTestConfig,
 ): AdminResult<Unit> =

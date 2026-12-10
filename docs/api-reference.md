@@ -579,7 +579,7 @@ Firmware holds one open edit per node, so `editSettings` and `batch` calls to th
 
 ### Config builders
 
-`AdminApi` extensions that read one config section with `getConfig` or `getModuleConfig`, pass it to the block, and write the result with `setConfig` or `setModuleConfig`: eight for `Config` (`setDeviceConfig`, `setPositionConfig`, `setPowerConfig`, `setNetworkConfig`, `setDisplayConfig`, `setLoraConfig`, `setBluetoothConfig`, `setSecurityConfig`) and 15 for `ModuleConfig` (`setMqttConfig`, `setSerialConfig`, `setExternalNotificationConfig`, `setStoreForwardConfig`, `setRangeTestConfig`, `setTelemetryConfig`, `setCannedMessageConfig`, `setAudioConfig`, `setRemoteHardwareConfig`, `setNeighborInfoConfig`, `setAmbientLightingConfig`, `setDetectionSensorConfig`, `setPaxcounterConfig`, `setStatusMessageConfig`, `setTrafficManagementConfig`).
+`AdminApi` extensions that read one config section with `getConfig` or `getModuleConfig`, pass it to the block, and write the result with `setConfig` or `setModuleConfig`: eight for `Config` (`setDeviceConfig`, `setPositionConfig`, `setPowerConfig`, `setNetworkConfig`, `setDisplayConfig`, `setLoraConfig`, `setBluetoothConfig`, `setSecurityConfig`) and 15 for `ModuleConfig` (`setMqttConfig`, `setSerialConfig`, `setExternalNotificationConfig`, `setStoreForwardConfig`, `setRangeTestConfig`, `setTelemetryConfig`, `setCannedMessageConfig`, `setAudioConfig`, `setRemoteHardwareConfig`, `setNeighborInfoConfig`, `setAmbientLightingConfig`, `setDetectionSensorConfig`, `setPaxcounterConfig`, `setStatusMessageConfig`, `setTrafficManagementConfig`). `setRangeTestConfig` is deprecated, since the protobufs deprecate Range Test from 2.8.0.
 
 The block's receiver is the section as the targeted device reports it, so fields the block leaves alone keep their values; the device replaces the whole section on a write. A failed read returns its `AdminResult` and writes nothing, and a read whose response lacks the section returns `Failed(NO_RESPONSE)`. On a `forNode` instance both the read and the write go to that node.
 
@@ -793,7 +793,7 @@ Extensions on `MeshPacket` that check `decoded.portnum` and decode the payload. 
 |---|---|---|
 | `asText()` | `TEXT_MESSAGE_APP` | `String` |
 | `asAlertText()` | `ALERT_APP` | `String` |
-| `asRangeTestText()` | `RANGE_TEST_APP` | `String` |
+| `asRangeTestText()` (deprecated) | `RANGE_TEST_APP` | `String` |
 | `asDetectionSensorText()` | `DETECTION_SENSOR_APP` | `String` |
 | `asPosition()` | `POSITION_APP` | `Position` |
 | `asNodeInfoUser()`, `asNodeInfo()` | `NODEINFO_APP` | `User`, `NodeInfo` |
