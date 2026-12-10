@@ -8,8 +8,10 @@
 package org.meshtastic.cli.cmd
 
 import com.github.ajalt.clikt.core.Context
+import com.github.ajalt.clikt.core.ProgramResult
 import com.github.ajalt.clikt.core.subcommands
 import com.github.ajalt.clikt.parameters.groups.provideDelegate
+import com.github.ajalt.clikt.parameters.options.convert
 import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.option
@@ -26,6 +28,7 @@ import org.meshtastic.cli.internal.ProtoJson
 import org.meshtastic.cli.internal.SessionHandle
 import org.meshtastic.cli.internal.SessionResult
 import org.meshtastic.cli.internal.connect
+import org.meshtastic.cli.internal.parseNodeNum
 import org.meshtastic.cli.optionalDurationMs
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.NodeInfo
@@ -44,12 +47,24 @@ private suspend inline fun BaseCommand.withSession(
     tx: TransportOptions,
     context: String,
     block: (SessionHandle) -> Unit,
+) = withSession(connect(tx.transport, tx.timeoutMs, out), context, block)
+
+/**
+ * Runs [block] with the session [result] holds and always closes it. A failed connect exits with its
+ * code, and so does an exit [block] already reported.
+ */
+internal suspend inline fun BaseCommand.withSession(
+    result: SessionResult,
+    context: String,
+    block: (SessionHandle) -> Unit,
 ) {
-    when (val result = connect(tx.transport, tx.timeoutMs, out)) {
+    when (result) {
         is SessionResult.Failed -> exit(result.exitCode)
 
         is SessionResult.Ready -> try {
             block(result.session)
+        } catch (e: ProgramResult) {
+            throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             out.error(context, "${e::class.simpleName}: ${e.message}")
             out.done(context, ExitCodes.FAILURE)
@@ -182,15 +197,17 @@ internal class PacketsCmd : BaseCommand(name = "packets") {
     ).optionalDurationMs()
     private val filter by option(
         "--filter",
-        help = "Comma-separated key=value clauses (portnum=TEXT_MESSAGE_APP, from=0xHEX).",
+        help = "Comma-separated key=value clauses (portnum=TEXT_MESSAGE_APP, from=!HEX).",
         metavar = "CLAUSES",
-    )
+    ).convert { raw ->
+        PacketFilter.parse(raw) ?: fail("bad --filter '$raw' (expected portnum=NAME and from=!HEX | 0xHEX | decimal)")
+    }
 
     override fun help(context: Context) = "Stream MeshPackets (proto-JSON payloads under --json)."
 
     override fun run() = runBlocking {
         withSession(tx, "packets") { session ->
-            val f = PacketFilter.parse(filter)
+            val f = filter ?: PacketFilter(null, null)
             val timeout = streamTimeoutMs ?: if (watch) Long.MAX_VALUE else DEFAULT_STREAM_TIMEOUT_MS
             val reason = withTimeoutOrNull(timeout) {
                 session.client.packets.collect { p ->
@@ -209,7 +226,7 @@ internal class PacketsCmd : BaseCommand(name = "packets") {
     }
 }
 
-private data class PacketFilter(val portnum: String?, val fromNum: Int?) {
+internal data class PacketFilter(val portnum: String?, val fromNum: Int?) {
     fun matches(p: MeshPacket): Boolean {
         if (portnum != null && p.decoded?.portnum?.name != portnum) return false
         if (fromNum != null && p.from != fromNum) return false
@@ -217,18 +234,18 @@ private data class PacketFilter(val portnum: String?, val fromNum: Int?) {
     }
 
     companion object {
-        fun parse(raw: String?): PacketFilter {
-            if (raw.isNullOrBlank()) return PacketFilter(null, null)
+        /** Null when a clause is not `portnum=NAME` or `from=NODE`. */
+        fun parse(raw: String): PacketFilter? {
             var portnum: String? = null
             var fromNum: Int? = null
-            raw.split(",").forEach { clause ->
-                val eq = clause.indexOf('=')
-                if (eq < 0) return@forEach
-                val k = clause.substring(0, eq).trim()
-                val v = clause.substring(eq + 1).trim()
-                when (k) {
-                    "portnum" -> portnum = v
-                    "from" -> fromNum = if (v.startsWith("0x")) v.substring(2).toIntOrNull(16) else v.toIntOrNull()
+            raw.split(",").filter { it.isNotBlank() }.forEach { clause ->
+                val k = clause.substringBefore('=').trim()
+                val v = clause.substringAfter('=', "").trim()
+                when {
+                    v.isEmpty() -> return null
+                    k == "portnum" -> portnum = v
+                    k == "from" -> fromNum = parseNodeNum(v) ?: return null
+                    else -> return null
                 }
             }
             return PacketFilter(portnum, fromNum)
@@ -336,7 +353,7 @@ internal class SendCmd : BaseCommand(name = "send") {
 internal class SendText : BaseCommand(name = "text") {
     private val tx by TransportOptions()
     private val message by option("--message", "-m", help = "Message body.", metavar = "TEXT").required()
-    private val to by option("--to", help = "Destination: BROADCAST, decimal, or 0xHEX.", metavar = "DEST")
+    private val to by option("--to", help = "Destination: BROADCAST, !HEX, 0xHEX or decimal.", metavar = "DEST")
         .default("BROADCAST")
     private val channel by option("--channel", help = "Channel index (default 0).").int().default(0)
     private val awaitMs by option("--await", help = "Wait for terminal outcome (default 30s).", metavar = "DURATION")
@@ -346,7 +363,7 @@ internal class SendText : BaseCommand(name = "text") {
 
     override fun run() = runBlocking {
         val dest = parseDest(to) ?: run {
-            out.error("usage", "bad --to '$to' (expected BROADCAST | decimal | 0xHEX)")
+            out.error("usage", "bad --to '$to' (expected BROADCAST | !HEX | 0xHEX | decimal)")
             out.done("usage", ExitCodes.USAGE)
             exit(ExitCodes.USAGE)
         }
@@ -394,17 +411,10 @@ internal class SendText : BaseCommand(name = "text") {
             }
         }
     }
-
-    private fun parseDest(raw: String): NodeId? {
-        if (raw.equals("BROADCAST", ignoreCase = true)) return NodeId.BROADCAST
-        val n = if (raw.startsWith("0x", ignoreCase = true)) {
-            raw.substring(2).toUIntOrNull(16)?.toInt()
-        } else {
-            raw.toIntOrNull()
-        } ?: return null
-        return NodeId(n)
-    }
 }
+
+internal fun parseDest(raw: String): NodeId? =
+    if (raw.equals("BROADCAST", ignoreCase = true)) NodeId.BROADCAST else parseNodeNum(raw)?.let(::NodeId)
 
 private const val DEFAULT_STREAM_TIMEOUT_MS = 30_000L
 private const val DEFAULT_AWAIT_MS = 30_000L

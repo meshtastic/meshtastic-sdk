@@ -13,6 +13,7 @@ import com.juul.kable.Peripheral
 import com.juul.kable.Scanner
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import org.meshtastic.sdk.MeshtasticException
 import org.meshtastic.sdk.RadioTransport
 import org.meshtastic.sdk.TransportTarget
 import org.meshtastic.sdk.transport.ble.BleConstants
@@ -24,21 +25,25 @@ import org.meshtastic.sdk.transport.tcp.TcpTransport
 /** Result of [openTransport] — the [RadioTransport] plus the resolved display name (e.g., scanned BLE name). */
 internal data class OpenedTransport(val transport: RadioTransport, val displayName: String)
 
-/** Sentinel exception: BLE scan finished without finding a matching advertisement. */
-internal class NoDeviceException(message: String) : RuntimeException(message)
+/** Sentinel exception: the device was never found, as a BLE scan with no match or a serial port that is absent. */
+internal class NoDeviceException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
 
 /**
  * Materialises a [TransportTarget] into a live [RadioTransport]. Suspends for BLE while scanning.
  *
- * Throws [NoDeviceException] when a scan completes without a match (caller should map to
- * `ExitCodes.NO_DEVICE`).
+ * Throws [NoDeviceException] when a scan completes without a match or the serial port does not exist
+ * (caller should map to `ExitCodes.NO_DEVICE`).
  */
 internal suspend fun openTransport(ref: TransportTarget): OpenedTransport = when (ref) {
     is TransportTarget.Tcp ->
         OpenedTransport(TcpTransport(host = ref.host, port = ref.port), "${ref.host}:${ref.port}")
 
-    is TransportTarget.Serial ->
+    is TransportTarget.Serial -> try {
         OpenedTransport(JvmSerialPorts.open(ref.port, ref.baud), "${ref.port}@${ref.baud}")
+    } catch (e: MeshtasticException.Transport) {
+        // `open` connects nothing yet; it throws only for a port that does not exist.
+        throw NoDeviceException(e.message ?: "serial port '${ref.port}' not found", e)
+    }
 
     is TransportTarget.Ble -> {
         val scanner = Scanner {

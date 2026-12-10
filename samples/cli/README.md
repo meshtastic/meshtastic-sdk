@@ -5,7 +5,7 @@ One Kotlin/JVM binary (`cli`) for exercising and observing real Meshtastic nodes
 - Headless: every subcommand exits with a stable code. Add `--json` for line-delimited NDJSON envelopes that agents and CI can parse.
 - Interactive: `cli tui` renders a live [Mosaic][mosaic] dashboard.
 
-[Clikt][clikt] handles argument parsing, `--help` and exit codes.
+[Clikt][clikt] handles argument parsing and `--help`.
 
 [mosaic]: https://github.com/JakeWharton/mosaic
 [clikt]: https://ajalt.github.io/clikt/
@@ -48,7 +48,7 @@ The probe subcommands (`cli probe ble|tcp|serial`) take a positional `<target>` 
 | `scan tcp --host HOST [--port P]` | Check that a host accepts a TCP connection; this is a reachability probe, not discovery. |
 | `info --transport=…` | One-shot: own node and node count, then exit. |
 | `nodes --transport=… [--watch]` | Snapshot or stream the node DB. |
-| `packets --transport=… [--watch] [--filter portnum=…,from=0xHEX]` | Stream `MeshPacket`s. |
+| `packets --transport=… [--watch] [--filter portnum=…,from=NODE]` | Stream `MeshPacket`s. |
 | `events --transport=… [--watch]` | Stream `MeshEvent`s. |
 | `health --transport=…` | Exit 0 if the handshake completes and the own node is known. |
 | `send text --transport=… -m "…" [--to DEST]` | Send a text and wait for Acked, Delivered or Failed. |
@@ -60,7 +60,7 @@ The probe subcommands (`cli probe ble|tcp|serial`) take a positional `<target>` 
 | `mcp` | Serve MCP over stdio from one long-lived radio session: connect, config, admin, send and request tools. Logs go to stderr. |
 | `conformance --transport=… [--peer-node=…] [-o transcript.md]` | Pre-release acceptance sweep: seven scenarios (`cs1` to `cs7`), a markdown transcript, and a non-zero exit on any FAIL. See [docs/manual-tests.md](../../docs/manual-tests.md#scripted-via-cli-conformance). |
 
-Durations accept `30s`, `5m`, `500ms` or a bare integer in milliseconds. `--json` is a root-level flag and switches the output of every subcommand.
+Durations accept `30s`, `5m`, `500ms` or a bare integer in milliseconds. A node, in `--to` and `--filter from=`, is `!hex`, `0xHEX` or decimal; `--to` also takes `BROADCAST`. `--json` is a root-level flag and switches the output of every subcommand.
 
 ## Examples
 
@@ -92,7 +92,7 @@ cli --json probe all \
   | jq -c 'select(.type=="probe-summary")'
 ```
 
-Pass only the transports you have wired up; unset ones are skipped. The command exits `0` only when every configured transport saw at least one clean connect and no failures.
+Pass only the transports you have wired up; a blank target is skipped. The command exits `0` only when every configured transport saw at least one clean connect and no failures, and `4` when none of them found its device: a serial port that is absent, or no Bluetooth match. A TCP target that refuses is a failure, exit `1`.
 
 ### Pre-release conformance sweep
 
@@ -163,6 +163,6 @@ Errors go to stdout, so `--json` consumers see them, and to stderr as human text
 | 1 | Operation failed (handshake error, send rejected, probe failed) |
 | 2 | Usage error (bad flag, missing argument) |
 | 3 | Timeout (`--timeout`, `--await` or `--stream-timeout` exceeded) |
-| 4 | No device found (empty scan, Bluetooth needle miss, TCP host unreachable) |
+| 4 | No device found (empty scan, Bluetooth needle miss, serial port absent, TCP host unreachable) |
 | 5 | Transport unsupported on this platform |
 | 130 | Interrupted (Ctrl+C) |
