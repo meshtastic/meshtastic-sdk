@@ -7,6 +7,16 @@
   ],
   "rangeStrategy": "bump",
   "lockFileMaintenance": { "enabled": true, "schedule": ["before 6am on monday"] },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Kotlin in settings.kotlin.version of common.module-template.yaml, which every module applies.",
+      "managerFilePatterns": ["/(^|/)common\\.module-template\\.yaml$/"],
+      "matchStrings": ["kotlin:\\s*\\n(?:\\s*#.*\\n)*\\s*version:\\s*(?<currentValue>\\S+)"],
+      "depNameTemplate": "org.jetbrains.kotlin:kotlin-stdlib",
+      "datasourceTemplate": "maven"
+    }
+  ],
   "packageRules": [
     {
       "matchPackageNames": ["org.meshtastic:protobufs"],
@@ -42,6 +52,13 @@
       "matchPackageNames": [
         "/^com\\.squareup\\.wire/"
       ]
+    },
+    {
+      "description": "HOLD: Kotlin in common.module-template.yaml joins the preset's kotlin-toolchain group, which only matches the Gradle manager, so the catalog's kotlin entry and the template move in one PR a human merges.",
+      "matchManagers": ["custom.regex"],
+      "matchPackageNames": ["org.jetbrains.kotlin:kotlin-stdlib"],
+      "groupName": "kotlin-toolchain",
+      "automerge": false
     }
   ]
 }
