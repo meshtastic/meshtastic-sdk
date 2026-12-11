@@ -5,7 +5,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>org.meshtastic</groupId>
   <artifactId>sdk-bom</artifactId>
-  <version>0.8.0</version>
+  <version>0.9.0</version>
   <packaging>pom</packaging>
   <name>sdk-bom</name>
   <description>Multiplatform Kotlin SDK for Meshtastic mesh radios — module: bom</description>
@@ -33,47 +33,47 @@
       <dependency>
         <groupId>org.meshtastic</groupId>
         <artifactId>sdk-core</artifactId>
-        <version>0.8.0</version>
+        <version>0.9.0</version>
       </dependency>
       <dependency>
         <groupId>org.meshtastic</groupId>
         <artifactId>sdk-transport-ble</artifactId>
-        <version>0.8.0</version>
+        <version>0.9.0</version>
       </dependency>
       <dependency>
         <groupId>org.meshtastic</groupId>
         <artifactId>sdk-transport-tcp</artifactId>
-        <version>0.8.0</version>
+        <version>0.9.0</version>
       </dependency>
       <dependency>
         <groupId>org.meshtastic</groupId>
         <artifactId>sdk-transport-serial</artifactId>
-        <version>0.8.0</version>
+        <version>0.9.0</version>
       </dependency>
       <dependency>
         <groupId>org.meshtastic</groupId>
         <artifactId>sdk-transport-websocket</artifactId>
-        <version>0.8.0</version>
+        <version>0.9.0</version>
       </dependency>
       <dependency>
         <groupId>org.meshtastic</groupId>
         <artifactId>sdk-firmware-update</artifactId>
-        <version>0.8.0</version>
+        <version>0.9.0</version>
       </dependency>
       <dependency>
         <groupId>org.meshtastic</groupId>
         <artifactId>sdk-storage-sqldelight</artifactId>
-        <version>0.8.0</version>
+        <version>0.9.0</version>
       </dependency>
       <dependency>
         <groupId>org.meshtastic</groupId>
         <artifactId>sdk-storage-sqldelight-web-worker</artifactId>
-        <version>0.8.0</version>
+        <version>0.9.0</version>
       </dependency>
       <dependency>
         <groupId>org.meshtastic</groupId>
         <artifactId>sdk-testing</artifactId>
-        <version>0.8.0</version>
+        <version>0.9.0</version>
       </dependency>
     </dependencies>
   </dependencyManagement>

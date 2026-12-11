@@ -8,6 +8,72 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-11
+
+### Breaking
+
+- `sdk-storage-sqldelight-js` no longer carries `sqlite-opfs.worker.mjs` and
+  `sqlite-opfs-worker-core.mjs`: the Kotlin Toolchain packs no resources into a `js` klib. Both
+  scripts are at the root of the new `org.meshtastic:sdk-storage-sqldelight-web-worker` jar, unchanged.
+- Every klib is named after its artifact: `unique_name` is `org.meshtastic:sdk-<module>` (it was
+  `org.meshtastic:<module>`) and the JVM module name is `org.meshtastic_sdk-<module>`. A klib compiled
+  against 0.8.0 does not link against this release: recompile against it, with every `sdk-*` module at
+  the same version.
+
+### Added
+
+- The sample CLI installs firmware with `cli firmware update --transport=… --image FILE --address ADDRESS`, through
+  `sdk-firmware-update`: an ESP32 `.bin` over Bluetooth or Wi-Fi, or an nRF52 DFU `.zip` over Bluetooth.
+- The sample CLI's `mcp` mode adds `packets`, which pages through the inbound packets a session received
+  (`since`, `limit`, `portnum` and `from`, with a count of the ones it no longer holds), and `disconnect`,
+  which ends the session and its reconnects.
+
+### Changed
+
+- The sample CLI scans Bluetooth through the library's `BleScanner`. `scan ble` lists a radio with no reading, such as
+  one the host only remembers, with `rssi: null` where it printed -2147483648, and an unnamed one with `name: null`
+  where it printed `<unnamed>`. A scan that fails ends with an `error` envelope and exit 1. A `ble:` needle matches the
+  advertised name and address, no longer the name the OS cached for the peripheral.
+- The Kotlin Toolchain builds and publishes the artifacts. The coordinates are unchanged. An AAR
+  holds its classes in `libs/<module>-jvm.jar`, a root artifact has `pom` packaging and no javadoc
+  jar, and `kotlin-stdlib` is a runtime dependency in every POM.
+- The API reference is one Dokka site per module under an index page, so its page URLs change.
+- Snapshots are published on request, not on every push to `main`, and are named
+  `<last release>.<commits since>-g<sha>-SNAPSHOT`. `<next patch>-SNAPSHOT` is no longer updated, and
+  a snapshot has no BOM.
+- `sdk-bom` is uploaded by hand after the modules, so it reaches Maven Central later than they do.
+
+### Fixed
+
+- The sample CLI exits with its documented codes: `2` for a usage error (it was `1`, and `0` for a
+  missing subcommand), `3` when `send text` is never acked (it was `1`, after a stray second `error`
+  and `done`) and `4` when no device is found (a probe of a missing serial port was `0`; a missing
+  serial port on a session command and a probe with no Bluetooth match were `1`). `probe all` fails
+  when a named transport is absent beside one that passes, and skips a blank target. Under `--json`
+  a usage error ends with `error` and `done` envelopes, a failed probe reports an `error` before its
+  `done`, and a `--timeout` that expires during the handshake reports one `timeout` error.
+- The sample CLI reads a node number as unsigned in `send text --to` and `packets --filter from=`,
+  as `!hex`, `0xHEX` or decimal, and rejects a `--filter` it cannot read where it streamed every
+  packet.
+- The sample CLI keeps `--json` stdout to envelopes: a library's own prints, such as Kable's logs during a Bluetooth
+  scan or connect, go to stderr, and so do `--help` and `--version`.
+- The sample CLI leaves out every field the protos mark sensitive (channel PSKs and URLs, Wi-Fi and MQTT
+  passwords, PINs and the private key) and the payload of an admin or mesh beacon packet, where it left out only
+  the private key; human output and the TUI print only text ports as text. `config_get` and `profile_export` in
+  `mcp` mode take `include_secrets` to keep them. Library logs go to stderr at warning level instead of SLF4J's
+  "no providers" warning.
+- The sample CLI's `admin_action` MCP tool waits 5 seconds before a reboot or shutdown when `after_s` is not given, so
+  the radio's ack arrives first and the call no longer reports node-unreachable for a restart that happened.
+- The sample CLI's `nodes`, `packets` and `events` streams end when the radio link goes down, with exit 1, where
+  `--watch` used to run forever. In `mcp` mode the session reconnects to the same radio after a drop, for about five
+  minutes; device tools fail at once while it does, naming the state, and a first connect still fails fast.
+- `ConfigBundle.moduleConfigs` now holds the TAK and MeshBeacon sections. The handshake and the
+  config cache dropped both, so `configBundle` and the stored config never showed them and a
+  `setModuleConfig` or `getModuleConfig` of either left the bundle unchanged.
+- An nRF52 DFU session that finds the bootloader at the radio's own address clears the platform's
+  cached service table and connects again before using the control point, so Android cannot
+  address the bootloader with the application's handles.
+
 ## [0.8.0] - 2026-12-09
 
 ### Added
