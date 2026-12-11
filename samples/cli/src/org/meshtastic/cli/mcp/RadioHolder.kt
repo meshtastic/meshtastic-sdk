@@ -10,6 +10,8 @@ package org.meshtastic.cli.mcp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
@@ -44,6 +46,8 @@ internal data class LiveRadio(
     val client: RadioClient,
     val connectedAtMs: Long,
     val connectMs: Long,
+    val packets: PacketLog = PacketLog(),
+    val following: Job? = null,
 )
 
 /**
@@ -53,10 +57,11 @@ internal data class LiveRadio(
  * the live session; reads take the current value without waiting.
  */
 internal class RadioHolder(
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     private val open: suspend (TransportTarget) -> OpenedTransport = ::openTransport,
 ) {
     private val current = MutableStateFlow<LiveRadio?>(null)
+    private var lastSeq = 0L
     private val commands = Channel<suspend () -> Unit>(Channel.UNLIMITED)
 
     init {
@@ -68,10 +73,7 @@ internal class RadioHolder(
     val live: LiveRadio? get() = current.value
 
     suspend fun connect(ref: TransportTarget, timeoutMs: Long): LiveRadio = serialized {
-        current.value?.let { old ->
-            current.value = null
-            val _ = runCatching { old.client.disconnect() }
-        }
+        val _ = drop()
         val started = System.nanoTime()
         val opened = try {
             open(ref)
@@ -89,15 +91,22 @@ internal class RadioHolder(
             }
             .storage(SqlDelightStorageProvider(baseDir = ""))
             .build()
+        // Subscribed before connect: packets that arrive during the handshake are emitted once, at Connected.
+        val packets = PacketLog(after = lastSeq)
+        val following = scope.launch(start = CoroutineStart.UNDISPATCHED) { client.packets.collect(packets::add) }
         val outcome = try {
             withTimeoutOrNull(timeoutMs) { firstSession(client) ?: OK } ?: "timeout: no handshake in ${timeoutMs}ms"
         } catch (e: CancellationException) {
             // The caller went away mid-handshake: do not leave a half-open client behind.
-            withContext(NonCancellable) { runCatching { client.disconnect() } }
+            withContext(NonCancellable) {
+                following.cancel()
+                runCatching { client.disconnect() }
+            }
             throw e
         }
         val error = outcome.takeUnless { it == OK }
         if (error != null) {
+            following.cancel()
             val _ = runCatching { client.disconnect() }
             toolError(error)
         }
@@ -107,15 +116,28 @@ internal class RadioHolder(
             client = client,
             connectedAtMs = System.currentTimeMillis(),
             connectMs = (System.nanoTime() - started) / NANOS_PER_MS,
+            packets = packets,
+            following = following,
         )
         current.value = radio
         radio
     }
 
+    /** Ends the live session and any reconnect it was running; false when there was none. */
+    suspend fun disconnect(): Boolean = serialized { drop() }
+
     suspend fun close() {
-        val _ = current.value?.let { runCatching { it.client.disconnect() } }
-        current.value = null
+        val _ = drop()
         commands.close()
+    }
+
+    private suspend fun drop(): Boolean {
+        val old = current.value ?: return false
+        current.value = null
+        lastSeq = old.packets.newest
+        old.following?.cancel()
+        val _ = runCatching { old.client.disconnect() }
+        return true
     }
 
     private suspend fun <T> serialized(block: suspend () -> T): T {
