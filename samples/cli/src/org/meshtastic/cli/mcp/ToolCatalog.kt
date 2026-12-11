@@ -10,6 +10,8 @@ package org.meshtastic.cli.mcp
 import org.meshtastic.proto.Channel
 
 private const val DEST_DOC = "Remote node (!aabbccdd, 0xHEX or decimal); omit for the connected radio."
+private const val SECRETS_DOC = "Keep every field the protos mark sensitive: channel PSKs and URL, Wi-Fi and MQTT " +
+    "passwords, PINs and the private key (default left out)."
 private const val TIMEOUT_DOC = "Per-request reply timeout in ms (default 30000)."
 
 private fun SchemaBuilder.remote() {
@@ -115,7 +117,8 @@ internal val deviceTools: List<ToolDef> = listOf(
             prop("owner", "boolean", "Include the owner (user).")
             prop("metadata", "boolean", "Include device metadata.")
             prop("live", "boolean", "Ask the radio instead of using the handshake copy.")
-            prop("include_private_key", "boolean", "Keep security.private_key (default redacted).")
+            prop("include_private_key", "boolean", "Keep security.private_key (default left out).")
+            prop("include_secrets", "boolean", SECRETS_DOC)
             remote()
         },
         RADIO_READ,
@@ -142,7 +145,12 @@ internal val deviceTools: List<ToolDef> = listOf(
         schema(required = listOf("index")) {
             prop("index", "integer", "0..7; 0 is the primary channel.")
             prop("name", "string", "Channel name.")
-            prop("psk", "string", "Base64 key (0, 1, 16 or 32 bytes), or none, default, random.")
+            prop(
+                "psk",
+                "string",
+                "Base64 key (0, 1, 16 or 32 bytes), or none, default, random. A random key is not returned: " +
+                    "read it with config_get and include_secrets.",
+            )
             prop("role", "string", "Channel role.", enum = Channel.Role.entries.map { it.name })
             prop("uplink_enabled", "boolean", "MQTT uplink.")
             prop("downlink_enabled", "boolean", "MQTT downlink.")
@@ -232,9 +240,11 @@ internal val deviceTools: List<ToolDef> = listOf(
     ),
     ToolDef(
         "profile_export",
-        "Export the radio's settings as a DeviceProfile (connected radio only). Returns `{profile}`.",
+        "Export the radio's settings as a DeviceProfile (connected radio only). Its channels travel in the channel " +
+            "URL, a secret, so they are left out unless include_secrets is set. Returns `{profile}`.",
         schema {
             prop("include_private_key", "boolean", "Include the security private key (default false).")
+            prop("include_secrets", "boolean", SECRETS_DOC)
             prop("include_device_text", "boolean", "Read ringtone and canned messages too (default true).")
         },
         RADIO_READ,

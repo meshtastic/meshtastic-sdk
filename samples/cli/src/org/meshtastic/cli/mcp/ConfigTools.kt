@@ -18,6 +18,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import org.meshtastic.cli.internal.Reveal
 import org.meshtastic.proto.AdminMessage.ConfigType
 import org.meshtastic.proto.AdminMessage.ModuleConfigType
 import org.meshtastic.proto.Config
@@ -30,10 +31,11 @@ import org.meshtastic.sdk.exportDeviceProfile
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.milliseconds
 
-private fun sectionJson(s: Section, message: Message<*, *>, includeKey: Boolean): JsonObject {
-    val json = ProtoPaths.toJson(message)
-    if (s.name != "security" || includeKey) return json
-    return JsonObject(json.filterKeys { it != "private_key" })
+/** The secrets a read keeps: `include_secrets` keeps every one, `include_private_key` the private key alone. */
+internal fun revealOf(args: Args): Reveal = when {
+    args.bool("include_secrets") == true -> Reveal.ALL
+    args.bool("include_private_key") == true -> Reveal.PRIVATE_KEY
+    else -> Reveal.NONE
 }
 
 private fun requestedSections(args: Args): List<Section> {
@@ -51,13 +53,13 @@ internal suspend fun configGet(client: RadioClient, args: Args): JsonObject {
     val live = args.bool("live") ?: false
     val sections = requestedSections(args)
     val explicit = args.strings("sections")?.contains("all") == false
-    val keepKey = args.bool("include_private_key") == true
+    val reveal = revealOf(args)
     val errors = mutableMapOf<String, String>()
     val read = linkedMapOf<String, JsonObject>()
     for (s in sections) {
         try {
             val message = readSection(client, t, s, live)
-            if (message == null) errors[s.name] = "absent" else read[s.name] = sectionJson(s, message, keepKey)
+            if (message == null) errors[s.name] = "absent" else read[s.name] = ProtoPaths.toJson(message, reveal)
         } catch (e: ToolFailure) {
             if (explicit) throw e
             errors[s.name] = e.message ?: "failed"
@@ -66,7 +68,7 @@ internal suspend fun configGet(client: RadioClient, args: Args): JsonObject {
     return buildJsonObject {
         t.dest?.let { put("dest", it.toString()) }
         if (sections.isNotEmpty()) putJsonObject("config") { read.forEach { (k, v) -> put(k, v) } }
-        extras(client, t, args, live)
+        extras(client, t, args, live, reveal)
         if (errors.isNotEmpty()) putJsonObject("errors") { errors.forEach { (k, v) -> put(k, v) } }
     }
 }
@@ -76,11 +78,12 @@ private suspend fun kotlinx.serialization.json.JsonObjectBuilder.extras(
     t: Target,
     args: Args,
     live: Boolean,
+    reveal: Reveal,
 ) {
     val cached = t.dest == null && !live
     if (args.bool("channels") == true) {
         val list = (if (cached) client.channels.value else null) ?: t.api.listChannels().orFail("get channels")
-        put("channels", JsonArray(list.map { ProtoPaths.toJson(it) }))
+        put("channels", JsonArray(list.map { ProtoPaths.toJson(it, reveal) }))
     }
     if (args.bool("owner") == true) {
         val owner = (if (cached) client.ownNode.value?.user else null) ?: t.api.getOwner().orFail("get owner")
@@ -157,7 +160,7 @@ private suspend fun commit(t: Target, merged: Map<Section, Message<*, *>>): Json
     for ((section, sent) in merged) {
         val held = readBack(t.api, section)
         if (held == null) verified = false
-        after[section.name] = sectionJson(section, held ?: sent, includeKey = false)
+        after[section.name] = ProtoPaths.toJson(held ?: sent)
     }
     return buildJsonObject {
         t.dest?.let { put("dest", it.toString()) }
@@ -182,11 +185,12 @@ private suspend fun readBack(api: AdminApi, s: Section): Message<*, *>? = try {
 }
 
 internal suspend fun profileExport(client: RadioClient, args: Args): JsonObject {
+    val reveal = revealOf(args)
     val profile = client.exportDeviceProfile(
-        includePrivateKey = args.bool("include_private_key") ?: false,
+        includePrivateKey = reveal != Reveal.NONE,
         includeDeviceText = args.bool("include_device_text") ?: true,
     ).orFail("profile_export")
-    return buildJsonObject { put("profile", ProtoPaths.toJson(profile)) }
+    return buildJsonObject { put("profile", ProtoPaths.toJson(profile, reveal)) }
 }
 
 private const val READ_BACK_MS = 10_000L

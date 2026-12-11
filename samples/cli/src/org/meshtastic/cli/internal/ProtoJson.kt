@@ -23,8 +23,10 @@ internal object ProtoJson {
     val moshi: Moshi = Moshi.Builder().add(WireJsonAdapterFactory()).build()
 
     /** Serialize a Wire-generated proto message to canonical JSON. */
-    inline fun <reified T : Message<T, *>> toJson(message: T): String = moshi.adapter(T::class.java).toJson(message)
+    inline fun <reified T : Message<T, *>> toJson(message: T): String =
+        Secrets.redact(moshi.adapter(T::class.java).toJson(message))
 
     /** Non-reified variant for the rare case where the type is dynamic. */
-    fun <T : Message<T, *>> toJson(clazz: Class<T>, message: T): String = moshi.adapter(clazz).toJson(message)
+    fun <T : Message<T, *>> toJson(clazz: Class<T>, message: T): String =
+        Secrets.redact(moshi.adapter(clazz).toJson(message))
 }

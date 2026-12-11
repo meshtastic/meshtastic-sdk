@@ -40,7 +40,7 @@ internal class Output(val json: Boolean) {
         val obj = JsonObjectBuilder().apply(build)
         sb.append(obj.render())
         sb.append('}')
-        println(sb)
+        println(oneLine(sb))
     }
 
     /** Convenience for "no-data" envelopes (e.g., `done` with just reason+exit handled inline). */
@@ -58,7 +58,7 @@ internal class Output(val json: Boolean) {
         sb.append(",\"ts\":").append(System.currentTimeMillis())
         sb.append(",\"data\":").append(rawDataJson)
         sb.append('}')
-        println(sb)
+        println(oneLine(sb))
     }
 
     /** Final envelope; safe to call before exiting the process. */
@@ -162,3 +162,10 @@ private fun jsonString(s: String): String {
     sb.append('"')
     return sb.toString()
 }
+
+/**
+ * [envelope] with U+0085, U+2028 and U+2029 escaped. JSON allows them raw inside a string, but a reader that splits
+ * lines the Unicode way (Python's `splitlines`) would cut the envelope in two.
+ */
+private fun oneLine(envelope: CharSequence): String =
+    envelope.toString().replace("\u0085", "\\u0085").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")

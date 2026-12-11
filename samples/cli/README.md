@@ -139,6 +139,8 @@ Streaming commands always end with a `done` envelope:
 
 Errors go to stdout, so `--json` consumers see them, and to stderr as human text. `node`, `packet`, `event.notification` and `event.queueStatus` carry canonical proto-JSON from [`wire-moshi-adapter`][wma]: fields use the generated camelCase names (`longName`, `lastHeard`) and `bytes` fields are base64. [ADR-013](../../docs/decisions/013-proto-json-envelope.md) records the format.
 
+No output carries a field the protos mark sensitive: channel PSKs and URLs, Wi-Fi and MQTT passwords, PINs, the private key and the payload of an admin or mesh beacon packet are left out, and human output prints only text ports as text. `events` still prints a key verification's security number, which is there to be compared. In `mcp` mode, `config_get` and `profile_export` take `include_secrets` (or `include_private_key` for the key alone) to keep them.
+
 [wma]: https://github.com/square/wire/tree/master/wire-library/wire-moshi-adapter
 
 ### Envelope types

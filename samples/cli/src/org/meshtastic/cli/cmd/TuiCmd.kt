@@ -35,6 +35,7 @@ import org.meshtastic.cli.TransportOptions
 import org.meshtastic.cli.internal.ExitCodes
 import org.meshtastic.cli.internal.ProbeTimings
 import org.meshtastic.cli.internal.openTransport
+import org.meshtastic.cli.internal.packetText
 import org.meshtastic.proto.NodeInfo
 import org.meshtastic.sdk.ConnectionState
 import org.meshtastic.sdk.NodeChange
@@ -167,7 +168,7 @@ private suspend fun wireUpDashboard(
         launch {
             client.packets.collect { packet ->
                 val from = "0x" + packet.from.toUInt().toString(16)
-                val text = packet.decoded?.payload?.utf8() ?: "<binary>"
+                val text = packetText(packet)
                 val portNum = packet.decoded?.portnum
                 appendLog("← $from [$portNum] $text")
             }
