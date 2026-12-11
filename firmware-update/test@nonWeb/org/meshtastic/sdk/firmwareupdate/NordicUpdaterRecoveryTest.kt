@@ -76,7 +76,7 @@ class NordicUpdaterRecoveryTest {
     private fun updater(link: FakeFirmwareLink, timings: FirmwareUpdateTimings = timings()) =
         DefaultFirmwareUpdater(link, Dispatchers.Default, Dispatchers.Unconfined, LogSink.Silent, timings)
 
-    private fun scanning(connection: FakeLinkConnection, scan: (serviceUuid: Uuid) -> Flow<LinkPeripheral>) =
+    private fun scanning(connection: FakeLinkConnection, scan: (serviceUuid: Uuid?) -> Flow<LinkPeripheral>) =
         FakeFirmwareLink(connection).also { it.scanHandler = scan }
 
     private fun FakeLinkConnection.controlPointOpcodes() =

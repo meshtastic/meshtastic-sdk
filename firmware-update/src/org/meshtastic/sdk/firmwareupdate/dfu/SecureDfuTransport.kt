@@ -37,7 +37,6 @@ import org.meshtastic.sdk.firmwareupdate.redacted
 import org.meshtastic.sdk.firmwareupdate.scanForBleDevice
 import org.meshtastic.sdk.firmwareupdate.w
 import org.meshtastic.sdk.firmwareupdate.withDisconnectTripwire
-import org.meshtastic.sdk.transport.ble.BleConstants
 import kotlin.time.Duration
 import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
@@ -172,7 +171,9 @@ internal class SecureDfuTransport(
         if (!link.connectsOnlyToScannedPeripherals || !isColonMac(address)) return null
         val wanted = setOf(normalizeAddress(address))
         log.i(TAG) { "DFU: Scanning for ${address.redacted()} to connect to it" }
-        val found = scanForBleDevice(link, log, "DFU trigger", BleConstants.MESH_SERVICE_UUID, scanTimings) {
+        // Matched by MAC, unfiltered: BlueZ filters on a device's cached GATT services, and after a bootloader that took
+        // the bond at this address those are the bootloader's, without the mesh service, until the next connect.
+        val found = scanForBleDevice(link, log, "DFU trigger", serviceUuid = null, timings = scanTimings) {
             it.isAtAny(wanted)
         }
         if (found == null) {

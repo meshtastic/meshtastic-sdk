@@ -113,7 +113,7 @@ class NordicUpdaterTest {
 
     private fun scanning(
         connection: FakeLinkConnection = FakeLinkConnection(),
-        scan: (serviceUuid: Uuid) -> Flow<LinkPeripheral>,
+        scan: (serviceUuid: Uuid?) -> Flow<LinkPeripheral>,
     ) = FakeFirmwareLink(connection).also { it.scanHandler = scan }
 
     private fun legacyBootloaderLink(connection: FakeLinkConnection) = scanning(connection) {

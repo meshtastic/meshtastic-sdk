@@ -29,7 +29,6 @@ import org.meshtastic.sdk.firmwareupdate.link.LinkPeripheral
 import org.meshtastic.sdk.firmwareupdate.link.LinkService
 import org.meshtastic.sdk.firmwareupdate.link.LinkState
 import org.meshtastic.sdk.firmwareupdate.link.LinkWriteType
-import org.meshtastic.sdk.transport.ble.BleConstants
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -201,11 +200,11 @@ internal class SecureDfuTransportTest {
     fun `triggerButtonlessDfu resolves a raw MAC through the scan where the platform needs a scanned peripheral`() =
         runTest {
             // Regression: connecting by a raw MAC failed instantly on BlueZ, which names a device by its object path.
+            // The scan is unfiltered: after a bonded DFU BlueZ lists the bootloader's services for the app's address,
+            // so a scan filtered on the mesh service misses the radio.
             val link = FakeFirmwareLink().apply {
                 connectsOnlyToScannedPeripherals = true
-                scanHandler = { uuid ->
-                    if (uuid == BleConstants.MESH_SERVICE_UUID) flowOf(FakeLinkPeripheral(bluezPath)) else emptyFlow()
-                }
+                scanHandler = { uuid -> if (uuid == null) flowOf(FakeLinkPeripheral(bluezPath)) else emptyFlow() }
             }
             val transport =
                 SecureDfuTransport(link, appRawMac, kotlinx.coroutines.Dispatchers.Unconfined, LogSink.Silent)
@@ -919,7 +918,7 @@ internal class SecureDfuTransportTest {
         val autoConnection = AutoRespondingBleConnection(fakeConnection, autoService)
         val autoLink =
             object : FirmwareLink {
-                override fun scan(serviceUuid: Uuid, timeout: Duration) = link.scan(serviceUuid, timeout)
+                override fun scan(serviceUuid: Uuid?, timeout: Duration) = link.scan(serviceUuid, timeout)
 
                 override fun open(scope: CoroutineScope, tag: String): LinkConnection = autoConnection
             }

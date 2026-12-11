@@ -83,7 +83,7 @@ class NordicUpdaterFailedTriggerTest {
         if (triggerFails) connection.service.enqueueRead(LEGACY_DFU_VERSION_UUID, byteArrayOf(1, 0))
         val link =
             FakeFirmwareLink(connection).also {
-                it.scanHandler = { serviceUuid: Uuid ->
+                it.scanHandler = { serviceUuid: Uuid? ->
                     if (serviceUuid == LegacyDfuUuids.SERVICE) flowOf(legacyHit) else emptyFlow<LinkPeripheral>()
                 }
             }
@@ -151,7 +151,7 @@ class NordicUpdaterFailedTriggerTest {
         revisions.forEach { connection.service.enqueueRead(LEGACY_DFU_VERSION_UUID, byteArrayOf(it.toByte(), 0)) }
         val link =
             FakeFirmwareLink(connection).also {
-                it.scanHandler = { serviceUuid: Uuid ->
+                it.scanHandler = { serviceUuid: Uuid? ->
                     if (serviceUuid == LegacyDfuUuids.SERVICE) peripherals.asFlow() else emptyFlow()
                 }
             }
@@ -228,7 +228,7 @@ class NordicUpdaterFailedTriggerTest {
         var legacyScans = 0
         val link =
             FakeFirmwareLink(connection).also {
-                it.scanHandler = { serviceUuid: Uuid ->
+                it.scanHandler = { serviceUuid: Uuid? ->
                     when {
                         serviceUuid != LegacyDfuUuids.SERVICE -> emptyFlow()
 

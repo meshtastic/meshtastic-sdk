@@ -36,9 +36,9 @@ internal class FakeFirmwareLink(val connection: FakeLinkConnection = FakeLinkCon
     override var connectsOnlyToScannedPeripherals: Boolean = false
 
     /** Answers a scan from its service UUID instead of replaying [emitDevice]'s peripherals. */
-    var scanHandler: ((serviceUuid: Uuid) -> Flow<LinkPeripheral>)? = null
+    var scanHandler: ((serviceUuid: Uuid?) -> Flow<LinkPeripheral>)? = null
 
-    override fun scan(serviceUuid: Uuid, timeout: Duration): Flow<LinkPeripheral> = scanHandler?.invoke(serviceUuid)
+    override fun scan(serviceUuid: Uuid?, timeout: Duration): Flow<LinkPeripheral> = scanHandler?.invoke(serviceUuid)
         ?: flow {
             scanFailure?.let { throw it }
             emitAll(foundDevices)

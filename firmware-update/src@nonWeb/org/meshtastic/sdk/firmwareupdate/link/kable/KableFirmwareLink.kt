@@ -62,7 +62,7 @@ internal constructor(
     private val ioDispatcher: CoroutineDispatcher,
     private val log: LogSink,
     private val withScanQuota: suspend (suspend () -> Unit) -> Unit,
-    private val advertisements: (Uuid) -> Flow<KableScanResult>,
+    private val advertisements: (Uuid?) -> Flow<KableScanResult>,
     private val newPeripheral: PeripheralFactory,
 ) : FirmwareLink {
     constructor(
@@ -86,7 +86,7 @@ internal constructor(
     // ThrowsCount: one rethrow per exception family that can surface here (cancellation, the SDK's scan quota refusal,
     // Kable's UnmetRequirementException and IllegalStateException). They share no supertype below Exception.
     @Suppress("ThrowsCount")
-    override fun scan(serviceUuid: Uuid, timeout: Duration): Flow<LinkPeripheral> = channelFlow {
+    override fun scan(serviceUuid: Uuid?, timeout: Duration): Flow<LinkPeripheral> = channelFlow {
         // Kable's Scanner runs until cancelled; the timeout sits outside the quota so an expired one never spends it.
         withTimeoutOrNull(timeout) {
             try {
@@ -135,10 +135,10 @@ internal constructor(
         }
 }
 
-private fun scanAdvertisements(setup: KableLinkSetup, serviceUuid: Uuid): Flow<KableScanResult> {
+private fun scanAdvertisements(setup: KableLinkSetup, serviceUuid: Uuid?): Flow<KableScanResult> {
     val scanner = Scanner {
         setup.configureScanner(this)
-        filters { match { services = listOf(serviceUuid) } }
+        if (serviceUuid != null) filters { match { services = listOf(serviceUuid) } }
     }
     return scanner.advertisements.map(Advertisement::toScanResult)
 }
