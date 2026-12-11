@@ -69,6 +69,7 @@ class PacketLogTest {
         assertEquals(0, rest.long("dropped"))
 
         assertEquals(2, read(log, """{"since":-5}""").long("dropped"))
+        assertEquals(5, read(log, """{"since":99}""").long("next_since"))
     }
 
     @Test

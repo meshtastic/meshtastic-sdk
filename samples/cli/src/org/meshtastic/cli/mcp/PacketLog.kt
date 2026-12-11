@@ -52,8 +52,9 @@ internal class PacketLog(private val capacity: Int = CAPACITY, after: Long = 0) 
             page += entry
             if (page.size == limit) return Page(page, entry.seq, dropped)
         }
-        // Everything up to the newest packet was read or filtered out, so the next read starts after it.
-        return Page(page, maxOf(since, latest), dropped)
+        // Everything up to the newest packet was read or filtered out, so the next read starts after it. A cursor past
+        // it, from an earlier `cli mcp` process, comes back to it.
+        return Page(page, latest, dropped)
     }
 
     companion object {
