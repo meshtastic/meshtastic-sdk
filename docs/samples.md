@@ -6,7 +6,7 @@ The apps under `samples/` consume `meshtastic-sdk` the way a host app does. They
 
 | Sample | Target | Demonstrates |
 |---|---|---|
-| [`samples/cli`](#cli) | JVM (TUI and headless) | Bluetooth LE, TCP and serial; the full handshake; a Mosaic dashboard; headless reconnect probes for regression testing; the pre-release conformance sweep |
+| [`samples/cli`](#cli) | JVM (TUI and headless) | Bluetooth LE, TCP and serial; the full handshake; a Mosaic dashboard; headless reconnect probes for regression testing; the pre-release conformance sweep; firmware update; an MCP server over stdio |
 | [`samples/parity-app`](#parity-app) | Android, iOS, JVM desktop | One shared Compose Multiplatform UI consuming the SDK over TCP, proving the public surface compiles and renders on all three hosts. |
 | [`samples/parity-android-app`](#app-shells) | Android | The Android application around `parity-app` |
 | [`samples/parity-desktop-app`](#app-shells) | JVM desktop | The desktop window around `parity-app` |
@@ -24,6 +24,8 @@ One Kotlin/JVM binary with a Clikt subcommand tree. Run it with `./kotlin run --
 | `probe ble \| tcp \| serial \| all` | Reconnect loops with per-phase timing; `probe all` aggregates across transports. |
 | `tui` | Interactive Mosaic dashboard (connection state, nodes, activity, probe timings). |
 | `conformance` | The pre-release scenarios from [`manual-tests.md`](./manual-tests.md), written as a markdown transcript. |
+| `firmware update` | Install an ESP32 `.bin` over Bluetooth or Wi-Fi, or an nRF52 DFU `.zip` over Bluetooth. |
+| `mcp` | Serve MCP over stdio from one radio session, reconnecting after a drop. |
 
 Every session-opening subcommand takes the same `--transport=ble:NEEDLE \| tcp:HOST[:PORT] \| serial:PORT[:BAUD]` spec, parsed by `TransportTarget.parse` from `:core`. A root-level `--json` switches every subcommand to NDJSON envelopes ([ADR-013](./decisions/013-proto-json-envelope.md)).
 
