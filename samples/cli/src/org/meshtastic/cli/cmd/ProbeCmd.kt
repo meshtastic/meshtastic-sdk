@@ -5,8 +5,6 @@
  * Licensed under the GPL-3.0-or-later license (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.html)
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-@file:OptIn(kotlin.uuid.ExperimentalUuidApi::class) // Kable Scanner.services still requires it
-
 package org.meshtastic.cli.cmd
 
 import com.github.ajalt.clikt.core.Context
@@ -16,9 +14,6 @@ import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.types.int
-import com.juul.kable.Advertisement
-import com.juul.kable.Peripheral
-import com.juul.kable.Scanner
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -27,13 +22,13 @@ import org.meshtastic.cli.BaseCommand
 import org.meshtastic.cli.internal.ExitCodes
 import org.meshtastic.cli.internal.Output
 import org.meshtastic.cli.internal.ProbeTimings
+import org.meshtastic.cli.internal.findRadio
 import org.meshtastic.sdk.AutoReconnectConfig
 import org.meshtastic.sdk.ConnectionState
 import org.meshtastic.sdk.NodeChange
 import org.meshtastic.sdk.RadioClient
 import org.meshtastic.sdk.RadioTransport
 import org.meshtastic.sdk.storage.sqldelight.SqlDelightStorageProvider
-import org.meshtastic.sdk.transport.ble.BleConstants
 import org.meshtastic.sdk.transport.ble.BleTransport
 import org.meshtastic.sdk.transport.serial.JvmSerialPorts
 import org.meshtastic.sdk.transport.tcp.TcpTransport
@@ -238,28 +233,14 @@ private suspend fun runBleProbe(
 ): Summary {
     out.human("")
     out.human("─── BLE  ${needle.ifBlank { "<any>" }}  ×$runs  (scan ${scanSeconds}s) ───")
-    val n = needle.lowercase()
-    val scanner = Scanner {
-        filters { match { services = listOf(BleConstants.MESH_SERVICE_UUID) } }
-    }
-    val match: Advertisement? = withTimeoutOrNull(scanSeconds * 1_000L) {
-        scanner.advertisements.first { ad ->
-            needle.isBlank() ||
-                ad.name?.lowercase()?.contains(n) == true ||
-                ad.peripheralName?.lowercase()?.contains(n) == true ||
-                ad.identifier.toString().lowercase().contains(n)
-        }
-    }
+    val match = findRadio(needle, scanSeconds)
     if (match == null) {
         out.human("[ble] no advertisement matched '${needle.ifBlank { "<any>" }}' within ${scanSeconds}s")
         return Summary("ble ${needle.ifBlank { "<any>" }}", 0, 0, emptyList(), notes = "no match")
     }
-    val displayName = match.name ?: match.peripheralName ?: match.identifier.toString()
-    out.human("Match: $displayName  rssi=${match.rssi}dBm  id=${match.identifier}")
-    val identifier = match.identifier.toString()
-    return runProbeLoop("ble $displayName", runs, out, INTER_RUN_PAUSE_BLE_MS, skipNodeDb) {
-        BleTransport(peripheral = Peripheral(match), address = identifier)
-    }
+    val displayName = match.name ?: match.address
+    out.human("Match: $displayName  rssi=${match.rssi}dBm  id=${match.address}")
+    return runProbeLoop("ble $displayName", runs, out, INTER_RUN_PAUSE_BLE_MS, skipNodeDb) { BleTransport(match) }
 }
 
 /**

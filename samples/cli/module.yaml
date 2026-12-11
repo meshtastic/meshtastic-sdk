@@ -9,7 +9,6 @@ dependencies:
   - //transport-ble
   - //transport-serial
   - //storage-sqldelight
-  - $libs.kable
   - $libs.sqldelightSqliteDriver
   - $libs.mosaicRuntime
   - $libs.mosaicTerminal
