@@ -305,9 +305,16 @@ internal sealed class DfuException(message: String, cause: Throwable? = null) :
             get() = true
     }
 
-    /** The restart request failed and no bootloader is advertising, so the radio is still in its application. */
-    class NoBootloaderAfterFailedTrigger :
-        DfuException("Restart request failed and no bootloader is advertising; the radio is still in its app") {
+    /**
+     * The restart request failed and no bootloader is advertising, so the radio is still in its application. [cause] is
+     * the trigger's own failure, and its message ends this one's.
+     */
+    class NoBootloaderAfterFailedTrigger(cause: Throwable? = null) :
+        DfuException(
+            "Restart request failed and no bootloader is advertising; the radio is still in its app" +
+                cause?.message?.let { ": $it" }.orEmpty(),
+            cause,
+        ) {
         override val nothingWritten: Boolean
             get() = true
     }

@@ -92,6 +92,13 @@ internal class SecureDfuTransport(
     /** Receives binary notifications from the Control Point characteristic. */
     private val notificationChannel = Channel<ByteArray>(Channel.UNLIMITED)
 
+    /**
+     * The trigger write's error when a link drop made it count as the reboot. A refusal can end the same way, so the
+     * caller reports it if no bootloader appears.
+     */
+    var triggerWriteFailure: Throwable? = null
+        private set
+
     // ---------------------------------------------------------------------------
     // Phase 1: Buttonless DFU trigger (normal-mode device)
     // ---------------------------------------------------------------------------
@@ -290,6 +297,7 @@ internal class SecureDfuTransport(
             // Before the write (a missing characteristic is the caller's cue to try the other trigger) nothing is a
             // reboot. After it, BlueZ fails the write (ATT 0x0e) when the reset beats the ATT response.
             if (!writeIssued || !awaitTriggerLinkLoss(e)) throw e
+            triggerWriteFailure = e
             log.d(TAG, e) { "DFU: $logLabel buttonless trigger write failed as the link dropped (device rebooting)" }
         }
     }

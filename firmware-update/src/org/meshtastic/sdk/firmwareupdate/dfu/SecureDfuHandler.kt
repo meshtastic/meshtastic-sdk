@@ -363,8 +363,13 @@ private suspend fun enterDfuMode(
     try {
         triggerTransport
             .triggerButtonlessDfu()
-            .onSuccess { run.triggerAccepted = true }
-            .onFailure { e -> log.w(TAG, e) { "DFU: buttonless trigger failed; device may already be in DFU mode" } }
+            .onSuccess {
+                run.triggerAccepted = true
+                run.triggerFailure = triggerTransport.triggerWriteFailure
+            }.onFailure { e ->
+                run.triggerFailure = e
+                log.w(TAG, e) { "DFU: buttonless trigger failed; device may already be in DFU mode" }
+            }
     } finally {
         withContext(NonCancellable) { triggerTransport.close() }
     }
@@ -396,6 +401,9 @@ private class DfuRun {
      * a radio that reboots never sends the ACK, so a stale bond that blocked the write looks the same.
      */
     var triggerAccepted = false
+
+    /** The trigger's error: why it failed, or the write error a link drop made count as the reboot. */
+    var triggerFailure: Throwable? = null
 
     /** The bootloader detection resolved, handed to every later session; also records applications it turned away. */
     val locator = DfuLocator()
@@ -525,7 +533,7 @@ internal class SecureDfuHandler(
                 run.detection = detection
                 // A failed trigger leaves the radio in its application unless a bootloader is already advertising.
                 if (!run.triggerAccepted && detection == BootloaderDetection.Unknown) {
-                    throw DfuException.NoBootloaderAfterFailedTrigger()
+                    throw DfuException.NoBootloaderAfterFailedTrigger(run.triggerFailure)
                 }
                 when (job) {
                     is DfuJob.Application -> runApplication(detection, job.pkg, target, preStart, run, onEvent)
@@ -537,8 +545,12 @@ internal class SecureDfuHandler(
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             log.e(TAG, e) { if (job is DfuJob.BootloaderUpgrade) "Bootloader DFU: failed" else "DFU: update failed" }
             val notInUpdateMode = job is DfuJob.Application && run.notInUpdateMode
+            // A trigger write that failed as the link dropped counted as the reboot; with no bootloader ever seen, that
+            // failure is the reason the update ended, not the session error that followed.
+            val writeFailure = run.triggerFailure?.takeIf { notInUpdateMode && run.triggerAccepted }
+            val reported = writeFailure?.let { DfuException.NoBootloaderAfterFailedTrigger(it) } ?: e
             onEvent(
-                e.toFailedEvent(
+                reported.toFailedEvent(
                     writeStarted = run.writeStarted,
                     triggered = run.maybeInLoader(notInUpdateMode),
                     notInUpdateMode = notInUpdateMode,
@@ -568,10 +580,9 @@ internal class SecureDfuHandler(
     ) {
         log.i(TAG) { "DFU: Bootloader detection = $detection" }
 
-        // The bond is never removed here. Released bootloaders read the firmware's peer data at offsets that do not
-        // match how the firmware writes it, so its check fails and they advertise openly at address+1
-        // (meshtastic/nRF52_Bootloader#115). Nothing in this handler depends on the bond, and both addresses are
-        // matched so a bootloader that does take it and advertises on the same address is still found.
+        // The bond is never removed here. Bootloaders before 2.6.3 read the firmware's peer data at the wrong offsets
+        // and advertise openly at address+1 (meshtastic/nRF52_Bootloader#115); from 2.6.3 a bootloader that takes the
+        // bond advertises at the radio's own address. Both addresses are matched.
 
         // Legacy DFU has no resume, so a confirmed Legacy session is retried whole (fresh transport +
         // reconnect + re-handshake), mirroring Nordic's DFU library ("the Legacy DFU will start again"). A
