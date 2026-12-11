@@ -39,8 +39,8 @@ public fun BleTransport(address: String, builderAction: PeripheralBuilder.() -> 
         }
     } else {
         createDeferredBleTransport(address, builderAction) { configure ->
-            val radio = findAdvertisedRadio(address, BleScanner.scan())
-            // BleScanner.scan() always attaches the advertisement.
+            val radio = findAdvertisedRadio(address, scanEveryDevice())
+            // scanEveryDevice() always attaches the advertisement.
             Peripheral(checkNotNull(radio.advertisement), configure)
         }
     }
