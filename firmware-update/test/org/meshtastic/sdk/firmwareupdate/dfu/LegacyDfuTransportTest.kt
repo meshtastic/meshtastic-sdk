@@ -548,7 +548,7 @@ internal class LegacyDfuTransportTest {
         val autoService = AutoRespondingLegacyService(fakeConnection.service)
         val link =
             object : FirmwareLink {
-                override fun scan(serviceUuid: Uuid, timeout: Duration) = scanLink.scan(serviceUuid, timeout)
+                override fun scan(serviceUuid: Uuid?, timeout: Duration) = scanLink.scan(serviceUuid, timeout)
 
                 override fun open(scope: CoroutineScope, tag: String): LinkConnection = AutoRespondingBleConnection(
                     delegate = fakeConnection,

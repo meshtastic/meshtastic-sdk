@@ -23,6 +23,7 @@ import okio.ByteString.Companion.toByteString
 import org.meshtastic.sdk.LogSink
 import org.meshtastic.sdk.firmwareupdate.dfu.LEGACY_DFU_VERSION_UUID
 import org.meshtastic.sdk.firmwareupdate.dfu.LegacyDfuUuids
+import org.meshtastic.sdk.firmwareupdate.dfu.SecureDfuUuids
 import org.meshtastic.sdk.firmwareupdate.link.FakeFirmwareLink
 import org.meshtastic.sdk.firmwareupdate.link.FakeLinkConnection
 import org.meshtastic.sdk.firmwareupdate.link.FakeLinkPeripheral
@@ -83,7 +84,7 @@ class NordicUpdaterFailedTriggerTest {
         if (triggerFails) connection.service.enqueueRead(LEGACY_DFU_VERSION_UUID, byteArrayOf(1, 0))
         val link =
             FakeFirmwareLink(connection).also {
-                it.scanHandler = { serviceUuid: Uuid ->
+                it.scanHandler = { serviceUuid: Uuid? ->
                     if (serviceUuid == LegacyDfuUuids.SERVICE) flowOf(legacyHit) else emptyFlow<LinkPeripheral>()
                 }
             }
@@ -151,7 +152,7 @@ class NordicUpdaterFailedTriggerTest {
         revisions.forEach { connection.service.enqueueRead(LEGACY_DFU_VERSION_UUID, byteArrayOf(it.toByte(), 0)) }
         val link =
             FakeFirmwareLink(connection).also {
-                it.scanHandler = { serviceUuid: Uuid ->
+                it.scanHandler = { serviceUuid: Uuid? ->
                     if (serviceUuid == LegacyDfuUuids.SERVICE) peripherals.asFlow() else emptyFlow()
                 }
             }
@@ -228,7 +229,7 @@ class NordicUpdaterFailedTriggerTest {
         var legacyScans = 0
         val link =
             FakeFirmwareLink(connection).also {
-                it.scanHandler = { serviceUuid: Uuid ->
+                it.scanHandler = { serviceUuid: Uuid? ->
                     when {
                         serviceUuid != LegacyDfuUuids.SERVICE -> emptyFlow()
 
@@ -252,5 +253,45 @@ class NordicUpdaterFailedTriggerTest {
 
         assertEquals(timings.dfu.triggerConnectAttempts, connection.connectAndAwaitCalls)
         assertTrue(connection.service.writes.isEmpty())
+    }
+
+    /** The legacy trigger's write fails with [writeError], after [beforeWrite]; no bootloader ever advertises. */
+    private fun runWithFailingTriggerWrite(
+        writeError: Exception,
+        beforeWrite: (FakeLinkConnection) -> Unit = {},
+    ): UpdateEvent.Failed {
+        val connection = FakeLinkConnection().apply { missingServices += SecureDfuUuids.SERVICE }
+        connection.service.writeException = writeError
+        connection.service.beforeWrite = { _, _ -> beforeWrite(connection) }
+        val link = FakeFirmwareLink(connection).also { it.scanHandler = { _: Uuid? -> emptyFlow() } }
+        val updater = DefaultFirmwareUpdater(link, Dispatchers.Default, Dispatchers.Unconfined, LogSink.Silent, timings)
+        val events = runBlocking {
+            withTimeout(60.seconds) { updater.update(application, target, FakeMeshLink()).toList() }
+        }
+        return events.filterIsInstance<UpdateEvent.Failed>().single()
+    }
+
+    @Test
+    fun aRefusedTriggerWriteIsTheReasonTheUpdateReports() {
+        val failed = runWithFailingTriggerWrite(IllegalStateException("Operation failed with ATT error: 0x05"))
+
+        assertTrue(failed.nothingWritten)
+        val failure = failed.failure
+        assertTrue(failure is UpdateFailure.Other && "ATT error: 0x05" in failure.message, "$failure")
+    }
+
+    @Test
+    fun aTriggerWriteThatFailedAsTheLinkDroppedIsReportedBesideTheSearchWhenNoBootloaderAppears() {
+        // Regression: the link drop counted the refusal as the reboot, and the failure reported only the bootloader
+        // search that followed. On BlueZ a good trigger fails the same way, so the radio's state stays unclaimed.
+        val failed =
+            runWithFailingTriggerWrite(IllegalStateException("Operation failed with ATT error: 0x05")) {
+                it.simulateRemoteDisconnect()
+            }
+
+        assertTrue(failed.notInUpdateMode)
+        val failure = failed.failure
+        assertTrue(failure is UpdateFailure.Other && "ATT error: 0x05" in failure.message, "$failure")
+        assertTrue("still in its app" !in failure.message, "$failure")
     }
 }

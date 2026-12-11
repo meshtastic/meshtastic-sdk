@@ -9,16 +9,19 @@ package org.meshtastic.sdk.firmwareupdate.dfu
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.sdk.LogSink
 import org.meshtastic.sdk.firmwareupdate.DfuTransportTimings
 import org.meshtastic.sdk.firmwareupdate.FirmwareUpdateTimings
 import org.meshtastic.sdk.firmwareupdate.link.FakeFirmwareLink
 import org.meshtastic.sdk.firmwareupdate.link.FakeLinkConnection
+import org.meshtastic.sdk.firmwareupdate.link.FakeLinkLossException
 import org.meshtastic.sdk.firmwareupdate.link.FakeLinkPeripheral
 import org.meshtastic.sdk.firmwareupdate.link.FakeLinkService
 import org.meshtastic.sdk.firmwareupdate.link.FakeLinkWrite
@@ -29,13 +32,13 @@ import org.meshtastic.sdk.firmwareupdate.link.LinkPeripheral
 import org.meshtastic.sdk.firmwareupdate.link.LinkService
 import org.meshtastic.sdk.firmwareupdate.link.LinkState
 import org.meshtastic.sdk.firmwareupdate.link.LinkWriteType
-import org.meshtastic.sdk.transport.ble.BleConstants
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -103,6 +106,109 @@ internal class SecureDfuTransportTest {
         assertContentEquals(byteArrayOf(0x01, 0x04), legacyWrites.single().data)
         assertEquals(LinkWriteType.WITH_RESPONSE, legacyWrites.single().writeType)
         assertEquals(1, connection.disconnectCalls)
+    }
+
+    @Test
+    fun `triggerButtonlessDfu counts a trigger write that fails as the link drops as the reboot`() = runTest {
+        // Regression: BlueZ fails the write with ATT 0x0e when the radio resets before its ATT response, and the link
+        // state follows a moment later; the trigger was reported as refused while the radio sat in its bootloader.
+        val link = FakeFirmwareLink()
+        val connection = link.connection.apply { missingServices += SecureDfuUuids.SERVICE }
+        connection.service.writeException = IllegalStateException("Operation failed with ATT error: 0x0e")
+        connection.service.beforeWrite = { _, _ ->
+            backgroundScope.launch {
+                delay(500.milliseconds)
+                connection.simulateRemoteDisconnect()
+            }
+        }
+        val transport =
+            SecureDfuTransport(
+                link,
+                address,
+                kotlinx.coroutines.Dispatchers.Unconfined,
+                LogSink.Silent,
+                FirmwareUpdateTimings(),
+                testScheduler.timeSource,
+            )
+        link.emitDevice(FakeLinkPeripheral(address))
+
+        val result = transport.triggerButtonlessDfu()
+
+        assertTrue(result.isSuccess, "a write the link drop failed is the reboot: ${result.exceptionOrNull()}")
+        assertEquals(1, connection.service.writeAttempts)
+    }
+
+    @Test
+    fun `triggerButtonlessDfu fails when the trigger write fails and the link stays up`() = runTest {
+        val link = FakeFirmwareLink()
+        val connection = link.connection.apply { missingServices += SecureDfuUuids.SERVICE }
+        val refusal = IllegalStateException("Operation failed with ATT error: 0x05")
+        connection.service.writeException = refusal
+        val transport =
+            SecureDfuTransport(
+                link,
+                address,
+                kotlinx.coroutines.Dispatchers.Unconfined,
+                LogSink.Silent,
+                FirmwareUpdateTimings(),
+                testScheduler.timeSource,
+            )
+        link.emitDevice(FakeLinkPeripheral(address))
+
+        val failure = transport.triggerButtonlessDfu().exceptionOrNull()
+
+        assertTrue(failure != null, "a refused write with the link still up is not a reboot")
+        assertEquals(LinkState.Connected, connection.currentState)
+    }
+
+    @Test
+    fun `triggerButtonlessDfu counts a trigger write that fails with a link loss as the reboot`() = runTest {
+        // The platform can report the reset as a link-loss write failure before the link state changes.
+        val link = FakeFirmwareLink()
+        val connection = link.connection.apply { missingServices += SecureDfuUuids.SERVICE }
+        connection.service.writeException = FakeLinkLossException("peripheral gone")
+        val transport =
+            SecureDfuTransport(
+                link,
+                address,
+                kotlinx.coroutines.Dispatchers.Unconfined,
+                LogSink.Silent,
+                FirmwareUpdateTimings(),
+                testScheduler.timeSource,
+            )
+        link.emitDevice(FakeLinkPeripheral(address))
+
+        val result = transport.triggerButtonlessDfu()
+
+        assertTrue(result.isSuccess, "a link-loss write failure is the reboot: ${result.exceptionOrNull()}")
+    }
+
+    @Test
+    fun `triggerButtonlessDfu counts a missing-element failure after the write as the reboot`() = runTest {
+        // Only a lookup before the write means a missing characteristic; after it, the link drop decides.
+        val link = FakeFirmwareLink()
+        val connection = link.connection.apply { missingServices += SecureDfuUuids.SERVICE }
+        connection.service.writeException = NoSuchElementException("peripheral rebooted")
+        connection.service.beforeWrite = { _, _ ->
+            backgroundScope.launch {
+                delay(500.milliseconds)
+                connection.simulateRemoteDisconnect()
+            }
+        }
+        val transport =
+            SecureDfuTransport(
+                link,
+                address,
+                kotlinx.coroutines.Dispatchers.Unconfined,
+                LogSink.Silent,
+                FirmwareUpdateTimings(),
+                testScheduler.timeSource,
+            )
+        link.emitDevice(FakeLinkPeripheral(address))
+
+        val result = transport.triggerButtonlessDfu()
+
+        assertTrue(result.isSuccess, "the link drop marks the reboot: ${result.exceptionOrNull()}")
     }
 
     @Test
@@ -201,11 +307,11 @@ internal class SecureDfuTransportTest {
     fun `triggerButtonlessDfu resolves a raw MAC through the scan where the platform needs a scanned peripheral`() =
         runTest {
             // Regression: connecting by a raw MAC failed instantly on BlueZ, which names a device by its object path.
+            // The scan is unfiltered: after a bonded DFU BlueZ lists the bootloader's services for the app's address,
+            // so a scan filtered on the mesh service misses the radio.
             val link = FakeFirmwareLink().apply {
                 connectsOnlyToScannedPeripherals = true
-                scanHandler = { uuid ->
-                    if (uuid == BleConstants.MESH_SERVICE_UUID) flowOf(FakeLinkPeripheral(bluezPath)) else emptyFlow()
-                }
+                scanHandler = { uuid -> if (uuid == null) flowOf(FakeLinkPeripheral(bluezPath)) else emptyFlow() }
             }
             val transport =
                 SecureDfuTransport(link, appRawMac, kotlinx.coroutines.Dispatchers.Unconfined, LogSink.Silent)
@@ -919,7 +1025,7 @@ internal class SecureDfuTransportTest {
         val autoConnection = AutoRespondingBleConnection(fakeConnection, autoService)
         val autoLink =
             object : FirmwareLink {
-                override fun scan(serviceUuid: Uuid, timeout: Duration) = link.scan(serviceUuid, timeout)
+                override fun scan(serviceUuid: Uuid?, timeout: Duration) = link.scan(serviceUuid, timeout)
 
                 override fun open(scope: CoroutineScope, tag: String): LinkConnection = autoConnection
             }

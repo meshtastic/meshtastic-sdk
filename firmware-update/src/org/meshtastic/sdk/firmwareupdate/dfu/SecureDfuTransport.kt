@@ -16,9 +16,11 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.meshtastic.sdk.LogSink
 import org.meshtastic.sdk.firmwareupdate.FirmwareUpdateTimings
 import org.meshtastic.sdk.firmwareupdate.d
@@ -26,6 +28,7 @@ import org.meshtastic.sdk.firmwareupdate.i
 import org.meshtastic.sdk.firmwareupdate.isAtAny
 import org.meshtastic.sdk.firmwareupdate.link.DEFAULT_LINK_WRITE_LENGTH
 import org.meshtastic.sdk.firmwareupdate.link.FirmwareLink
+import org.meshtastic.sdk.firmwareupdate.link.LinkFailureKind
 import org.meshtastic.sdk.firmwareupdate.link.LinkPeripheral
 import org.meshtastic.sdk.firmwareupdate.link.LinkState
 import org.meshtastic.sdk.firmwareupdate.link.LinkWriteType
@@ -37,7 +40,6 @@ import org.meshtastic.sdk.firmwareupdate.redacted
 import org.meshtastic.sdk.firmwareupdate.scanForBleDevice
 import org.meshtastic.sdk.firmwareupdate.w
 import org.meshtastic.sdk.firmwareupdate.withDisconnectTripwire
-import org.meshtastic.sdk.transport.ble.BleConstants
 import kotlin.time.Duration
 import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
@@ -89,6 +91,13 @@ internal class SecureDfuTransport(
 
     /** Receives binary notifications from the Control Point characteristic. */
     private val notificationChannel = Channel<ByteArray>(Channel.UNLIMITED)
+
+    /**
+     * The trigger write's error when a link drop made it count as the reboot. A refusal can end the same way, so the
+     * caller reports it if no bootloader appears.
+     */
+    var triggerWriteFailure: Throwable? = null
+        private set
 
     // ---------------------------------------------------------------------------
     // Phase 1: Buttonless DFU trigger (normal-mode device)
@@ -172,7 +181,9 @@ internal class SecureDfuTransport(
         if (!link.connectsOnlyToScannedPeripherals || !isColonMac(address)) return null
         val wanted = setOf(normalizeAddress(address))
         log.i(TAG) { "DFU: Scanning for ${address.redacted()} to connect to it" }
-        val found = scanForBleDevice(link, log, "DFU trigger", BleConstants.MESH_SERVICE_UUID, scanTimings) {
+        // Matched by MAC, unfiltered: after a bootloader that took the bond at this address, BlueZ lists the bootloader's
+        // services for it until the next connect, and a scan filtered on the mesh service misses it.
+        val found = scanForBleDevice(link, log, "DFU trigger", serviceUuid = null, timings = scanTimings) {
             it.isAtAny(wanted)
         }
         if (found == null) {
@@ -246,6 +257,7 @@ internal class SecureDfuTransport(
         logLabel: String,
         awaitResponse: (suspend CoroutineScope.(Channel<ByteArray>) -> Unit)?,
     ) {
+        var writeIssued = false
         try {
             withTimeout(profileTimeout) {
                 bleConnection.profile(serviceUuid, timeout = profileTimeout) { service ->
@@ -264,6 +276,7 @@ internal class SecureDfuTransport(
                     delay(dfuTimings.subscriptionSettle)
 
                     log.i(TAG) { "DFU: Writing $logLabel buttonless DFU trigger..." }
+                    writeIssued = true
                     service.writeWithin(dfuTimings.writeTimeout, char, payload, LinkWriteType.WITH_RESPONSE)
 
                     awaitResponse?.invoke(this, channel)
@@ -279,7 +292,22 @@ internal class SecureDfuTransport(
             log.d(TAG) {
                 "DFU: $logLabel buttonless trigger write did not ACK before timeout (expected — device rebooting)"
             }
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            if (e is CancellationException) currentCoroutineContext().ensureActive()
+            // Before the write (a missing characteristic is the caller's cue to try the other trigger) nothing is a
+            // reboot. After it, BlueZ fails the write (ATT 0x0e) when the reset beats the ATT response.
+            if (!writeIssued || !awaitTriggerLinkLoss(e)) throw e
+            triggerWriteFailure = e
+            log.d(TAG, e) { "DFU: $logLabel buttonless trigger write failed as the link dropped (device rebooting)" }
         }
+    }
+
+    /** True when the link is gone, or goes within [SecureDfuTimings.triggerLinkLossWait] of [error]. */
+    private suspend fun awaitTriggerLinkLoss(error: Throwable): Boolean {
+        if (bleConnection.classifyFailure(error) == LinkFailureKind.LinkLost) return true
+        return withTimeoutOrNull(secureTimings.triggerLinkLossWait) {
+            bleConnection.connectionState.first { it is LinkState.Disconnected }
+        } != null
     }
 
     // ---------------------------------------------------------------------------

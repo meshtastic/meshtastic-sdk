@@ -150,7 +150,7 @@ internal suspend fun scanForBleDevice(
     link: FirmwareLink,
     log: LogSink,
     tag: String,
-    serviceUuid: kotlin.uuid.Uuid,
+    serviceUuid: kotlin.uuid.Uuid?,
     timings: BleScanTimings = BleScanTimings(),
     predicate: (LinkPeripheral) -> Boolean,
 ): LinkPeripheral? {

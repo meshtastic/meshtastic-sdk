@@ -305,9 +305,35 @@ internal sealed class DfuException(message: String, cause: Throwable? = null) :
             get() = true
     }
 
-    /** The restart request failed and no bootloader is advertising, so the radio is still in its application. */
-    class NoBootloaderAfterFailedTrigger :
-        DfuException("Restart request failed and no bootloader is advertising; the radio is still in its app") {
+    /**
+     * No bootloader appeared after a trigger whose write failed as the link dropped. The drop counted as the reboot, so
+     * the radio may be in its bootloader or back in its application: [sessionError] is how the search ended, and the
+     * write's error ends the message.
+     */
+    class NoBootloaderAfterTriggerWriteFailed(writeError: Throwable, sessionError: Exception) :
+        DfuException(
+            "${sessionError.message}; the restart request's write had failed as the link dropped: " +
+                writeError.message,
+            sessionError,
+        ) {
+        init {
+            addSuppressed(writeError)
+        }
+
+        override val nothingWritten: Boolean =
+            (sessionError as? FirmwareUpdateException)?.nothingWritten == true
+    }
+
+    /**
+     * The restart request failed and no bootloader is advertising, so the radio is still in its application. [cause] is
+     * the trigger's own failure, and its message ends this one's.
+     */
+    class NoBootloaderAfterFailedTrigger(cause: Throwable? = null) :
+        DfuException(
+            "Restart request failed and no bootloader is advertising; the radio is still in its app" +
+                cause?.message?.let { ": $it" }.orEmpty(),
+            cause,
+        ) {
         override val nothingWritten: Boolean
             get() = true
     }

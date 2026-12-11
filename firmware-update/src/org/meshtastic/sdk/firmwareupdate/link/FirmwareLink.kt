@@ -16,10 +16,10 @@ import kotlin.uuid.Uuid
 /** What a firmware update needs from Bluetooth LE: scanning for a device in update mode and opening links to it. */
 internal interface FirmwareLink {
     /**
-     * Scans for [timeout] for devices advertising [serviceUuid]. A scan the platform refuses to start fails with
-     * [FirmwareScanStartException].
+     * Scans for [timeout] for devices advertising [serviceUuid], or for every device when it is null. A scan the
+     * platform refuses to start fails with [FirmwareScanStartException].
      */
-    fun scan(serviceUuid: Uuid, timeout: Duration): Flow<LinkPeripheral>
+    fun scan(serviceUuid: Uuid?, timeout: Duration): Flow<LinkPeripheral>
 
     /**
      * True where a connect needs the peripheral a scan returned, because the platform cannot open a device from a raw
