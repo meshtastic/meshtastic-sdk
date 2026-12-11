@@ -52,6 +52,10 @@ public final class org/meshtastic/sdk/transport/ble/BleScanner {
 	public final fun scan ()Lkotlinx/coroutines/flow/Flow;
 }
 
+public final class org/meshtastic/sdk/transport/ble/BleScannerFindKt {
+	public static final fun findAddress-exY8QGI (Lorg/meshtastic/sdk/transport/ble/BleScanner;Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class org/meshtastic/sdk/transport/ble/BleTransport : org/meshtastic/sdk/RadioTransport {
 	public fun <init> (Lcom/juul/kable/Peripheral;Ljava/lang/String;Lkotlin/coroutines/CoroutineContext;)V
 	public synthetic fun <init> (Lcom/juul/kable/Peripheral;Ljava/lang/String;Lkotlin/coroutines/CoroutineContext;ILkotlin/jvm/internal/DefaultConstructorMarker;)V

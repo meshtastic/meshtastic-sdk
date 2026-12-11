@@ -83,6 +83,13 @@ internal fun desktopBleAddressMatches(target: String, identifier: String): Boole
 /** How long `BleTransport(address)` scans for a radio it cannot address directly. */
 internal val DESKTOP_SCAN_TIMEOUT: Duration = 15.seconds
 
+/** The first radio in [radios] whose address matches [target] within [timeout], or null when none does. */
+internal suspend fun findAdvertisedRadioOrNull(
+    target: String,
+    radios: Flow<DiscoveredRadio>,
+    timeout: Duration,
+): DiscoveredRadio? = withTimeoutOrNull(timeout) { radios.firstOrNull { desktopBleAddressMatches(target, it.address) } }
+
 /**
  * The first radio in [radios] whose address matches [target], scanning for at most [timeout].
  *
@@ -93,9 +100,7 @@ internal suspend fun findAdvertisedRadio(
     radios: Flow<DiscoveredRadio>,
     timeout: Duration = DESKTOP_SCAN_TIMEOUT,
     os: DesktopBleOs = desktopBleOs(),
-): DiscoveredRadio = withTimeoutOrNull(timeout) {
-    radios.firstOrNull { desktopBleAddressMatches(target, it.address) }
-} ?: throw MeshtasticException.Transport(
+): DiscoveredRadio = findAdvertisedRadioOrNull(target, radios, timeout) ?: throw MeshtasticException.Transport(
     buildString {
         append("No Meshtastic radio advertising as ").append(TransportIdentity.of(TransportSpec.Ble(target)).forLog())
         append(" within ").append(timeout)
