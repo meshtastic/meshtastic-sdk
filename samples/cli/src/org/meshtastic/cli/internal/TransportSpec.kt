@@ -22,8 +22,15 @@ import org.meshtastic.sdk.transport.ble.bleAdvertisementMatches
 import org.meshtastic.sdk.transport.serial.JvmSerialPorts
 import org.meshtastic.sdk.transport.tcp.TcpTransport
 
-/** Result of [openTransport] — the [RadioTransport] plus the resolved display name (e.g., scanned BLE name). */
-internal data class OpenedTransport(val transport: RadioTransport, val displayName: String)
+/**
+ * Result of [openTransport]: the [RadioTransport], the resolved display name (e.g., scanned BLE name), and [again], the
+ * target that reaches this same radio on a later attempt, or null when the original target does.
+ */
+internal data class OpenedTransport(
+    val transport: RadioTransport,
+    val displayName: String,
+    val again: TransportTarget? = null,
+)
 
 /** Sentinel exception: the device was never found, as a BLE scan with no match or a serial port that is absent. */
 internal class NoDeviceException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
@@ -58,6 +65,10 @@ internal suspend fun openTransport(ref: TransportTarget): OpenedTransport = when
         )
         val identifier = ad.identifier.toString()
         val displayName = ad.name ?: ad.peripheralName ?: identifier
-        OpenedTransport(BleTransport(peripheral = Peripheral(ad), address = identifier), displayName)
+        OpenedTransport(
+            BleTransport(peripheral = Peripheral(ad), address = identifier),
+            displayName,
+            again = ref.copy(needle = identifier),
+        )
     }
 }

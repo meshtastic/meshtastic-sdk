@@ -9,6 +9,7 @@ package org.meshtastic.cli.mcp
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -56,6 +57,16 @@ class RadioHolderTest {
     }
 
     @Test
+    fun `a first connect that fails for good is a handshake error`() = runTest {
+        val radio = FakeRadioTransport(identity = identity, autoHandshake = false)
+        val client = client { _, _ -> radio }
+        val error = async { firstSession(client) }
+        client.connection.first { it is ConnectionState.Configuring }
+        radio.simulateError(IOException("unplugged"), recoverable = false)
+        assertContains(assertNotNull(error.await()), "handshake:")
+    }
+
+    @Test
     fun `device tools fail at once unless the radio is connected`() = runTest {
         assertContains(assertFailsWith<ToolFailure> { readyClient(null) }.message.orEmpty(), "call connect first")
 
@@ -69,20 +80,24 @@ class RadioHolderTest {
     }
 
     @Test
-    fun `an mcp session reopens its target and reconnects after the link drops`() = runBlocking {
+    fun `an mcp session reconnects to the radio it found first after the link drops`() = runBlocking {
         val opened = CopyOnWriteArrayList<FakeRadioTransport>()
+        val targets = CopyOnWriteArrayList<TransportTarget>()
+        val found = TransportTarget.Ble("AA:BB:CC:DD:EE:FF")
         val scope = CoroutineScope(Job())
         try {
-            val holder = RadioHolder(scope) {
-                OpenedTransport(FakeRadioTransport(identity = identity, autoHandshake = true).also(opened::add), "fake")
+            val holder = RadioHolder(scope) { target ->
+                targets += target
+                val radio = FakeRadioTransport(identity = identity, autoHandshake = true).also(opened::add)
+                OpenedTransport(radio, "fake", again = found)
             }
-            val live = holder.connect(TransportTarget.Tcp("fake", 1), timeoutMs = 10_000)
+            val live = holder.connect(TransportTarget.Ble(""), timeoutMs = 10_000)
             opened.single().simulateError(IOException("link lost"))
             withTimeout(20_000) {
                 live.client.connection.first { it is ConnectionState.Reconnecting }
                 live.client.connection.first { it == ConnectionState.Connected }
             }
-            assertEquals(2, opened.size)
+            assertEquals(listOf(TransportTarget.Ble(""), found), targets.toList())
         } finally {
             scope.cancel()
         }

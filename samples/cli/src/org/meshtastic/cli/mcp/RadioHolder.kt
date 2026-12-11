@@ -13,13 +13,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.meshtastic.cli.internal.NoDeviceException
@@ -80,11 +80,12 @@ internal class RadioHolder(
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             toolError("transport-open: ${e::class.simpleName}: ${e.message}", e)
         }
-        // A long-lived session reconnects after a drop, reopening the target each time (a BLE needle rescans).
+        // A long-lived session reconnects after a drop, reopening the radio it found first: a BLE needle that
+        // rescans could match a neighbor.
         val client = RadioClient.Builder()
-            .autoReconnect(AutoReconnectConfig())
+            .autoReconnect(AutoReconnectConfig(maxAttempts = RECONNECT_ATTEMPTS))
             .transport(opened.transport.identity) { attempt, _ ->
-                if (attempt == 0) opened.transport else open(ref).transport
+                if (attempt == 0) opened.transport else open(opened.again ?: ref).transport
             }
             .storage(SqlDelightStorageProvider(baseDir = ""))
             .build()
@@ -138,6 +139,9 @@ internal class RadioHolder(
     private companion object {
         const val NANOS_PER_MS = 1_000_000L
         const val OK = "ok"
+
+        // About five minutes of backoff, then the session settles on Failed.
+        const val RECONNECT_ATTEMPTS = 10
     }
 }
 
@@ -145,7 +149,7 @@ internal class RadioHolder(
  * Connects [client]; returns null once it is up, or the error that ended its first session. With reconnect on,
  * `connect()` retries a first failure forever, so the first [ConnectionState.Reconnecting] ends the attempt.
  */
-internal suspend fun firstSession(client: RadioClient): String? = coroutineScope {
+internal suspend fun firstSession(client: RadioClient): String? = supervisorScope {
     var retrying: ConnectionState.Reconnecting? = null
     val connecting = async { client.connect() }
     val watcher = launch {
