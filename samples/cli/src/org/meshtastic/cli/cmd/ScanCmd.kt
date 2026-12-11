@@ -53,12 +53,12 @@ internal class ScanBle : BaseCommand(name = "ble") {
             try {
                 withTimeoutOrNull(seconds * 1_000L) {
                     BleScanner.scan().collect { radio ->
-                        // BlueZ first replays the devices the host knows with no RSSI, present or not; a later
-                        // advert fills in what the replay lacked.
+                        // BlueZ replays the devices the host knows with no RSSI, present or not, and a bonded radio in
+                        // range may never report one; a later advert fills in what an earlier one lacked.
                         val before = seen[radio.address]
                         seen[radio.address] = Advert(
                             radio.address,
-                            before?.name ?: radio.name,
+                            radio.name ?: before?.name,
                             radio.rssi ?: before?.rssi,
                         )
                     }
@@ -80,7 +80,7 @@ internal class ScanBle : BaseCommand(name = "ble") {
                 ad.id.lowercase() in bonded -> "✓ bonded"
                 else -> "✗ not bonded"
             }
-            val signal = ad.rssi?.let { "rssi=${it}dBm" } ?: "not heard"
+            val signal = ad.rssi?.let { "rssi=${it}dBm" } ?: "no rssi"
             out.human("  ${rssiBars(ad.rssi)} ${ad.name ?: "<unnamed>"} [$bondStatus] $signal id=${ad.id}")
             out.emit("scan-hit") {
                 put("transport", "ble")
@@ -96,7 +96,7 @@ internal class ScanBle : BaseCommand(name = "ble") {
         if (exit != 0) exit(exit)
     }
 
-    /** [rssi] is null for a radio the host only remembers: BlueZ lists it with no reading, present or not. */
+    /** [rssi] is null when the scan gave no reading: BlueZ lists radios it remembers without one, present or not. */
     private data class Advert(val id: String, val name: String?, val rssi: Int?)
 
     private fun rssiBars(rssi: Int?): String = when {

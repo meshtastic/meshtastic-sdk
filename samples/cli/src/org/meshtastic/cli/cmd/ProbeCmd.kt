@@ -239,7 +239,8 @@ private suspend fun runBleProbe(
         return Summary("ble ${needle.ifBlank { "<any>" }}", 0, 0, emptyList(), notes = "no match")
     }
     val displayName = match.name ?: match.address
-    out.human("Match: $displayName  rssi=${match.rssi}dBm  id=${match.address}")
+    val signal = match.rssi?.let { "rssi=${it}dBm" } ?: "no rssi"
+    out.human("Match: $displayName  $signal  id=${match.address}")
     return runProbeLoop("ble $displayName", runs, out, INTER_RUN_PAUSE_BLE_MS, skipNodeDb) { BleTransport(match) }
 }
 
