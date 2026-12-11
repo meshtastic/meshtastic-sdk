@@ -5,20 +5,12 @@
  * Licensed under the GPL-3.0-or-later license (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.html)
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-@file:OptIn(kotlin.uuid.ExperimentalUuidApi::class) // Kable Scanner.services still requires it
-
 package org.meshtastic.cli.internal
 
-import com.juul.kable.Peripheral
-import com.juul.kable.Scanner
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 import org.meshtastic.sdk.MeshtasticException
 import org.meshtastic.sdk.RadioTransport
 import org.meshtastic.sdk.TransportTarget
-import org.meshtastic.sdk.transport.ble.BleConstants
 import org.meshtastic.sdk.transport.ble.BleTransport
-import org.meshtastic.sdk.transport.ble.bleAdvertisementMatches
 import org.meshtastic.sdk.transport.serial.JvmSerialPorts
 import org.meshtastic.sdk.transport.tcp.TcpTransport
 
@@ -53,22 +45,13 @@ internal suspend fun openTransport(ref: TransportTarget): OpenedTransport = when
     }
 
     is TransportTarget.Ble -> {
-        val scanner = Scanner {
-            filters { match { services = listOf(BleConstants.MESH_SERVICE_UUID) } }
-        }
-        val ad = withTimeoutOrNull(ref.scanSeconds * 1000L) {
-            scanner.advertisements.first { ad ->
-                bleAdvertisementMatches(ref.needle, ad.name, ad.peripheralName, ad.identifier.toString())
-            }
-        } ?: throw NoDeviceException(
-            "no Meshtastic advertisement matched '${ref.needle}' within ${ref.scanSeconds}s",
+        val radio = findRadio(ref.needle, ref.scanSeconds) ?: throw NoDeviceException(
+            "no Meshtastic radio matched '${ref.needle}' within ${ref.scanSeconds}s",
         )
-        val identifier = ad.identifier.toString()
-        val displayName = ad.name ?: ad.peripheralName ?: identifier
         OpenedTransport(
-            BleTransport(peripheral = Peripheral(ad), address = identifier),
-            displayName,
-            again = ref.copy(needle = identifier),
+            BleTransport(radio),
+            radio.name ?: radio.address,
+            again = ref.copy(needle = radio.address),
         )
     }
 }
