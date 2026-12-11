@@ -53,13 +53,14 @@ internal class ScanBle : BaseCommand(name = "ble") {
             try {
                 withTimeoutOrNull(seconds * 1_000L) {
                     BleScanner.scan().collect { radio ->
-                        // BlueZ first replays the devices the host knows with no RSSI, present or not.
-                        val rssi = radio.rssi ?: return@collect
-                        if (radio.address !in
-                            seen
-                        ) {
-                            seen[radio.address] = Advert(radio.address, radio.name ?: "<unnamed>", rssi)
-                        }
+                        // BlueZ first replays the devices the host knows with no RSSI, present or not; a later
+                        // advert fills in what the replay lacked.
+                        val before = seen[radio.address]
+                        seen[radio.address] = Advert(
+                            radio.address,
+                            before?.name ?: radio.name,
+                            radio.rssi ?: before?.rssi,
+                        )
                     }
                 }
                 null
@@ -73,18 +74,19 @@ internal class ScanBle : BaseCommand(name = "ble") {
             exit(ExitCodes.FAILURE)
         }
         val bonded = BleBonding.addresses()
-        seen.values.sortedByDescending { it.rssi }.forEach { ad ->
+        seen.values.sortedByDescending { it.rssi ?: Int.MIN_VALUE }.forEach { ad ->
             val bondStatus = when {
                 bonded == null -> "? bonding unknown"
                 ad.id.lowercase() in bonded -> "✓ bonded"
                 else -> "✗ not bonded"
             }
-            out.human("  ${rssiBars(ad.rssi)} ${ad.name} [$bondStatus] rssi=${ad.rssi}dBm id=${ad.id}")
+            val signal = ad.rssi?.let { "rssi=${it}dBm" } ?: "not heard"
+            out.human("  ${rssiBars(ad.rssi)} ${ad.name ?: "<unnamed>"} [$bondStatus] $signal id=${ad.id}")
             out.emit("scan-hit") {
                 put("transport", "ble")
-                put("name", ad.name)
+                putAny("name", ad.name)
                 put("identifier", ad.id)
-                put("rssi", ad.rssi)
+                putAny("rssi", ad.rssi)
                 putAny("bonded", bonded?.let { ad.id.lowercase() in it })
             }
         }
@@ -94,9 +96,11 @@ internal class ScanBle : BaseCommand(name = "ble") {
         if (exit != 0) exit(exit)
     }
 
-    private data class Advert(val id: String, val name: String, val rssi: Int)
+    /** [rssi] is null for a radio the host only remembers: BlueZ lists it with no reading, present or not. */
+    private data class Advert(val id: String, val name: String?, val rssi: Int?)
 
-    private fun rssiBars(rssi: Int): String = when {
+    private fun rssiBars(rssi: Int?): String = when {
+        rssi == null -> "·····"
         rssi >= -50 -> "●●●●●"
         rssi >= -60 -> "●●●●○"
         rssi >= -70 -> "●●●○○"

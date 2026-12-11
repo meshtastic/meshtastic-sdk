@@ -15,15 +15,11 @@ import org.meshtastic.sdk.transport.ble.bleAdvertisementMatches
 
 private const val MS_PER_S = 1_000L
 
-/**
- * Whether a scan result is a radio [needle] picks. BlueZ first replays every device the host knows with no RSSI,
- * present or not, so a radio counts only once it is heard.
- */
-internal fun heardMatch(needle: String, name: String?, rssi: Int?, address: String): Boolean =
-    rssi != null && bleAdvertisementMatches(needle, name, peripheralName = null, identifier = address)
-
-/** The first radio [needle] picks within [scanSeconds], or null when none is heard. */
+/** The first radio [needle] picks within [scanSeconds], or null when none matches. */
 internal suspend fun findRadio(needle: String, scanSeconds: Int): DiscoveredRadio? =
     withTimeoutOrNull(scanSeconds * MS_PER_S) {
-        BleScanner.scan().first { heardMatch(needle, it.name, it.rssi, it.address) }
+        // A radio BlueZ only remembers counts too: a bonded radio in range may never report an RSSI.
+        BleScanner.scan().first {
+            bleAdvertisementMatches(needle, it.name, peripheralName = null, identifier = it.address)
+        }
     }

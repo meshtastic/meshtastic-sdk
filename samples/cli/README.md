@@ -31,7 +31,7 @@ Every session-opening subcommand takes one `--transport=<spec>` flag, parsed by 
 
 | Spec | Example | Notes |
 |---|---|---|
-| `ble:NEEDLE` | `ble:1c10` | Substring match against the advertised name, peripheral name or identifier (`bleAdvertisementMatches`). An empty needle takes the first Meshtastic advertisement. The node must be bonded with the OS. |
+| `ble:NEEDLE` | `ble:1c10` | Substring match against the advertised name or identifier (`bleAdvertisementMatches`). An empty needle takes the first Meshtastic radio the scan reports, heard or only remembered by the OS. The node must be bonded with the OS. |
 | `tcp:HOST[:PORT]` | `tcp:meshtastic.local` | Port defaults to `4403`. |
 | `serial:PORT[:BAUD]` | `serial:cu.usbmodem101` | Baud defaults to `115200`. Bare names and `/dev/*` paths both work. |
 
