@@ -94,11 +94,11 @@ class PacketLogTest {
         val backlog = FromRadio.Builder().packet(packet(from = 0x0c)).build().toFrame()
         val opened = mutableListOf<FakeRadioTransport>()
         val scope = CoroutineScope(Job())
+        val holder = RadioHolder(scope) {
+            val radio = FakeRadioTransport(identity = identity, frames = listOf(backlog), autoHandshake = true)
+            OpenedTransport(radio.also(opened::add), "fake")
+        }
         try {
-            val holder = RadioHolder(scope) {
-                val radio = FakeRadioTransport(identity = identity, frames = listOf(backlog), autoHandshake = true)
-                OpenedTransport(radio.also(opened::add), "fake")
-            }
             val live = holder.connect(TransportTarget.Tcp("fake", 1), timeoutMs = 10_000)
             withTimeout(10_000) {
                 while (read(live.packets, "{}").seqs().isEmpty()) delay(10)
@@ -116,6 +116,7 @@ class PacketLogTest {
             assertFalse(holder.disconnect())
             assertEquals(1, opened.size)
         } finally {
+            holder.close()
             scope.cancel()
         }
     }
@@ -125,13 +126,13 @@ class PacketLogTest {
         val identity = TransportIdentity("fake:cursor")
         val backlog = FromRadio.Builder().packet(packet(from = 0x0c)).build().toFrame()
         val scope = CoroutineScope(Job())
+        val holder = RadioHolder(scope) {
+            OpenedTransport(
+                FakeRadioTransport(identity = identity, frames = listOf(backlog), autoHandshake = true),
+                "f",
+            )
+        }
         try {
-            val holder = RadioHolder(scope) {
-                OpenedTransport(
-                    FakeRadioTransport(identity = identity, frames = listOf(backlog), autoHandshake = true),
-                    "f",
-                )
-            }
             val first = holder.connect(TransportTarget.Tcp("fake", 1), timeoutMs = 10_000)
             withTimeout(10_000) {
                 while (read(first.packets, "{}").seqs().isEmpty()) delay(10)
@@ -144,6 +145,7 @@ class PacketLogTest {
             }
             assertEquals(listOf(2L), read(next.packets, """{"since":1}""").seqs())
         } finally {
+            holder.close()
             scope.cancel()
         }
     }
