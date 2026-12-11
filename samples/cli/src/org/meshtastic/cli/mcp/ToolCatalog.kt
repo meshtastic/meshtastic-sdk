@@ -232,7 +232,7 @@ internal val deviceTools: List<ToolDef> = listOf(
                 enum = listOf("config", "full"),
             )
             prop("preserve_favorites", "boolean", "nodedb_reset: keep favorites (default true).")
-            prop("after_s", "integer", "reboot, shutdown: delay in seconds.")
+            prop("after_s", "integer", "reboot, shutdown: delay in seconds (default 5, so the radio acks first).")
             remote()
         },
         RADIO_DESTRUCTIVE,

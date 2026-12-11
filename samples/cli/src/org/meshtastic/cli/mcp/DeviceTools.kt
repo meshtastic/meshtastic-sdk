@@ -103,14 +103,17 @@ internal suspend fun setTime(client: RadioClient, args: Args): JsonObject {
 private fun nodeArg(args: Args, action: String): NodeId =
     args.string("node")?.let { parseNodeId(it) } ?: toolError("node is required for $action")
 
+/** Firmware restarts at once on 0, before its ack reaches the client, so the call would report node-unreachable. */
+private const val RESTART_DELAY_S = 5
+
 /** Each action returns true when it restarts the radio or drops the link. */
 private val ACTIONS: Map<String, suspend (AdminApi, Args, String) -> Boolean> = mapOf(
     "reboot" to { api, args, name ->
-        api.reboot((args.int("after_s") ?: 0).seconds).orFail(name)
+        api.reboot((args.int("after_s") ?: RESTART_DELAY_S).seconds).orFail(name)
         true
     },
     "shutdown" to { api, args, name ->
-        api.shutdown((args.int("after_s") ?: 0).seconds).orFail(name)
+        api.shutdown((args.int("after_s") ?: RESTART_DELAY_S).seconds).orFail(name)
         true
     },
     "factory_reset" to { api, args, name ->
