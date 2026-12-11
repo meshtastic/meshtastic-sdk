@@ -24,6 +24,8 @@ internal data class OpenedTransport(
     val again: TransportTarget? = null,
 )
 
+private val BLE_MAC = Regex("^[0-9A-Fa-f]{2}([:-][0-9A-Fa-f]{2}){5}$")
+
 /** Sentinel exception: the device was never found, as a BLE scan with no match or a serial port that is absent. */
 internal class NoDeviceException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
 
@@ -44,14 +46,19 @@ internal suspend fun openTransport(ref: TransportTarget): OpenedTransport = when
         throw NoDeviceException(e.message ?: "serial port '${ref.port}' not found", e)
     }
 
-    is TransportTarget.Ble -> {
-        val radio = findRadio(ref.needle, ref.scanSeconds) ?: throw NoDeviceException(
-            "no Meshtastic radio matched '${ref.needle}' within ${ref.scanSeconds}s",
-        )
-        OpenedTransport(
-            BleTransport(radio),
-            radio.name ?: radio.address,
-            again = ref.copy(needle = radio.address),
-        )
-    }
+    is TransportTarget.Ble -> openBle(ref)
+}
+
+private suspend fun openBle(ref: TransportTarget.Ble): OpenedTransport {
+    val mac = ref.needle.trim()
+    // A MAC goes to the SDK's address lookup, which also finds a radio whose host-cached services lack the mesh service.
+    if (BLE_MAC.matches(mac)) return OpenedTransport(BleTransport(address = mac), mac)
+    val radio = findRadio(ref.needle, ref.scanSeconds) ?: throw NoDeviceException(
+        "no Meshtastic radio matched '${ref.needle}' within ${ref.scanSeconds}s",
+    )
+    return OpenedTransport(
+        BleTransport(radio),
+        radio.name ?: radio.address,
+        again = ref.copy(needle = radio.address),
+    )
 }
