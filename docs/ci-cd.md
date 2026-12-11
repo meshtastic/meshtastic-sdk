@@ -140,7 +140,7 @@ The org-level [GitHub DCO App](https://github.com/apps/dco) posts a check on eve
 
 ## Renovate
 
-Renovate manages dependency and GitHub Actions updates through the org preset `meshtastic/.github:kmp-library`; the local config is [`../renovate.json`](../renovate.json). Third-party bumps automerge after a soak, gated on the required checks. `org.meshtastic:protobufs` bumps never automerge: review the API diff, since a new `oneof` arm breaks a consumer's exhaustive `when` and is a minor bump per [`versioning.md`](./versioning.md).
+Renovate manages dependency and GitHub Actions updates through the org preset `meshtastic/.github:kmp-library`; the local config is [`../.github/renovate.json`](../.github/renovate.json). Third-party bumps automerge after a soak, gated on the required checks. `org.meshtastic:protobufs` bumps never automerge: review the API diff, since a new `oneof` arm breaks a consumer's exhaustive `when` and is a minor bump per [`versioning.md`](./versioning.md).
 
 ## Roadmap
 

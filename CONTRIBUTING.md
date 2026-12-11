@@ -202,7 +202,7 @@ For a change to wire-level behavior (handshake, framing, ACK semantics, channel 
 
 ## Bumping the proto artifact
 
-Renovate proposes new `org.meshtastic:protobufs` versions (`renovate.json`) and never automerges them. To bump by hand, set `meshtasticProtobufs` in `gradle/libs.versions.toml`, then:
+Renovate proposes new `org.meshtastic:protobufs` versions (`.github/renovate.json`) and never automerges them. To bump by hand, set `meshtasticProtobufs` in `gradle/libs.versions.toml`, then:
 
 ```shell
 ./kotlin build

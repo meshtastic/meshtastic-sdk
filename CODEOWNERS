@@ -14,7 +14,7 @@
 /gradle/                                                @meshtastic/sdk-maintainers @meshtastic/build-infra
 /.github/                                               @meshtastic/sdk-maintainers @meshtastic/build-infra
 /.claude/                                               @meshtastic/sdk-maintainers @meshtastic/build-infra
-/renovate.json                                          @meshtastic/build-infra
+/.github/renovate.json                                  @meshtastic/build-infra
 /project.yaml                                           @meshtastic/sdk-maintainers @meshtastic/build-infra
 /*.module-template.yaml                                 @meshtastic/sdk-maintainers @meshtastic/build-infra
 /kotlin                                                 @meshtastic/sdk-maintainers @meshtastic/build-infra

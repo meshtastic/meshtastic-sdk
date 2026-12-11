@@ -71,7 +71,7 @@ The bump commit must:
 - Name the upstream version, and the commit range if known, in the commit body.
 - If a message gained a `oneof` case, audit `WireCodec` and the engine's `FromRadio` and `MeshPacket` handling for exhaustive `when`s over it.
 
-Renovate opens a PR for each new `org.meshtastic:protobufs` version and never automerges it; a maintainer reviews the API diff and merges. See [`../renovate.json`](../renovate.json).
+Renovate opens a PR for each new `org.meshtastic:protobufs` version and never automerges it; a maintainer reviews the API diff and merges. See [`../.github/renovate.json`](../.github/renovate.json).
 
 ## Release workflow
 
