@@ -66,10 +66,10 @@ jobs:
         run: scripts/set-version.sh "$V"
 
       - name: Release gates
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-release@e5ce25edc9420159673b72b1eb754615dda74501 # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-release@8213335051dd8b8fe6ca86bcf08de139cd37b13f # main
 
       - name: Kotlin Toolchain setup
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@e5ce25edc9420159673b72b1eb754615dda74501 # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@8213335051dd8b8fe6ca86bcf08de139cd37b13f # main
         with:
           save: false
 
