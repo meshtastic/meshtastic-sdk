@@ -14,6 +14,7 @@ import com.github.ajalt.clikt.core.parse
 import com.github.ajalt.clikt.core.subcommands
 import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.option
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -21,6 +22,8 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.meshtastic.cli.cmd.endStream
+import okio.ByteString
+import org.meshtastic.cli.cmd.install
 import org.meshtastic.cli.cmd.withSession
 import org.meshtastic.cli.internal.ExitCodes
 import org.meshtastic.cli.internal.Output
@@ -30,6 +33,12 @@ import org.meshtastic.cli.internal.StreamEnd
 import org.meshtastic.sdk.InMemoryStorageProvider
 import org.meshtastic.sdk.RadioClient
 import org.meshtastic.sdk.TransportIdentity
+import org.meshtastic.sdk.firmwareupdate.FirmwareImage
+import org.meshtastic.sdk.firmwareupdate.FirmwareUpdater
+import org.meshtastic.sdk.firmwareupdate.MeshLink
+import org.meshtastic.sdk.firmwareupdate.RadioClientMeshLink
+import org.meshtastic.sdk.firmwareupdate.UpdateEvent
+import org.meshtastic.sdk.firmwareupdate.UpdateFailure
 import org.meshtastic.sdk.testing.FakeRadioTransport
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
@@ -163,6 +172,18 @@ class CliExitTest {
         }
     }
 
+    private inner class UpdateFails : BaseCommand(name = "update-fails") {
+        override fun run() = runBlocking {
+            val refused = UpdateEvent.Failed(UpdateFailure.DeviceRefused("busy"), nothingWritten = true)
+            val updater = object : FirmwareUpdater {
+                override fun update(image: FirmwareImage, address: String, mesh: MeshLink) =
+                    flowOf(UpdateEvent.EnablingDfu, refused)
+            }
+            val client = (session() as SessionResult.Ready).session.client
+            install(updater, FirmwareImage.Esp32(ByteString.EMPTY), "AA:BB:CC:DD:EE:FF", RadioClientMeshLink(client))
+        }
+    }
+
     private class Dies : BaseCommand(name = "dies") {
         override fun run(): Unit = error("boom")
     }
@@ -194,6 +215,19 @@ class CliExitTest {
         assertEquals(ExitCodes.FAILURE, thrown.statusCode)
         assertEquals(listOf("error", "done"), envelopes.map { it.type() })
         assertEquals("disconnect", envelopes[1].data("reason"))
+    }
+
+    @Test
+    fun `a failed firmware update exits 1 after an error saying whether anything was written`() {
+        val (thrown, envelopes) = capturingEnvelopes {
+            assertFailsWith<ProgramResult> {
+                Root().subcommands(UpdateFails()).parse(arrayOf("--json", "update-fails"))
+            }
+        }
+        assertEquals(ExitCodes.FAILURE, thrown.statusCode)
+        assertEquals(listOf("firmware", "error", "done"), envelopes.map { it.type() })
+        assertEquals("firmware", envelopes[1].data("code"))
+        assertEquals("true", envelopes[1].data("nothingWritten"))
     }
 
     @Test

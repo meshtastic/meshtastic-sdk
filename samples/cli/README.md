@@ -58,6 +58,7 @@ The probe subcommands (`cli probe ble|tcp|serial`) take a positional `<target>` 
 | `probe all [--serial T] [--tcp T] [--ble N] [--runs N]` | Run every supplied transport back to back and aggregate. |
 | `tui --transport=… [-m TEXT]` | Interactive Mosaic dashboard. |
 | `mcp` | Serve MCP over stdio from one long-lived radio session that reconnects after a drop: connect, disconnect, config, admin, send and request tools, and `packets`, which pages through the inbound packets the session received. While it reconnects, device tools fail at once and `connection_state` reports `Reconnecting`. Logs go to stderr. |
+| `firmware update --transport=… --image FILE --address MAC\|IP` | Install an ESP32 `.bin` over Bluetooth or Wi-Fi, or an nRF52 DFU `.zip` over Bluetooth. `--transport` is the radio's current link, which asks it to restart into its loader; `--address` is where the update reaches it. A Nordic bootloader is never upgraded. |
 | `conformance --transport=… [--peer-node=…] [-o transcript.md]` | Pre-release acceptance sweep: seven scenarios (`cs1` to `cs7`), a markdown transcript, and a non-zero exit on any FAIL. See [docs/manual-tests.md](../../docs/manual-tests.md#scripted-via-cli-conformance). |
 
 Durations accept `30s`, `5m`, `500ms` or a bare integer in milliseconds. A node, in `--to` and `--filter from=`, is `!hex`, `0xHEX` or decimal; `--to` also takes `BROADCAST`. `--json` is a root-level flag and switches the output of every subcommand.
@@ -156,6 +157,7 @@ No output carries a field the protos mark sensitive: channel PSKs and URLs, Wi-F
 | `event` | `events`, `events --watch` |
 | `probe-run`, `probe-summary` | `probe …` |
 | `conformance-summary` | `conformance` |
+| `firmware` | `firmware update`, one per step; a failed update's `error` says whether anything was written and whether the radio may still be in its loader |
 | `error` | any failure, paired with a non-zero exit |
 | `done` | always last on stdout for streaming commands |
 

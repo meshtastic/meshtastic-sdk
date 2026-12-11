@@ -29,6 +29,7 @@ import com.github.ajalt.clikt.parameters.options.required
 import com.github.ajalt.clikt.parameters.options.versionOption
 import org.meshtastic.cli.cmd.ConformanceCmd
 import org.meshtastic.cli.cmd.EventsCmd
+import org.meshtastic.cli.cmd.FirmwareCmd
 import org.meshtastic.cli.cmd.HealthCmd
 import org.meshtastic.cli.cmd.InfoCmd
 import org.meshtastic.cli.cmd.McpCmd
@@ -68,6 +69,7 @@ internal class CliRoot : CliktCommand(name = "cli") {
             ProbeCmd(),
             TuiCmd(),
             ConformanceCmd(),
+            FirmwareCmd(),
             McpCmd(),
         )
     }
