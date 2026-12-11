@@ -145,7 +145,12 @@ internal val deviceTools: List<ToolDef> = listOf(
         schema(required = listOf("index")) {
             prop("index", "integer", "0..7; 0 is the primary channel.")
             prop("name", "string", "Channel name.")
-            prop("psk", "string", "Base64 key (0, 1, 16 or 32 bytes), or none, default, random.")
+            prop(
+                "psk",
+                "string",
+                "Base64 key (0, 1, 16 or 32 bytes), or none, default, random. A random key is not returned: " +
+                    "read it with config_get and include_secrets.",
+            )
             prop("role", "string", "Channel role.", enum = Channel.Role.entries.map { it.name })
             prop("uplink_enabled", "boolean", "MQTT uplink.")
             prop("downlink_enabled", "boolean", "MQTT downlink.")
