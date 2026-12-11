@@ -6,7 +6,7 @@ All `sdk-*` artifacts are released together at one version and tested as a set, 
 
 ## Usage
 
-`<version>` is the latest release ([Maven Central](https://central.sonatype.com/artifact/org.meshtastic/sdk-bom)). A release's BOM is uploaded after its modules, so it can reach Central a little later than they do.
+`<version>` is the latest release ([Maven Central](https://central.sonatype.com/artifact/org.meshtastic/sdk-bom)). A release publishes the BOM together with its modules.
 
 ### Gradle Kotlin DSL
 
@@ -61,7 +61,7 @@ dependencies {
 
 ## Pinned artifacts
 
-Each artifact is constrained to the BOM's own version, which `scripts/set-version.sh` writes into [`bom/pom.xml`](./pom.xml), the source. The Kotlin Toolchain has no product type for a BOM, so a release uploads it by hand ([`RELEASING.md`](../RELEASING.md)); a snapshot has none.
+Each artifact is constrained to the BOM's own version, which `scripts/set-version.sh` writes into [`bom/pom.xml`](./pom.xml), the source. The Kotlin Toolchain has no product type for a BOM, so `release.yml` builds its bundle and publishes it with the modules ([`RELEASING.md`](../RELEASING.md)); a snapshot has none.
 
 | Artifact | Module | Purpose |
 |---|---|---|

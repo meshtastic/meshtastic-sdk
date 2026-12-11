@@ -1,6 +1,6 @@
 # Releasing
 
-meshtastic-sdk publishes every `org.meshtastic:sdk-*` module to Maven Central at one version with the Kotlin Toolchain's publishing, from [`.github/workflows/release.yml`](.github/workflows/release.yml). `sdk-bom` is uploaded by hand from a bundle that workflow builds.
+meshtastic-sdk publishes every `org.meshtastic:sdk-*` module to Maven Central at one version with the Kotlin Toolchain's publishing, from [`.github/workflows/release.yml`](.github/workflows/release.yml), and `sdk-bom` with them from a bundle that workflow builds.
 
 ## Version
 
@@ -19,7 +19,6 @@ Three files hold the version: `VERSION`, `settings.publishing.version` in `publi
 3. Commit the conformance transcript, signed off, to `main` through a PR.
 4. Dispatch [`prepare-release.yml`](.github/workflows/prepare-release.yml), optionally with a version. An empty version is inferred from the `changelog.d` fragments and the API dumps. It opens the release PR `chore(release): X.Y.Z`, which runs `scripts/changelog.sh cut X.Y.Z` (folds every `changelog.d/` fragment into `## [Unreleased]`, deletes the files, then moves it under a dated `## [X.Y.Z]` heading) and `scripts/set-version.sh X.Y.Z`. `scripts/changelog.sh preview` shows the result first. The `api/` dumps are already committed with the change that moved them ([`CONTRIBUTING.md`](CONTRIBUTING.md#public-api-changes)).
 5. Merge the release PR. [`release.yml`](.github/workflows/release.yml) runs when `CHANGELOG.md` on `main` gains a version with no tag.
-6. When the workflow ends, download the `sdk-bom-X.Y.Z-central-bundle` workflow artifact and upload it by hand at https://central.sonatype.com/publishing, after the modules are published. The Kotlin Toolchain has no product type for a BOM, so `scripts/bom-bundle.sh` builds the signed bundle from the checked-in `bom/pom.xml`.
 
 `release.yml` also runs on `workflow_dispatch`:
 
@@ -37,8 +36,8 @@ Pushing a `vX.Y.Z` tag runs the same gates. The org forbids deleting tags, so a 
 4. `scripts/changelog.sh notes X.Y.Z` finds a non-empty section. It becomes the GitHub Release body verbatim, under an install snippet, with a `**BREAKING**` line when the section has `### Breaking`.
 5. `./kotlin build` and the JVM tests pass.
 6. The shared `kotlin-toolchain-publish` action from `meshtastic/kmp-toolchain` stages the modules and checks the Maven Central publication; a dry run rehearses the upload against a local stand-in Portal.
-7. The workflow builds the BOM bundle and keeps it as an artifact, and attests every staged artifact.
-8. It uploads each module as its own Central deployment and publishes them all or none. A version already uploaded is skipped, so a re-run is safe.
+7. The workflow builds the BOM bundle with `scripts/bom-bundle.sh` from the checked-in `bom/pom.xml` (the Kotlin Toolchain has no product type for a BOM), keeps it as an artifact, and attests every staged artifact.
+8. It uploads each module and the BOM as their own Central deployments and publishes none unless every one validated; if a publish call fails part way, the error names which went out. A version already uploaded is skipped, apart from a BOM repo1 does not serve yet, so a re-run is safe and finishes a release whose BOM is missing.
 
 It then pushes the `vX.Y.Z` tag and creates or updates the GitHub Release.
 
