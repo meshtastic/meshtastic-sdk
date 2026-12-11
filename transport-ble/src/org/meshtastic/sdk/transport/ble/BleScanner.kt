@@ -70,6 +70,15 @@ public object BleScanner {
 }
 
 /**
+ * Every advertising device, for a lookup that already knows the radio's address. A service filter can miss the radio:
+ * after a DFU bootloader that kept its address, BlueZ lists the bootloader's cached services, without the mesh
+ * service, until the next connection.
+ */
+internal fun scanEveryDevice(): Flow<DiscoveredRadio> = scanOf(platformScanQuota) {
+    Scanner {}.advertisements.map { ad -> ad.toRawAdvertisement() }
+}
+
+/**
  * The scan flow over [advertisements], which runs at collection inside [quota]: a platform scanner
  * that cannot be built fails the flow as [MeshtasticException.Transport] rather than throwing from
  * `scan()`, and a refused scan fails before the scanner is built.
