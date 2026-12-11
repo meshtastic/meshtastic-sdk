@@ -31,7 +31,7 @@ Every session-opening subcommand takes one `--transport=<spec>` flag, parsed by 
 
 | Spec | Example | Notes |
 |---|---|---|
-| `ble:NEEDLE` | `ble:1c10` | Substring match against the advertised name or identifier (`bleAdvertisementMatches`). An empty needle takes the first Meshtastic radio the scan reports, heard or only remembered by the OS. The node must be bonded with the OS. |
+| `ble:NEEDLE` | `ble:1c10` | Substring match against the advertised name or identifier (`bleAdvertisementMatches`). A colon MAC is looked up by address instead (`BleScanner.findAddress`), which also finds a radio whose host still lists a DFU bootloader's services. An empty needle takes the first Meshtastic radio the scan reports, heard or only remembered by the OS. The node must be bonded with the OS. |
 | `tcp:HOST[:PORT]` | `tcp:meshtastic.local` | Port defaults to `4403`. |
 | `serial:PORT[:BAUD]` | `serial:cu.usbmodem101` | Baud defaults to `115200`. Bare names and `/dev/*` paths both work. |
 
@@ -58,7 +58,7 @@ The probe subcommands (`cli probe ble|tcp|serial`) take a positional `<target>` 
 | `probe all [--serial T] [--tcp T] [--ble N] [--runs N]` | Run every supplied transport back to back and aggregate. |
 | `tui --transport=… [-m TEXT]` | Interactive Mosaic dashboard. |
 | `mcp` | Serve MCP over stdio from one long-lived radio session that reconnects after a drop: connect, disconnect, config, admin, send and request tools, and `packets`, which pages through the inbound packets the session received. While it reconnects, device tools fail at once and `connection_state` reports `Reconnecting`. Logs go to stderr. |
-| `firmware update --transport=… --image FILE --address ADDRESS` | Install an ESP32 `.bin` over Bluetooth or Wi-Fi, or an nRF52 DFU `.zip` over Bluetooth. `--transport` is the radio's current link, which asks it to restart into its loader; `--address` is where the update reaches it: a Bluetooth MAC or BlueZ path, a macOS Bluetooth id for an nRF52, or an ESP32's Wi-Fi host. macOS hides the MAC, so an ESP32 updates from a Mac over Wi-Fi only. A Nordic bootloader is never upgraded. |
+| `firmware update --transport=… --image FILE --address ADDRESS` | Install an ESP32 `.bin` over Bluetooth or Wi-Fi, or an nRF52 DFU `.zip` over Bluetooth. `--transport` is the radio's current link, which asks it to restart into its loader; `--address` is where the update reaches it: a Bluetooth MAC or BlueZ path, a macOS Bluetooth id for an nRF52, or an ESP32's Wi-Fi host. macOS hides the MAC, so an ESP32 updates from a Mac over Wi-Fi only. A Nordic bootloader is never upgraded. On Linux, after an nRF52 update to a MAC it connects to the radio once, for up to 120 s, so BlueZ drops the bootloader's services; `--no-reconnect` skips it, and the result never changes the exit code. |
 | `conformance --transport=… [--peer-node=…] [-o transcript.md]` | Pre-release acceptance sweep: seven scenarios (`cs1` to `cs7`), a markdown transcript, and a non-zero exit on any FAIL. See [docs/manual-tests.md](../../docs/manual-tests.md#scripted-via-cli-conformance). |
 
 Durations accept `30s`, `5m`, `500ms` or a bare integer in milliseconds. A node, in `--to` and `--filter from=`, is `!hex`, `0xHEX` or decimal; `--to` also takes `BROADCAST`. `--json` is a root-level flag and switches the output of every subcommand.
@@ -157,7 +157,7 @@ No output carries a field the protos mark sensitive: channel PSKs and URLs, Wi-F
 | `event` | `events`, `events --watch` |
 | `probe-run`, `probe-summary` | `probe …` |
 | `conformance-summary` | `conformance` |
-| `firmware` | `firmware update`, one per step: `event` names the library's `UpdateEvent` (`Connecting`, `Streaming`, `Progress`, ...) and carries its fields. A failed update's `error` names its kind in `failure` and says whether anything was written and whether the radio may still be in its loader |
+| `firmware` | `firmware update`, one per step: `event` names the library's `UpdateEvent` (`Connecting`, `Streaming`, `Progress`, ...) and carries its fields; after the update, `Reconnected` or `ReconnectTimedOut` with `seconds`. A failed update's `error` names its kind in `failure` and says whether anything was written and whether the radio may still be in its loader |
 | `error` | any failure, paired with a non-zero exit |
 | `done` | always last on stdout for streaming commands |
 

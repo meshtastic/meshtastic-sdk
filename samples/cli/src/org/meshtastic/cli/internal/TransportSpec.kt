@@ -10,9 +10,12 @@ package org.meshtastic.cli.internal
 import org.meshtastic.sdk.MeshtasticException
 import org.meshtastic.sdk.RadioTransport
 import org.meshtastic.sdk.TransportTarget
+import org.meshtastic.sdk.transport.ble.BleScanner
 import org.meshtastic.sdk.transport.ble.BleTransport
+import org.meshtastic.sdk.transport.ble.findAddress
 import org.meshtastic.sdk.transport.serial.JvmSerialPorts
 import org.meshtastic.sdk.transport.tcp.TcpTransport
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Result of [openTransport]: the [RadioTransport], the resolved display name (e.g., scanned BLE name), and [again], the
@@ -56,8 +59,11 @@ private suspend fun openBle(ref: TransportTarget.Ble): OpenedTransport {
     val address = ref.needle.trim()
     // An address goes to the SDK's address lookup, not the name scan, which is filtered on the mesh service and misses a
     // radio whose host-cached services are a DFU bootloader's. A BlueZ identifier, the reconnect target, needs no scan.
-    if (BLE_MAC.matches(address) || address.startsWith(BLUEZ_IDENTIFIER_PREFIX)) {
-        return OpenedTransport(BleTransport(address = address), address)
+    if (address.startsWith(BLUEZ_IDENTIFIER_PREFIX)) return OpenedTransport(BleTransport(address = address), address)
+    if (BLE_MAC.matches(address)) {
+        val radio = BleScanner.findAddress(address, ref.scanSeconds.seconds)
+            ?: throw NoDeviceException("no radio advertising at $address within ${ref.scanSeconds}s")
+        return OpenedTransport(BleTransport(radio), radio.name ?: address, again = ref.copy(needle = radio.address))
     }
     val radio = findRadio(ref.needle, ref.scanSeconds) ?: throw NoDeviceException(
         "no Meshtastic radio matched '${ref.needle}' within ${ref.scanSeconds}s",

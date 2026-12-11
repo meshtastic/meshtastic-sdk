@@ -18,6 +18,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
@@ -72,6 +73,18 @@ class DesktopBleAddressTest {
         val other = radio(LINUX_ID.replace("E5_6E", "00_01"))
         val wanted = radio(LINUX_ID)
         assertEquals(wanted, findAdvertisedRadio(MAC, flowOf(other, wanted)))
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun theLookupBehindFindAddressReturnsNullWhenNothingMatchesInTime() = runTest {
+        // BleScanner.findAddress promises null, not an exception, so a caller can report "not found" itself.
+        val scan = flow {
+            emit(radio(LINUX_ID.replace("E5_6E", "00_01")))
+            awaitCancellation()
+        }
+        assertNull(findAdvertisedRadioOrNull(MAC, scan, timeout = 3.seconds))
+        assertEquals(3.seconds.inWholeMilliseconds, currentTime)
     }
 
     @Test

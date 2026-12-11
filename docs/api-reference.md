@@ -458,6 +458,7 @@ public sealed interface TransportTarget {
 | Helper | Module | Does |
 |---|---|---|
 | `BleScanner.scan(): Flow<DiscoveredRadio>` | `transport-ble` | Scans for the Meshtastic service UUID. The host holds the Bluetooth permissions. Counts against `BleScanQuota`. |
+| `BleScanner.findAddress(address, timeout): DiscoveredRadio?` | `transport-ble` (JVM) | The device advertising at a MAC or a saved `DiscoveredRadio.address`, from an unfiltered scan, or null. Finds a radio BlueZ still lists with a DFU bootloader's services; a hit can be that bootloader. |
 | `BleScanQuota.withScan(scan)`, `BleScanQuota.retryAfter()` | `transport-ble` | Android's silent scan quota (5 stopped scans in 30 s), shared by the SDK's scans and any the host wraps. A scan Android would silence fails with `BleScanQuotaExceededException(retryAfter)` before it starts. Always admits off Android. |
 | `bleAdvertisementMatches(needle, name, peripheralName, identifier)` | `transport-ble` | Case-insensitive substring match; a MAC needle also matches a BlueZ object path such as `/org/bluez/hci0/dev_34_B7_DA_62_18_C5`. An empty needle matches everything. |
 | `bondedBleDevices(context): List<BondedBleDevice>` | `transport-ble`, Android | The host's bonded devices, without scanning; every bonded device, not only radios. Needs `BLUETOOTH_CONNECT` on API 31+. |
