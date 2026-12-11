@@ -24,7 +24,10 @@ internal data class OpenedTransport(
     val again: TransportTarget? = null,
 )
 
-private val BLE_MAC = Regex("^[0-9A-Fa-f]{2}([:-][0-9A-Fa-f]{2}){5}$")
+private val BLE_MAC = Regex("^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$")
+
+/** The start of the Kable identifier BlueZ gives a device, the address a Linux scan reports. */
+private const val BLUEZ_IDENTIFIER_PREFIX = "{\"object_path\":"
 
 /** Sentinel exception: the device was never found, as a BLE scan with no match or a serial port that is absent. */
 internal class NoDeviceException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
@@ -50,9 +53,12 @@ internal suspend fun openTransport(ref: TransportTarget): OpenedTransport = when
 }
 
 private suspend fun openBle(ref: TransportTarget.Ble): OpenedTransport {
-    val mac = ref.needle.trim()
-    // A MAC goes to the SDK's address lookup, which also finds a radio whose host-cached services lack the mesh service.
-    if (BLE_MAC.matches(mac)) return OpenedTransport(BleTransport(address = mac), mac)
+    val address = ref.needle.trim()
+    // An address goes to the SDK's address lookup, not the name scan, which is filtered on the mesh service and misses a
+    // radio whose host-cached services are a DFU bootloader's. A BlueZ identifier, the reconnect target, needs no scan.
+    if (BLE_MAC.matches(address) || address.startsWith(BLUEZ_IDENTIFIER_PREFIX)) {
+        return OpenedTransport(BleTransport(address = address), address)
+    }
     val radio = findRadio(ref.needle, ref.scanSeconds) ?: throw NoDeviceException(
         "no Meshtastic radio matched '${ref.needle}' within ${ref.scanSeconds}s",
     )
