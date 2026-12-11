@@ -69,7 +69,10 @@ class PacketLogTest {
         assertEquals(0, rest.long("dropped"))
 
         assertEquals(2, read(log, """{"since":-5}""").long("dropped"))
-        assertEquals(5, read(log, """{"since":99}""").long("next_since"))
+        val stale = read(log, """{"since":99}""")
+        assertEquals(listOf(3L, 4L, 5L), stale.seqs())
+        assertEquals(5, stale.long("next_since"))
+        assertEquals(2, stale.long("dropped"))
     }
 
     @Test

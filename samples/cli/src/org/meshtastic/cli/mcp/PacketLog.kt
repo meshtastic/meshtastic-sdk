@@ -44,16 +44,17 @@ internal class PacketLog(private val capacity: Int = CAPACITY, after: Long = 0) 
     /** Up to [limit] packets after [since] that pass [filter], oldest first. */
     @Synchronized
     fun read(since: Long, limit: Int, filter: (MeshPacket) -> Boolean): Page {
+        // A cursor past the newest packet comes from an earlier `cli mcp` process; everything held here is new to it.
+        val from = if (since > latest) 0L else since
         val oldest = entries.firstOrNull()?.seq ?: (latest + 1)
-        val dropped = (oldest - 1 - since).coerceAtLeast(0)
+        val dropped = (oldest - 1 - from).coerceAtLeast(0)
         val page = mutableListOf<Entry>()
         for (entry in entries) {
-            if (entry.seq <= since || !filter(entry.packet)) continue
+            if (entry.seq <= from || !filter(entry.packet)) continue
             page += entry
             if (page.size == limit) return Page(page, entry.seq, dropped)
         }
-        // Everything up to the newest packet was read or filtered out, so the next read starts after it. A cursor past
-        // it, from an earlier `cli mcp` process, comes back to it.
+        // Everything up to the newest packet was read or filtered out, so the next read starts after it.
         return Page(page, latest, dropped)
     }
 
