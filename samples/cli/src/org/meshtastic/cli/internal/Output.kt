@@ -164,8 +164,8 @@ private fun jsonString(s: String): String {
 }
 
 /**
- * [envelope] with U+2028 and U+2029 escaped. JSON allows them raw inside a string, but a reader that splits lines the
- * Unicode way (Python's `splitlines`) would cut the envelope in two.
+ * [envelope] with U+0085, U+2028 and U+2029 escaped. JSON allows them raw inside a string, but a reader that splits
+ * lines the Unicode way (Python's `splitlines`) would cut the envelope in two.
  */
 private fun oneLine(envelope: CharSequence): String =
-    envelope.toString().replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+    envelope.toString().replace("\u0085", "\\u0085").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
