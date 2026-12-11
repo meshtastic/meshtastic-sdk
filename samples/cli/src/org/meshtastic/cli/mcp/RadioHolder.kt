@@ -10,6 +10,7 @@ package org.meshtastic.cli.mcp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -60,6 +61,7 @@ internal class RadioHolder(
     private val open: suspend (TransportTarget) -> OpenedTransport = ::openTransport,
 ) {
     private val current = MutableStateFlow<LiveRadio?>(null)
+    private var lastSeq = 0L
     private val commands = Channel<suspend () -> Unit>(Channel.UNLIMITED)
 
     init {
@@ -90,8 +92,8 @@ internal class RadioHolder(
             .storage(SqlDelightStorageProvider(baseDir = ""))
             .build()
         // Subscribed before connect: packets that arrive during the handshake are emitted once, at Connected.
-        val packets = PacketLog()
-        val following = scope.launch { client.packets.collect(packets::add) }
+        val packets = PacketLog(after = lastSeq)
+        val following = scope.launch(start = CoroutineStart.UNDISPATCHED) { client.packets.collect(packets::add) }
         val outcome = try {
             withTimeoutOrNull(timeoutMs) { firstSession(client) ?: OK } ?: "timeout: no handshake in ${timeoutMs}ms"
         } catch (e: CancellationException) {
@@ -132,6 +134,7 @@ internal class RadioHolder(
     private suspend fun drop(): Boolean {
         val old = current.value ?: return false
         current.value = null
+        lastSeq = old.packets.newest
         old.following?.cancel()
         val _ = runCatching { old.client.disconnect() }
         return true

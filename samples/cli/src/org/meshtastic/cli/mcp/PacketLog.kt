@@ -17,15 +17,22 @@ import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
 import org.meshtastic.sdk.NodeId
 
-/** A session's inbound packets, newest last, numbered from 1 so a reader can page with `since`. */
-internal class PacketLog(private val capacity: Int = CAPACITY) {
+/**
+ * A session's inbound packets, newest last, numbered on from [after] so a reader can page with `since`. Numbering
+ * carries across sessions, so a cursor from an earlier one still reads this one's packets.
+ */
+internal class PacketLog(private val capacity: Int = CAPACITY, after: Long = 0) {
     class Entry(val seq: Long, val packet: MeshPacket)
 
     /** [dropped] counts the packets after the read's `since` that the log no longer holds, before filtering. */
     class Page(val entries: List<Entry>, val nextSince: Long, val dropped: Long)
 
     private val entries = ArrayDeque<Entry>()
-    private var latest = 0L
+    private var latest = after
+
+    /** The number of the newest packet, or [after] when there is none. */
+    val newest: Long
+        @Synchronized get() = latest
 
     @Synchronized
     fun add(packet: MeshPacket) {
@@ -58,7 +65,7 @@ private const val DEFAULT_LIMIT = 50
 
 /** The `packets` tool: one page of [log], filtered by the call's `portnum` and `from`. */
 internal fun readPackets(log: PacketLog, args: Args): JsonObject {
-    val since = args.long("since") ?: 0L
+    val since = (args.long("since") ?: 0L).coerceAtLeast(0)
     val limit = (args.int("limit") ?: DEFAULT_LIMIT).coerceIn(1, PacketLog.CAPACITY)
     val port = args.string("portnum")?.let { name ->
         PortNum.entries.firstOrNull { it.name == name } ?: toolError("unknown portnum '$name'")

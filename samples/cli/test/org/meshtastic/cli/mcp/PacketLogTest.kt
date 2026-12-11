@@ -67,6 +67,8 @@ class PacketLogTest {
         assertEquals(listOf(5L), rest.seqs())
         assertEquals(5, rest.long("next_since"))
         assertEquals(0, rest.long("dropped"))
+
+        assertEquals(2, read(log, """{"since":-5}""").long("dropped"))
     }
 
     @Test
@@ -113,6 +115,34 @@ class PacketLogTest {
             )
             assertFalse(holder.disconnect())
             assertEquals(1, opened.size)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `a cursor from an earlier session reads the next session's packets`() = runBlocking {
+        val identity = TransportIdentity("fake:cursor")
+        val backlog = FromRadio.Builder().packet(packet(from = 0x0c)).build().toFrame()
+        val scope = CoroutineScope(Job())
+        try {
+            val holder = RadioHolder(scope) {
+                OpenedTransport(
+                    FakeRadioTransport(identity = identity, frames = listOf(backlog), autoHandshake = true),
+                    "f",
+                )
+            }
+            val first = holder.connect(TransportTarget.Tcp("fake", 1), timeoutMs = 10_000)
+            withTimeout(10_000) {
+                while (read(first.packets, "{}").seqs().isEmpty()) delay(10)
+            }
+            holder.disconnect()
+
+            val next = holder.connect(TransportTarget.Tcp("fake", 1), timeoutMs = 10_000)
+            withTimeout(10_000) {
+                while (read(next.packets, """{"since":1}""").seqs().isEmpty()) delay(10)
+            }
+            assertEquals(listOf(2L), read(next.packets, """{"since":1}""").seqs())
         } finally {
             scope.cancel()
         }
