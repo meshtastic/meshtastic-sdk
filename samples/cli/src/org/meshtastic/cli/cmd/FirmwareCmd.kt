@@ -60,8 +60,9 @@ internal class FirmwareUpdateCmd : BaseCommand(name = "update") {
         .required()
     private val address by option(
         "--address",
-        help = "The radio's Bluetooth MAC (AA:BB:CC:DD:EE:FF), or for an ESP32 its IP address for Wi-Fi OTA.",
-        metavar = "MAC|IP",
+        help = "Where the update reaches the radio: its Bluetooth MAC or the BlueZ path `scan ble` prints, a macOS " +
+            "Bluetooth id for an nRF52, or an ESP32's Wi-Fi host.",
+        metavar = "ADDRESS",
     ).required()
 
     override fun help(context: Context) =
@@ -76,11 +77,15 @@ internal class FirmwareUpdateCmd : BaseCommand(name = "update") {
         } catch (e: ZipException) {
             badImage(e)
         }
-        val target = firmwareAddress(address, esp32 = firmware is FirmwareImage.Esp32) ?: throw UsageError(
-            if (firmware is FirmwareImage.Esp32) {
-                "--address must be a Bluetooth MAC like AA:BB:CC:DD:EE:FF or an IP address, not '$address'"
-            } else {
-                "--address must be a Bluetooth MAC like AA:BB:CC:DD:EE:FF for an nRF52, not '$address'"
+        val esp32 = firmware is FirmwareImage.Esp32
+        val target = firmwareAddress(address, esp32) ?: throw UsageError(
+            when {
+                esp32 && APPLE_ID.matches(address) ->
+                    "an ESP32 updates over Bluetooth only by its MAC, which macOS hides: pass its Wi-Fi host"
+
+                esp32 -> "--address must be a Bluetooth MAC, a BlueZ path or a Wi-Fi host, not '$address'"
+
+                else -> "--address must be a Bluetooth MAC, a BlueZ path or a macOS Bluetooth id, not '$address'"
             },
         )
         withSession(tx, "firmware") { session ->
@@ -98,23 +103,31 @@ internal class FirmwareUpdateCmd : BaseCommand(name = "update") {
 }
 
 private val COLON_MAC = Regex("[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}")
-private val IPV4 = Regex("""((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)""")
+private val BLUEZ_DEVICE = Regex(""".*/dev_([0-9A-Fa-f]{2}(_[0-9A-Fa-f]{2}){5})""")
+private val APPLE_ID = Regex("[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}")
+private val HOST_NAME = Regex("""[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*""")
 
 /**
- * [raw] as the updater's address, or null. The updater takes a colon MAC for Bluetooth and reads anything else as
- * an ESP32's Wi-Fi host, so a CoreBluetooth UUID or a BlueZ object path is refused here instead.
+ * [raw] as the updater's address, or null when the update cannot reach the radio there. A BlueZ path becomes its MAC,
+ * which the ESP32 updater needs to choose Bluetooth over Wi-Fi. A macOS id finds an nRF52's bootloader by its name
+ * but cannot reach an ESP32. Anything else is an ESP32's Wi-Fi host.
  */
-internal fun firmwareAddress(raw: String, esp32: Boolean): String? = when {
-    COLON_MAC.matches(raw) -> raw.uppercase()
+internal fun firmwareAddress(raw: String, esp32: Boolean): String? {
+    val mac = BLUEZ_DEVICE.matchEntire(raw)?.groupValues?.get(1)?.replace('_', ':') ?: raw
+    return when {
+        COLON_MAC.matches(mac) -> mac.uppercase()
 
-    !esp32 -> null
+        APPLE_ID.matches(raw) -> raw.takeUnless { esp32 }
 
-    IPV4.matches(raw) -> raw
+        !esp32 -> null
 
-    // A literal with a colon is parsed, never looked up.
-    raw.contains(':') && runCatching { InetAddress.getByName(raw) is Inet6Address }.getOrDefault(false) -> raw
+        HOST_NAME.matches(raw) -> raw
 
-    else -> null
+        // A literal with a colon is parsed, never looked up.
+        raw.contains(':') && runCatching { InetAddress.getByName(raw) is Inet6Address }.getOrDefault(false) -> raw
+
+        else -> null
+    }
 }
 
 /**
