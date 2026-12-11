@@ -132,7 +132,7 @@ The org-level [GitHub DCO App](https://github.com/apps/dco) posts a check on eve
 
 ## Release publishing
 
-`release.yml` runs when `CHANGELOG.md` on `main` gains a version with no tag, on a pushed `v*` tag, or on `workflow_dispatch` with `version`, `dry_run` or `force_upload`. It requires green CI on the commit, builds and tests on macOS, stages and checks the Maven Central publication, uploads every module and the BOM and publishes them all or none, then pushes the tag and creates the GitHub Release. [`RELEASING.md`](../RELEASING.md) has the full sequence and the secrets.
+`release.yml` runs when `CHANGELOG.md` on `main` gains a version with no tag, on a pushed `v*` tag, or on `workflow_dispatch` with `version`, `dry_run` or `force_upload`. It requires green CI on the commit, builds and tests on macOS, stages and checks the Maven Central publication, uploads every module and the BOM and publishes them once every one validated, then pushes the tag and creates the GitHub Release. [`RELEASING.md`](../RELEASING.md) has the full sequence and the secrets.
 
 ## Changelog fragments
 

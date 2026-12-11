@@ -37,7 +37,7 @@ Pushing a `vX.Y.Z` tag runs the same gates. The org forbids deleting tags, so a 
 5. `./kotlin build` and the JVM tests pass.
 6. The shared `kotlin-toolchain-publish` action from `meshtastic/kmp-toolchain` stages the modules and checks the Maven Central publication; a dry run rehearses the upload against a local stand-in Portal.
 7. The workflow builds the BOM bundle with `scripts/bom-bundle.sh` from the checked-in `bom/pom.xml` (the Kotlin Toolchain has no product type for a BOM), keeps it as an artifact, and attests every staged artifact.
-8. It uploads each module and the BOM as their own Central deployments and publishes them all or none. A version already uploaded is skipped, apart from a BOM repo1 does not serve yet, so a re-run is safe and finishes a release whose BOM is missing.
+8. It uploads each module and the BOM as their own Central deployments and publishes none unless every one validated; if a publish call fails part way, the error names which went out. A version already uploaded is skipped, apart from a BOM repo1 does not serve yet, so a re-run is safe and finishes a release whose BOM is missing.
 
 It then pushes the `vX.Y.Z` tag and creates or updates the GitHub Release.
 
