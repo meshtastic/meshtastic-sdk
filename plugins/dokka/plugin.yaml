@@ -11,12 +11,12 @@ tasks:
       moduleDirPath: ${module.rootDir}
       classpath: ${module.runtimeClasspath}
       cliClasspath:
-        - org.jetbrains.dokka:dokka-cli:2.3.0
+        - org.jetbrains.dokka:dokka-cli:2.3.1
       pluginsClasspath:
-        - org.jetbrains.dokka:dokka-base:2.3.0
-        - org.jetbrains.dokka:analysis-kotlin-symbols:2.3.0
-        - org.jetbrains.dokka:analysis-markdown:2.3.0
-        - org.jetbrains.dokka:templating-plugin:2.3.0
+        - org.jetbrains.dokka:dokka-base:2.3.1
+        - org.jetbrains.dokka:analysis-kotlin-symbols:2.3.1
+        - org.jetbrains.dokka:analysis-markdown:2.3.1
+        - org.jetbrains.dokka:templating-plugin:2.3.1
       outDirPath: ${project.rootDir}/build/dokka/${module.name}
       configDir: ${taskOutputDir}
 
