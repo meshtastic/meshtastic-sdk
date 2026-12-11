@@ -46,7 +46,7 @@ import org.meshtastic.sdk.SendOutcome
  * On connect-failure emits error/done envelopes and exits with the matching code.
  * On block-failure emits an error in the [context] namespace and exits [ExitCodes.FAILURE].
  */
-private suspend inline fun BaseCommand.withSession(
+internal suspend inline fun BaseCommand.withSession(
     tx: TransportOptions,
     context: String,
     block: (SessionHandle) -> Unit,

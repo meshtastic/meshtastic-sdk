@@ -8,6 +8,7 @@ dependencies:
   - //transport-tcp
   - //transport-ble
   - //transport-serial
+  - //firmware-update
   - //storage-sqldelight
   - $libs.sqldelightSqliteDriver
   - $libs.mosaicRuntime
