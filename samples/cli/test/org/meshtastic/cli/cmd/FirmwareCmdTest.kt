@@ -19,6 +19,10 @@ class FirmwareCmdTest {
         assertEquals(mac, firmwareAddress("aa:bb:cc:dd:ee:ff", esp32 = false))
         // An ESP32 is updated over Bluetooth only when the updater is given a colon MAC.
         assertEquals(mac, firmwareAddress("/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF", esp32 = true))
+        // Kable's identifier on Linux, as `scan ble` prints it.
+        assertEquals(mac, firmwareAddress("""{"object_path":"/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF"}""", esp32 = true))
+        assertNull(firmwareAddress("AA-BB-CC-DD-EE-FF", esp32 = true))
+        assertNull(firmwareAddress("aabbccddeeff", esp32 = true))
         assertEquals(macId, firmwareAddress(macId, esp32 = false))
         assertNull(firmwareAddress(macId, esp32 = true))
         assertEquals("192.168.1.82", firmwareAddress("192.168.1.82", esp32 = true))

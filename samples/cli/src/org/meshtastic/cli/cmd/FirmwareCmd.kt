@@ -24,6 +24,7 @@ import okio.ByteString.Companion.toByteString
 import org.meshtastic.cli.BaseCommand
 import org.meshtastic.cli.TransportOptions
 import org.meshtastic.cli.internal.ExitCodes
+import org.meshtastic.cli.internal.JsonObjectBuilder
 import org.meshtastic.sdk.firmwareupdate.FirmwareImage
 import org.meshtastic.sdk.firmwareupdate.FirmwareImageException
 import org.meshtastic.sdk.firmwareupdate.FirmwareUpdater
@@ -103,23 +104,27 @@ internal class FirmwareUpdateCmd : BaseCommand(name = "update") {
 }
 
 private val COLON_MAC = Regex("[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}")
-private val BLUEZ_DEVICE = Regex(""".*/dev_([0-9A-Fa-f]{2}(_[0-9A-Fa-f]{2}){5})""")
+private val BLUEZ_DEVICE = Regex("""/dev_([0-9A-Fa-f]{2}(_[0-9A-Fa-f]{2}){5})""")
+private val OTHER_MAC = Regex("[0-9A-Fa-f]{2}([-_]?[0-9A-Fa-f]{2}){5}")
 private val APPLE_ID = Regex("[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}")
 private val HOST_NAME = Regex("""[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*""")
 
 /**
  * [raw] as the updater's address, or null when the update cannot reach the radio there. A BlueZ path becomes its MAC,
- * which the ESP32 updater needs to choose Bluetooth over Wi-Fi. A macOS id finds an nRF52's bootloader by its name
- * but cannot reach an ESP32. Anything else is an ESP32's Wi-Fi host.
+ * which the ESP32 updater needs to choose Bluetooth over Wi-Fi; `scan ble` prints it wrapped, as Kable does. A macOS
+ * id finds an nRF52's bootloader by its name but cannot reach an ESP32. A host name is an ESP32's Wi-Fi host, unless
+ * it is a MAC in another spelling, which the ESP32 would restart into its loader for and never be reached at.
  */
 internal fun firmwareAddress(raw: String, esp32: Boolean): String? {
-    val mac = BLUEZ_DEVICE.matchEntire(raw)?.groupValues?.get(1)?.replace('_', ':') ?: raw
+    val mac = BLUEZ_DEVICE.find(raw)?.groupValues?.get(1)?.replace('_', ':') ?: raw
     return when {
         COLON_MAC.matches(mac) -> mac.uppercase()
 
         APPLE_ID.matches(raw) -> raw.takeUnless { esp32 }
 
         !esp32 -> null
+
+        OTHER_MAC.matches(raw) -> null
 
         HOST_NAME.matches(raw) -> raw
 
@@ -175,7 +180,23 @@ internal suspend fun BaseCommand.install(
 
             else -> {
                 out.human("• $event")
-                out.emit("firmware") { put("event", event.toString()) }
+                out.emit("firmware") {
+                    put("event", event::class.simpleName ?: "?")
+                    when (event) {
+                        is UpdateEvent.Connecting -> attempts(event.attempt, event.attempts)
+
+                        is UpdateEvent.RetryScheduled -> attempts(event.attempt, event.attempts)
+
+                        is UpdateEvent.Streaming -> {
+                            put("image", event.image.name)
+                            put("lowSpeed", event.lowSpeed)
+                        }
+
+                        is UpdateEvent.Completed -> put("lowSpeed", event.lowSpeed)
+
+                        else -> Unit
+                    }
+                }
             }
         }
     }
@@ -186,6 +207,7 @@ internal suspend fun BaseCommand.install(
             out.error(
                 "firmware",
                 last.failure.toString(),
+                "failure" to (last.failure::class.simpleName ?: "?"),
                 "nothingWritten" to last.nothingWritten,
                 "writeStarted" to last.writeStarted,
                 "firmwareReinstalled" to last.firmwareReinstalled,
@@ -221,4 +243,9 @@ private object CliKableLinkSetup : KableLinkSetup {
     override fun scanStartCause(reason: ScanStartReason, cause: Throwable, retryAfterMillis: Long?): Throwable = cause
 
     override fun bluetoothUnsupported(error: IllegalStateException): Throwable? = null
+}
+
+private fun JsonObjectBuilder.attempts(attempt: Int, attempts: Int) {
+    put("attempt", attempt)
+    put("attempts", attempts)
 }

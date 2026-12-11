@@ -177,7 +177,7 @@ class CliExitTest {
             val refused = UpdateEvent.Failed(UpdateFailure.DeviceRefused("busy"), nothingWritten = true)
             val updater = object : FirmwareUpdater {
                 override fun update(image: FirmwareImage, address: String, mesh: MeshLink) =
-                    flowOf(UpdateEvent.EnablingDfu, refused)
+                    flowOf(UpdateEvent.Connecting(attempt = 1, attempts = 3), refused)
             }
             val client = (session() as SessionResult.Ready).session.client
             install(updater, FirmwareImage.Esp32(ByteString.EMPTY), "AA:BB:CC:DD:EE:FF", RadioClientMeshLink(client))
@@ -228,6 +228,9 @@ class CliExitTest {
         assertEquals(listOf("firmware", "error", "done"), envelopes.map { it.type() })
         assertEquals("firmware", envelopes[1].data("code"))
         assertEquals("true", envelopes[1].data("nothingWritten"))
+        assertEquals("Connecting", envelopes[0].data("event"))
+        assertEquals("1", envelopes[0].data("attempt"))
+        assertEquals("DeviceRefused", envelopes[1].data("failure"))
     }
 
     @Test
