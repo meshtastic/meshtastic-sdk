@@ -21,8 +21,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.meshtastic.cli.cmd.endStream
 import okio.ByteString
+import org.meshtastic.cli.cmd.endStream
 import org.meshtastic.cli.cmd.install
 import org.meshtastic.cli.cmd.withSession
 import org.meshtastic.cli.internal.ExitCodes

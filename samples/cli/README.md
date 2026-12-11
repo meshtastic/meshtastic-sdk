@@ -157,7 +157,7 @@ No output carries a field the protos mark sensitive: channel PSKs and URLs, Wi-F
 | `event` | `events`, `events --watch` |
 | `probe-run`, `probe-summary` | `probe …` |
 | `conformance-summary` | `conformance` |
-| `firmware` | `firmware update`, one per step; a failed update's `error` says whether anything was written and whether the radio may still be in its loader |
+| `firmware` | `firmware update`, one per step: `event` names the library's `UpdateEvent` (`Connecting`, `Streaming`, `Progress`, ...) and carries its fields. A failed update's `error` names its kind in `failure` and says whether anything was written and whether the radio may still be in its loader |
 | `error` | any failure, paired with a non-zero exit |
 | `done` | always last on stdout for streaming commands |
 

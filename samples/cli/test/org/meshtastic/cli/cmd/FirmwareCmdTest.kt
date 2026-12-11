@@ -23,6 +23,7 @@ class FirmwareCmdTest {
         assertEquals(mac, firmwareAddress("""{"object_path":"/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF"}""", esp32 = true))
         assertNull(firmwareAddress("AA-BB-CC-DD-EE-FF", esp32 = true))
         assertNull(firmwareAddress("aabbccddeeff", esp32 = true))
+        assertNull(firmwareAddress("aabb.ccdd.eeff", esp32 = true))
         assertEquals(macId, firmwareAddress(macId, esp32 = false))
         assertNull(firmwareAddress(macId, esp32 = true))
         assertEquals("192.168.1.82", firmwareAddress("192.168.1.82", esp32 = true))

@@ -105,7 +105,7 @@ internal class FirmwareUpdateCmd : BaseCommand(name = "update") {
 
 private val COLON_MAC = Regex("[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}")
 private val BLUEZ_DEVICE = Regex("""/dev_([0-9A-Fa-f]{2}(_[0-9A-Fa-f]{2}){5})""")
-private val OTHER_MAC = Regex("[0-9A-Fa-f]{2}([-_]?[0-9A-Fa-f]{2}){5}")
+private val OTHER_MAC = Regex("[0-9A-Fa-f]{2}([-_.]?[0-9A-Fa-f]{2}){5}")
 private val APPLE_ID = Regex("[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}")
 private val HOST_NAME = Regex("""[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*""")
 
