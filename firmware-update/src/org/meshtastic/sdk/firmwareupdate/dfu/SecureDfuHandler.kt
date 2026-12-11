@@ -545,10 +545,10 @@ internal class SecureDfuHandler(
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             log.e(TAG, e) { if (job is DfuJob.BootloaderUpgrade) "Bootloader DFU: failed" else "DFU: update failed" }
             val notInUpdateMode = job is DfuJob.Application && run.notInUpdateMode
-            // A trigger write that failed as the link dropped counted as the reboot; with no bootloader ever seen, that
-            // failure is the reason the update ended, not the session error that followed.
+            // On BlueZ a good trigger's write also fails as the link drops, so with no bootloader ever seen the write
+            // error is reported beside the session error, not instead of it.
             val writeFailure = run.triggerFailure?.takeIf { notInUpdateMode && run.triggerAccepted }
-            val reported = writeFailure?.let { DfuException.NoBootloaderAfterFailedTrigger(it) } ?: e
+            val reported = writeFailure?.let { DfuException.NoBootloaderAfterTriggerWriteFailed(it, e) } ?: e
             onEvent(
                 reported.toFailedEvent(
                     writeStarted = run.writeStarted,

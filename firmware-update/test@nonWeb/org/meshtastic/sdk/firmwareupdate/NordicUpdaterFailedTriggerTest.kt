@@ -281,9 +281,9 @@ class NordicUpdaterFailedTriggerTest {
     }
 
     @Test
-    fun aTriggerWriteThatFailedAsTheLinkDroppedIsTheReasonWhenNoBootloaderAppears() {
+    fun aTriggerWriteThatFailedAsTheLinkDroppedIsReportedBesideTheSearchWhenNoBootloaderAppears() {
         // Regression: the link drop counted the refusal as the reboot, and the failure reported only the bootloader
-        // search that followed.
+        // search that followed. On BlueZ a good trigger fails the same way, so the radio's state stays unclaimed.
         val failed =
             runWithFailingTriggerWrite(IllegalStateException("Operation failed with ATT error: 0x05")) {
                 it.simulateRemoteDisconnect()
@@ -292,5 +292,6 @@ class NordicUpdaterFailedTriggerTest {
         assertTrue(failed.notInUpdateMode)
         val failure = failed.failure
         assertTrue(failure is UpdateFailure.Other && "ATT error: 0x05" in failure.message, "$failure")
+        assertTrue("still in its app" !in failure.message, "$failure")
     }
 }
