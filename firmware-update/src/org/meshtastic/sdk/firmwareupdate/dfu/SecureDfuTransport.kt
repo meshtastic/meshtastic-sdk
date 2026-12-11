@@ -174,8 +174,8 @@ internal class SecureDfuTransport(
         if (!link.connectsOnlyToScannedPeripherals || !isColonMac(address)) return null
         val wanted = setOf(normalizeAddress(address))
         log.i(TAG) { "DFU: Scanning for ${address.redacted()} to connect to it" }
-        // Matched by MAC, unfiltered: BlueZ filters on a device's cached GATT services, and after a bootloader that took
-        // the bond at this address those are the bootloader's, without the mesh service, until the next connect.
+        // Matched by MAC, unfiltered: after a bootloader that took the bond at this address, BlueZ lists the bootloader's
+        // services for it until the next connect, and a scan filtered on the mesh service misses it.
         val found = scanForBleDevice(link, log, "DFU trigger", serviceUuid = null, timings = scanTimings) {
             it.isAtAny(wanted)
         }
@@ -285,12 +285,10 @@ internal class SecureDfuTransport(
             log.d(TAG) {
                 "DFU: $logLabel buttonless trigger write did not ACK before timeout (expected — device rebooting)"
             }
-        } catch (e: NoSuchElementException) {
-            // The service lacks the characteristic: the caller's cue to try the other trigger, not a reboot.
-            throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             if (e is CancellationException) currentCoroutineContext().ensureActive()
-            // BlueZ fails the write (ATT 0x0e) when the reset beats the ATT response, rather than leaving it unanswered.
+            // Before the write (a missing characteristic is the caller's cue to try the other trigger) nothing is a
+            // reboot. After it, BlueZ fails the write (ATT 0x0e) when the reset beats the ATT response.
             if (!writeIssued || !awaitTriggerLinkLoss(e)) throw e
             log.d(TAG, e) { "DFU: $logLabel buttonless trigger write failed as the link dropped (device rebooting)" }
         }
@@ -298,7 +296,6 @@ internal class SecureDfuTransport(
 
     /** True when the link is gone, or goes within [SecureDfuTimings.triggerLinkLossWait] of [error]. */
     private suspend fun awaitTriggerLinkLoss(error: Throwable): Boolean {
-        if (bleConnection.currentState is LinkState.Disconnected) return true
         if (bleConnection.classifyFailure(error) == LinkFailureKind.LinkLost) return true
         return withTimeoutOrNull(secureTimings.triggerLinkLossWait) {
             bleConnection.connectionState.first { it is LinkState.Disconnected }

@@ -21,6 +21,7 @@ import org.meshtastic.sdk.firmwareupdate.DfuTransportTimings
 import org.meshtastic.sdk.firmwareupdate.FirmwareUpdateTimings
 import org.meshtastic.sdk.firmwareupdate.link.FakeFirmwareLink
 import org.meshtastic.sdk.firmwareupdate.link.FakeLinkConnection
+import org.meshtastic.sdk.firmwareupdate.link.FakeLinkLossException
 import org.meshtastic.sdk.firmwareupdate.link.FakeLinkPeripheral
 import org.meshtastic.sdk.firmwareupdate.link.FakeLinkService
 import org.meshtastic.sdk.firmwareupdate.link.FakeLinkWrite
@@ -158,6 +159,56 @@ internal class SecureDfuTransportTest {
 
         assertTrue(failure != null, "a refused write with the link still up is not a reboot")
         assertEquals(LinkState.Connected, connection.currentState)
+    }
+
+    @Test
+    fun `triggerButtonlessDfu counts a trigger write that fails with a link loss as the reboot`() = runTest {
+        // The platform can report the reset as a link-loss write failure before the link state changes.
+        val link = FakeFirmwareLink()
+        val connection = link.connection.apply { missingServices += SecureDfuUuids.SERVICE }
+        connection.service.writeException = FakeLinkLossException("peripheral gone")
+        val transport =
+            SecureDfuTransport(
+                link,
+                address,
+                kotlinx.coroutines.Dispatchers.Unconfined,
+                LogSink.Silent,
+                FirmwareUpdateTimings(),
+                testScheduler.timeSource,
+            )
+        link.emitDevice(FakeLinkPeripheral(address))
+
+        val result = transport.triggerButtonlessDfu()
+
+        assertTrue(result.isSuccess, "a link-loss write failure is the reboot: ${result.exceptionOrNull()}")
+    }
+
+    @Test
+    fun `triggerButtonlessDfu counts a missing-element failure after the write as the reboot`() = runTest {
+        // Only a lookup before the write means a missing characteristic; after it, the link drop decides.
+        val link = FakeFirmwareLink()
+        val connection = link.connection.apply { missingServices += SecureDfuUuids.SERVICE }
+        connection.service.writeException = NoSuchElementException("peripheral rebooted")
+        connection.service.beforeWrite = { _, _ ->
+            backgroundScope.launch {
+                delay(500.milliseconds)
+                connection.simulateRemoteDisconnect()
+            }
+        }
+        val transport =
+            SecureDfuTransport(
+                link,
+                address,
+                kotlinx.coroutines.Dispatchers.Unconfined,
+                LogSink.Silent,
+                FirmwareUpdateTimings(),
+                testScheduler.timeSource,
+            )
+        link.emitDevice(FakeLinkPeripheral(address))
+
+        val result = transport.triggerButtonlessDfu()
+
+        assertTrue(result.isSuccess, "the link drop marks the reboot: ${result.exceptionOrNull()}")
     }
 
     @Test
