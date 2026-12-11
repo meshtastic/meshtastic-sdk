@@ -16,9 +16,11 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.meshtastic.sdk.LogSink
 import org.meshtastic.sdk.firmwareupdate.FirmwareUpdateTimings
 import org.meshtastic.sdk.firmwareupdate.d
@@ -26,6 +28,7 @@ import org.meshtastic.sdk.firmwareupdate.i
 import org.meshtastic.sdk.firmwareupdate.isAtAny
 import org.meshtastic.sdk.firmwareupdate.link.DEFAULT_LINK_WRITE_LENGTH
 import org.meshtastic.sdk.firmwareupdate.link.FirmwareLink
+import org.meshtastic.sdk.firmwareupdate.link.LinkFailureKind
 import org.meshtastic.sdk.firmwareupdate.link.LinkPeripheral
 import org.meshtastic.sdk.firmwareupdate.link.LinkState
 import org.meshtastic.sdk.firmwareupdate.link.LinkWriteType
@@ -247,6 +250,7 @@ internal class SecureDfuTransport(
         logLabel: String,
         awaitResponse: (suspend CoroutineScope.(Channel<ByteArray>) -> Unit)?,
     ) {
+        var writeIssued = false
         try {
             withTimeout(profileTimeout) {
                 bleConnection.profile(serviceUuid, timeout = profileTimeout) { service ->
@@ -265,6 +269,7 @@ internal class SecureDfuTransport(
                     delay(dfuTimings.subscriptionSettle)
 
                     log.i(TAG) { "DFU: Writing $logLabel buttonless DFU trigger..." }
+                    writeIssued = true
                     service.writeWithin(dfuTimings.writeTimeout, char, payload, LinkWriteType.WITH_RESPONSE)
 
                     awaitResponse?.invoke(this, channel)
@@ -280,7 +285,24 @@ internal class SecureDfuTransport(
             log.d(TAG) {
                 "DFU: $logLabel buttonless trigger write did not ACK before timeout (expected — device rebooting)"
             }
+        } catch (e: NoSuchElementException) {
+            // The service lacks the characteristic: the caller's cue to try the other trigger, not a reboot.
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            if (e is CancellationException) currentCoroutineContext().ensureActive()
+            // BlueZ fails the write (ATT 0x0e) when the reset beats the ATT response, rather than leaving it unanswered.
+            if (!writeIssued || !awaitTriggerLinkLoss(e)) throw e
+            log.d(TAG, e) { "DFU: $logLabel buttonless trigger write failed as the link dropped (device rebooting)" }
         }
+    }
+
+    /** True when the link is gone, or goes within [SecureDfuTimings.triggerLinkLossWait] of [error]. */
+    private suspend fun awaitTriggerLinkLoss(error: Throwable): Boolean {
+        if (bleConnection.currentState is LinkState.Disconnected) return true
+        if (bleConnection.classifyFailure(error) == LinkFailureKind.LinkLost) return true
+        return withTimeoutOrNull(secureTimings.triggerLinkLossWait) {
+            bleConnection.connectionState.first { it is LinkState.Disconnected }
+        } != null
     }
 
     // ---------------------------------------------------------------------------

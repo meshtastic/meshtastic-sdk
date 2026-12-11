@@ -9,10 +9,12 @@ package org.meshtastic.sdk.firmwareupdate.dfu
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.sdk.LogSink
 import org.meshtastic.sdk.firmwareupdate.DfuTransportTimings
@@ -35,6 +37,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -102,6 +105,59 @@ internal class SecureDfuTransportTest {
         assertContentEquals(byteArrayOf(0x01, 0x04), legacyWrites.single().data)
         assertEquals(LinkWriteType.WITH_RESPONSE, legacyWrites.single().writeType)
         assertEquals(1, connection.disconnectCalls)
+    }
+
+    @Test
+    fun `triggerButtonlessDfu counts a trigger write that fails as the link drops as the reboot`() = runTest {
+        // Regression: BlueZ fails the write with ATT 0x0e when the radio resets before its ATT response, and the link
+        // state follows a moment later; the trigger was reported as refused while the radio sat in its bootloader.
+        val link = FakeFirmwareLink()
+        val connection = link.connection.apply { missingServices += SecureDfuUuids.SERVICE }
+        connection.service.writeException = IllegalStateException("Operation failed with ATT error: 0x0e")
+        connection.service.beforeWrite = { _, _ ->
+            backgroundScope.launch {
+                delay(500.milliseconds)
+                connection.simulateRemoteDisconnect()
+            }
+        }
+        val transport =
+            SecureDfuTransport(
+                link,
+                address,
+                kotlinx.coroutines.Dispatchers.Unconfined,
+                LogSink.Silent,
+                FirmwareUpdateTimings(),
+                testScheduler.timeSource,
+            )
+        link.emitDevice(FakeLinkPeripheral(address))
+
+        val result = transport.triggerButtonlessDfu()
+
+        assertTrue(result.isSuccess, "a write the link drop failed is the reboot: ${result.exceptionOrNull()}")
+        assertEquals(1, connection.service.writeAttempts)
+    }
+
+    @Test
+    fun `triggerButtonlessDfu fails when the trigger write fails and the link stays up`() = runTest {
+        val link = FakeFirmwareLink()
+        val connection = link.connection.apply { missingServices += SecureDfuUuids.SERVICE }
+        val refusal = IllegalStateException("Operation failed with ATT error: 0x05")
+        connection.service.writeException = refusal
+        val transport =
+            SecureDfuTransport(
+                link,
+                address,
+                kotlinx.coroutines.Dispatchers.Unconfined,
+                LogSink.Silent,
+                FirmwareUpdateTimings(),
+                testScheduler.timeSource,
+            )
+        link.emitDevice(FakeLinkPeripheral(address))
+
+        val failure = transport.triggerButtonlessDfu().exceptionOrNull()
+
+        assertTrue(failure != null, "a refused write with the link still up is not a reboot")
+        assertEquals(LinkState.Connected, connection.currentState)
     }
 
     @Test
