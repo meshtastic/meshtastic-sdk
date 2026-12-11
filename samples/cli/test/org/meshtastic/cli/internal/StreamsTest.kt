@@ -16,6 +16,7 @@ import kotlinx.coroutines.test.runTest
 import org.meshtastic.sdk.AutoReconnectConfig
 import org.meshtastic.sdk.ConnectionState
 import org.meshtastic.sdk.InMemoryStorageProvider
+import org.meshtastic.sdk.MeshtasticException
 import org.meshtastic.sdk.RadioClient
 import org.meshtastic.sdk.TransportIdentity
 import org.meshtastic.sdk.testing.FakeRadioTransport
@@ -49,6 +50,15 @@ class StreamsTest {
         val end = async { streamUntilDown(connection, timeoutMs = 60_000) { awaitCancellation() } }
         runCurrent()
         connection.value = ConnectionState.DeviceSleeping(Instant.fromEpochSeconds(0), expectedWakeSeconds = 60)
+        assertEquals(StreamEnd.DISCONNECT, end.await())
+    }
+
+    @Test
+    fun `a watch ends when the session fails for good`() = runTest {
+        val connection = MutableStateFlow<ConnectionState>(ConnectionState.Connected)
+        val end = async { streamUntilDown(connection, timeoutMs = 60_000) { awaitCancellation() } }
+        runCurrent()
+        connection.value = ConnectionState.Failed(MeshtasticException.Transport("link lost"))
         assertEquals(StreamEnd.DISCONNECT, end.await())
     }
 }
