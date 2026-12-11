@@ -372,6 +372,15 @@ class DeviceToolsTest {
     }
 
     @Test
+    fun rebootAndShutdownWithNoDelayLeaveTheRadioTimeToAck() = runTest {
+        val rig = connected()
+        adminAction(rig.client, a("""{"action":"reboot"}"""))
+        assertTrue(rig.admins().last { it.second.reboot_seconds != null }.second.reboot_seconds!! > 0)
+        adminAction(rig.client, a("""{"action":"shutdown"}"""))
+        assertTrue(rig.admins().last { it.second.shutdown_seconds != null }.second.shutdown_seconds!! > 0)
+    }
+
+    @Test
     fun adminActionRejectsMissingArguments() = runTest {
         val rig = connected()
         assertFailsWith<ToolFailure> { adminAction(rig.client, a("""{"action":"factory_reset"}""")) }

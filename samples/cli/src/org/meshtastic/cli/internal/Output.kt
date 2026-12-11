@@ -7,6 +7,15 @@
  */
 package org.meshtastic.cli.internal
 
+import java.io.PrintStream
+
+/**
+ * Where envelopes go when set. Under `--json`, [org.meshtastic.cli.runCli] keeps the real stdout here and
+ * points `System.out` at stderr, so a library that prints (Kable logs to stdout on the JVM) cannot break the stream.
+ */
+@Volatile
+internal var envelopeStream: PrintStream? = null
+
 /**
  * Tiny stdout writer for both human and `--json` modes.
  *
@@ -40,7 +49,7 @@ internal class Output(val json: Boolean) {
         val obj = JsonObjectBuilder().apply(build)
         sb.append(obj.render())
         sb.append('}')
-        println(oneLine(sb))
+        (envelopeStream ?: System.out).println(oneLine(sb))
     }
 
     /** Convenience for "no-data" envelopes (e.g., `done` with just reason+exit handled inline). */
@@ -58,7 +67,7 @@ internal class Output(val json: Boolean) {
         sb.append(",\"ts\":").append(System.currentTimeMillis())
         sb.append(",\"data\":").append(rawDataJson)
         sb.append('}')
-        println(oneLine(sb))
+        (envelopeStream ?: System.out).println(oneLine(sb))
     }
 
     /** Final envelope; safe to call before exiting the process. */

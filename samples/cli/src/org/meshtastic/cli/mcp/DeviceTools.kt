@@ -103,14 +103,17 @@ internal suspend fun setTime(client: RadioClient, args: Args): JsonObject {
 private fun nodeArg(args: Args, action: String): NodeId =
     args.string("node")?.let { parseNodeId(it) } ?: toolError("node is required for $action")
 
+/** Firmware restarts at once on 0, before its ack reaches the client, so the call would report node-unreachable. */
+private const val RESTART_DELAY_S = 5
+
 /** Each action returns true when it restarts the radio or drops the link. */
 private val ACTIONS: Map<String, suspend (AdminApi, Args, String) -> Boolean> = mapOf(
     "reboot" to { api, args, name ->
-        api.reboot((args.int("after_s") ?: 0).seconds).orFail(name)
+        api.reboot((args.int("after_s") ?: RESTART_DELAY_S).seconds).orFail(name)
         true
     },
     "shutdown" to { api, args, name ->
-        api.shutdown((args.int("after_s") ?: 0).seconds).orFail(name)
+        api.shutdown((args.int("after_s") ?: RESTART_DELAY_S).seconds).orFail(name)
         true
     },
     "factory_reset" to { api, args, name ->
@@ -143,6 +146,7 @@ internal suspend fun adminAction(client: RadioClient, args: Args): JsonObject {
     return buildJsonObject {
         put("action", action)
         t.dest?.let { put("dest", it.toString()) }
+        if (action == "reboot" || action == "shutdown") put("after_s", args.int("after_s") ?: RESTART_DELAY_S)
         if (restarts && t.dest == null) {
             put("reconnect_required", true)
             put("note", "the radio restarts or drops the link; the session reconnects, see connection_state")
