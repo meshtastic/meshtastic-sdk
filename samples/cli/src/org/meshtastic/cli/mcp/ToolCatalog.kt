@@ -220,8 +220,8 @@ internal val deviceTools: List<ToolDef> = listOf(
     ToolDef(
         "admin_action",
         "Run one admin action. action is ${ADMIN_ACTIONS.joinToString(" | ")}. Returns `{action, dest}`; on the " +
-            "connected radio a restarting action adds `reconnect_required: true` and the session must be reopened " +
-            "with connect.",
+            "connected radio a restarting action adds `reconnect_required: true`; the session reconnects on its own " +
+            "(see connection_state).",
         schema(required = listOf("action")) {
             prop("action", "string", "What to do.", enum = ADMIN_ACTIONS)
             prop("node", "string", "Node for favorite, unfavorite, ignore, unignore, remove_node.")

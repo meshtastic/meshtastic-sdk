@@ -27,9 +27,11 @@ import org.meshtastic.cli.internal.ExitCodes
 import org.meshtastic.cli.internal.ProtoJson
 import org.meshtastic.cli.internal.SessionHandle
 import org.meshtastic.cli.internal.SessionResult
+import org.meshtastic.cli.internal.StreamEnd
 import org.meshtastic.cli.internal.connect
 import org.meshtastic.cli.internal.packetText
 import org.meshtastic.cli.internal.parseNodeNum
+import org.meshtastic.cli.internal.streamUntilDown
 import org.meshtastic.cli.optionalDurationMs
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.NodeInfo
@@ -104,6 +106,17 @@ internal class InfoCmd : BaseCommand(name = "info") {
     }
 }
 
+/** Ends a stream: its timeout is the normal end, and a link that went down is a failure. */
+internal fun BaseCommand.endStream(end: StreamEnd) {
+    if (end == StreamEnd.TIMEOUT) {
+        out.done("timeout", ExitCodes.OK)
+        return
+    }
+    out.error("disconnect", "the radio link went down")
+    out.done("disconnect", ExitCodes.FAILURE)
+    exit(ExitCodes.FAILURE)
+}
+
 /** `cli nodes --transport=… [--watch] [--stream-timeout 30s]` — snapshot or stream the node DB. */
 internal class NodesCmd : BaseCommand(name = "nodes") {
     private val tx by TransportOptions()
@@ -127,7 +140,7 @@ internal class NodesCmd : BaseCommand(name = "nodes") {
                 return@withSession
             }
             val timeout = streamTimeoutMs ?: Long.MAX_VALUE
-            val reason = withTimeoutOrNull(timeout) {
+            val end = streamUntilDown(session.client.connection, timeout) {
                 session.client.nodes.collect { change ->
                     when (change) {
                         is NodeChange.Snapshot -> change.nodes.values.forEach { node ->
@@ -171,9 +184,8 @@ internal class NodesCmd : BaseCommand(name = "nodes") {
                         }
                     }
                 }
-                "disconnect"
-            } ?: "timeout"
-            out.done(reason, ExitCodes.OK)
+            }
+            endStream(end)
         }
     }
 
@@ -210,7 +222,7 @@ internal class PacketsCmd : BaseCommand(name = "packets") {
         withSession(tx, "packets") { session ->
             val f = filter ?: PacketFilter(null, null)
             val timeout = streamTimeoutMs ?: if (watch) Long.MAX_VALUE else DEFAULT_STREAM_TIMEOUT_MS
-            val reason = withTimeoutOrNull(timeout) {
+            val end = streamUntilDown(session.client.connection, timeout) {
                 session.client.packets.collect { p ->
                     if (!f.matches(p)) return@collect
                     val from = "0x" + p.from.toUInt().toString(16)
@@ -220,9 +232,8 @@ internal class PacketsCmd : BaseCommand(name = "packets") {
                     out.human("← $from→$to [$portnum] $text")
                     out.emitRaw("packet", ProtoJson.toJson(p))
                 }
-                "disconnect"
-            } ?: "timeout"
-            out.done(reason, ExitCodes.OK)
+            }
+            endStream(end)
         }
     }
 }
@@ -269,14 +280,13 @@ internal class EventsCmd : BaseCommand(name = "events") {
     override fun run() = runBlocking {
         withSession(tx, "events") { session ->
             val timeout = streamTimeoutMs ?: if (watch) Long.MAX_VALUE else DEFAULT_STREAM_TIMEOUT_MS
-            val reason = withTimeoutOrNull(timeout) {
+            val end = streamUntilDown(session.client.connection, timeout) {
                 session.client.events.collect { ev ->
                     out.human("• ${ev::class.simpleName}: $ev")
                     emitEvent(ev)
                 }
-                "disconnect"
-            } ?: "timeout"
-            out.done(reason, ExitCodes.OK)
+            }
+            endStream(end)
         }
     }
 

@@ -33,6 +33,7 @@ import org.meshtastic.cli.internal.DEFAULT_CONNECT_TIMEOUT_MS
 import org.meshtastic.proto.NodeInfo
 import org.meshtastic.sdk.ConnectionState
 import org.meshtastic.sdk.NodeId
+import org.meshtastic.sdk.RadioClient
 import org.meshtastic.sdk.TransportTarget
 import java.io.InputStream
 import java.io.OutputStream
@@ -95,10 +96,7 @@ internal class McpServer(private val input: InputStream, private val output: Out
                 inputSchema = def.schema,
                 toolAnnotations = def.annotations,
             ) { request ->
-                guarded {
-                    val live = radio.live ?: toolError(NOT_CONNECTED)
-                    def.handler(live.client, request.args())
-                }
+                guarded { def.handler(readyClient(radio.live), request.args()) }
             }
         }
     }
@@ -149,7 +147,6 @@ internal class McpServer(private val input: InputStream, private val output: Out
     private companion object {
         const val MS_PER_S = 1_000L
         const val NANOS_PER_MS = 1_000_000L
-        const val NOT_CONNECTED = "no radio session; call connect first"
         const val INSTRUCTIONS = "Drives one Meshtastic radio through the Kotlin SDK over any transport. " +
             "Call connect once; every other tool reuses that session until connect is called again. " +
             "Pass dest to the config and admin tools to reach a remote node over remote admin."
@@ -167,6 +164,17 @@ internal fun JsonObjectBuilder.nodeFields(node: NodeInfo) {
     if (node.snr != 0f) put("snr", node.snr)
     node.hops_away?.let { put("hops_away", it) }
     if (node.via_mqtt) put("via_mqtt", true)
+}
+
+private const val NOT_CONNECTED = "no radio session; call connect first"
+
+/** [live]'s client, or a tool error naming why a call cannot go through it now. */
+internal fun readyClient(live: LiveRadio?): RadioClient {
+    val radio = live ?: toolError(NOT_CONNECTED)
+    val state = radio.client.connection.value
+    // A reconnecting radio would hold the call until the RPC timeout; say so now instead.
+    if (state != ConnectionState.Connected) toolError("radio is ${describe(state)}; see connection_state")
+    return radio.client
 }
 
 private fun describe(state: ConnectionState): String = when (state) {
