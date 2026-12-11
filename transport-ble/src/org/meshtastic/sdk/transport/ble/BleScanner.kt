@@ -49,10 +49,11 @@ public object BleScanner {
      * Not deduplicated: every advertisement the platform delivers is emitted, so a UI can fold the
      * flow into a map keyed by [DiscoveredRadio.address] and keep RSSI current. On BlueZ the
      * first emissions are the devices the host already knows, bonded ones included, with a `null`
-     * RSSI; treat a radio as present only once it arrives with a reading. The flow keeps no per-radio
-     * state and adds no buffer, so memory stays constant however long it is collected, and a slow
-     * collector backpressures the platform scan callback rather than queueing. Apply `conflate()`
-     * or a sampler downstream when updates arrive faster than they are rendered.
+     * RSSI, and a bonded radio in range can keep reporting `null`, so a missing RSSI does not mean
+     * the radio is absent. The flow keeps no per-radio state and adds no buffer, so memory stays
+     * constant however long it is collected, and a slow collector backpressures the platform scan
+     * callback rather than queueing. Apply `conflate()` or a sampler downstream when updates
+     * arrive faster than they are rendered.
      *
      * The flow does not complete on its own. It fails with [MeshtasticException.Transport] when the
      * platform scan cannot start or dies; see [BleScanner] for the permissions the caller must hold.

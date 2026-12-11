@@ -70,7 +70,7 @@ Each artifact is constrained to the BOM's own version, which `scripts/set-versio
 | `org.meshtastic:sdk-transport-tcp` | `:transport-tcp` | TCP transport on port 4403 (Ktor) and mDNS discovery. Android, iOS, JVM. |
 | `org.meshtastic:sdk-transport-websocket` | `:transport-websocket` | WebSocket phone API transport (Ktor client). Android, iOS, JVM, JS, Wasm. |
 | `org.meshtastic:sdk-transport-serial` | `:transport-serial` | USB serial transport (jSerialComm, usb-serial-for-android). JVM and Android. |
-| `org.meshtastic:sdk-firmware-update` | `:firmware-update` | Firmware update over BLE (scaffold; no engine yet). Android, iOS, JVM, JS, Wasm. |
+| `org.meshtastic:sdk-firmware-update` | `:firmware-update` | Firmware update over BLE or Wi-Fi: ESP32 OTA and Nordic DFU. Android, iOS, JVM, JS, Wasm. |
 | `org.meshtastic:sdk-storage-sqldelight` | `:storage-sqldelight` | Persistent `StorageProvider` backed by SQLDelight. |
 | `org.meshtastic:sdk-storage-sqldelight-web-worker` | `:storage-sqldelight-web-worker` | The two worker scripts a browser host bundles or serves for `sdk-storage-sqldelight`, at the root of a jar. |
 | `org.meshtastic:sdk-testing` | `:testing` | `FakeRadioTransport` and `TestClock`. |

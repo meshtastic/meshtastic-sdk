@@ -106,6 +106,7 @@ The SDK doesn't bundle a metrics library. Subscribe to `events`, `connection`, a
 | `cli probe ble`, `tcp`, `serial`, `all` | Connect-disconnect loops with per-run timing |
 | `cli tui` | Interactive dashboard |
 | `cli conformance` | Pre-release acceptance sweep with a markdown transcript |
+| `cli firmware update` | Install firmware over Bluetooth or Wi-Fi |
 | `cli mcp` | Serve MCP over stdio from one long-lived radio session |
 
 ## What the SDK doesn't do
