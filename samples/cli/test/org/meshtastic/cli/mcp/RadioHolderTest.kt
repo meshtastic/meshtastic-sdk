@@ -85,12 +85,12 @@ class RadioHolderTest {
         val targets = CopyOnWriteArrayList<TransportTarget>()
         val found = TransportTarget.Ble("AA:BB:CC:DD:EE:FF")
         val scope = CoroutineScope(Job())
+        val holder = RadioHolder(scope) { target ->
+            targets += target
+            val radio = FakeRadioTransport(identity = identity, autoHandshake = true).also(opened::add)
+            OpenedTransport(radio, "fake", again = found)
+        }
         try {
-            val holder = RadioHolder(scope) { target ->
-                targets += target
-                val radio = FakeRadioTransport(identity = identity, autoHandshake = true).also(opened::add)
-                OpenedTransport(radio, "fake", again = found)
-            }
             val live = holder.connect(TransportTarget.Ble(""), timeoutMs = 10_000)
             opened.single().simulateError(IOException("link lost"))
             withTimeout(20_000) {
@@ -99,6 +99,7 @@ class RadioHolderTest {
             }
             assertEquals(listOf(TransportTarget.Ble(""), found), targets.toList())
         } finally {
+            holder.close()
             scope.cancel()
         }
     }
