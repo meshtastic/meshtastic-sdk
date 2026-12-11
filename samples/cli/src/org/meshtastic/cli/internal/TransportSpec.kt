@@ -51,7 +51,7 @@ internal suspend fun openTransport(ref: TransportTarget): OpenedTransport = when
         OpenedTransport(
             BleTransport(radio),
             radio.name ?: radio.address,
-            again = ref.copy(needle = identifier),
+            again = ref.copy(needle = radio.address),
         )
     }
 }
