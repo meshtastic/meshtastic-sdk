@@ -36,6 +36,7 @@ import java.io.PrintStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /** Runs [block] and returns its result with what it printed on stdout. */
@@ -107,6 +108,16 @@ class CliExitTest {
         assertEquals("usage", envelopes[0].data("code"))
     }
 
+    @Test
+    fun `under --json a library's print goes to stderr and stdout holds only envelopes`() {
+        val (code, envelopes) = capturingEnvelopes {
+            val stdout = System.out
+            runCli(arrayOf("--json", "prints"), Root().subcommands(Prints())).also { assertSame(stdout, System.out) }
+        }
+        assertEquals(ExitCodes.OK, code)
+        assertEquals(listOf("info"), envelopes.map { it.type() })
+    }
+
     private class Root : CliktCommand(name = "root") {
         private val json by option("--json").flag()
 
@@ -129,6 +140,14 @@ class CliExitTest {
                 out.done("timeout", ExitCodes.TIMEOUT)
                 exit(ExitCodes.TIMEOUT)
             }
+        }
+    }
+
+    private class Prints : BaseCommand(name = "prints") {
+        override fun run() {
+            // Kable logs this way on the JVM.
+            println("[W/Kable/Scanner]: Unable to deliver advertisement event")
+            out.emit("info") { put("nodeCount", 1) }
         }
     }
 

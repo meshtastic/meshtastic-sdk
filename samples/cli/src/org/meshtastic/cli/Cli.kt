@@ -41,6 +41,7 @@ import org.meshtastic.cli.cmd.TuiCmd
 import org.meshtastic.cli.internal.DEFAULT_CONNECT_TIMEOUT_MS
 import org.meshtastic.cli.internal.ExitCodes
 import org.meshtastic.cli.internal.Output
+import org.meshtastic.cli.internal.envelopeStream
 import org.meshtastic.cli.internal.parseDurationMs
 import org.meshtastic.sdk.TransportTarget
 import kotlin.system.exitProcess
@@ -133,6 +134,12 @@ internal const val CLI_VERSION = "0.2.0-dev"
  */
 internal fun runCli(args: Array<String>, root: CliktCommand = CliRoot()): Int {
     val json = "--json" in args.takeWhile { it.startsWith("-") }
+    val stdout = System.out
+    if (json) {
+        // Envelopes keep stdout; any other print in the process, such as Kable's logs on the JVM, goes to stderr.
+        envelopeStream = stdout
+        System.setOut(System.err)
+    }
     return try {
         root.parse(args)
         ExitCodes.OK
@@ -153,6 +160,11 @@ internal fun runCli(args: Array<String>, root: CliktCommand = CliRoot()): Int {
         out.error("internal", "${e::class.simpleName}: ${e.message}")
         out.done("internal", ExitCodes.FAILURE)
         ExitCodes.FAILURE
+    } finally {
+        if (json) {
+            System.setOut(stdout)
+            envelopeStream = null
+        }
     }
 }
 
