@@ -146,6 +146,7 @@ internal suspend fun adminAction(client: RadioClient, args: Args): JsonObject {
     return buildJsonObject {
         put("action", action)
         t.dest?.let { put("dest", it.toString()) }
+        if (action == "reboot" || action == "shutdown") put("after_s", args.int("after_s") ?: RESTART_DELAY_S)
         if (restarts && t.dest == null) {
             put("reconnect_required", true)
             put("note", "the radio restarts or drops the link; the session reconnects, see connection_state")

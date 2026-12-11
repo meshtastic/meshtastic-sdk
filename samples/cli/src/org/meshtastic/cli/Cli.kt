@@ -183,5 +183,7 @@ private fun CliktError.usageProblem(): String? = when (this) {
 /** Executable entry point. */
 fun main(args: Array<String>) {
     val code = runCli(args)
+    // Kable's threads can outlive the command; nothing they print may follow `done` on a --json stdout.
+    if ("--json" in args.takeWhile { it.startsWith("-") }) System.setOut(System.err)
     if (code != ExitCodes.OK) exitProcess(code)
 }
