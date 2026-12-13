@@ -30,10 +30,10 @@ settings:
       url: https://github.com/meshtastic/meshtastic-sdk
       licenses:
         - name: GNU General Public License, Version 3.0
-          url: https://www.gnu.org/licenses/gpl-3.0.txt
+          url: https://www.gnu.org/licenses/gpl-3.0.html
       developers:
         - id: meshtastic
-          name: Meshtastic Project
+          name: Meshtastic
           url: https://meshtastic.org
       scm:
         url: https://github.com/meshtastic/meshtastic-sdk
