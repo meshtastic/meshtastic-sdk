@@ -4,6 +4,7 @@ settings:
     # Must equal `kotlin` in gradle/libs.versions.toml, which pins the abi plugin's dumper: the Toolchain reads no
     # catalog reference here. Renovate moves both in one PR.
     version: 2.5.0
+    progressiveMode: true
   jvm:
     jdk:
       version: 21

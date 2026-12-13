@@ -1,0 +1,1 @@
+- The published POM names the developer `Meshtastic` and links the license as `gpl-3.0.html`, matching the other Meshtastic libraries.
