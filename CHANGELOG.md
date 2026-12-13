@@ -8,6 +8,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-13
+
+### Added
+
+- `BleScanner.findAddress(address, timeout)` on the JVM finds the device advertising at a MAC or a
+  saved `DiscoveredRadio.address` with an unfiltered scan, or returns null, so a desktop caller can
+  tell a missing radio apart and connect with `BleTransport(radio)`.
+
+### Changed
+
+- A release notifies klibs.io, so each new version is listed there without waiting for its
+  Maven Central scan.
+- The published POM names the developer `Meshtastic` and links the license as `gpl-3.0.html`, matching the other Meshtastic libraries.
+
+### Fixed
+
+- On desktop, `BleTransport(address)` finds a radio given by MAC with an unfiltered scan matched on the
+  address, so a radio is found right after a DFU bootloader that kept its address: BlueZ lists the
+  bootloader's cached services, without the mesh service, until the next connection.
+- An nRF52 update that ends without a bootloader after the buttonless trigger reports the trigger's
+  own error: a refused trigger as the reason, and a write that failed as the link dropped beside the
+  error of the bootloader search that followed.
+- On Linux, the nRF52 buttonless DFU trigger finds the radio by its address with an unfiltered scan,
+  so a radio whose bootloader kept its address and bond is found again: BlueZ lists the bootloader's
+  services for that address until the next connection, and a scan filtered on the mesh service missed it.
+- The nRF52 buttonless DFU trigger counts a write that fails as the link drops as the radio rebooting,
+  as BlueZ reports it (ATT 0x0e), instead of reporting the trigger as refused while the radio waits
+  in its bootloader.
+
 ## [0.9.0] - 2026-12-11
 
 ### Breaking
