@@ -30,7 +30,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Check the changelog tooling
-        uses: meshtastic/kmp-toolchain/actions/changelog@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
+        uses: meshtastic/kmp-toolchain/actions/changelog@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
 
       - name: Setup Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
