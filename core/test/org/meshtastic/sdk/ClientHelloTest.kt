@@ -7,8 +7,8 @@
  */
 package org.meshtastic.sdk
 
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -30,7 +30,7 @@ class ClientHelloTest {
     fun helloIsTheFirstToRadioAndPrecedesWantConfigId() = runTest {
         val transport = FakeRadioTransport(TransportIdentity("fake:hello-order"))
         val client = buildClient(transport) { clientIdentity("org.example.app", "2.8.6+g1a2b3c4.debug") }
-        backgroundScope.launch { runCatching { client.connect() } }
+        backgroundScope.async { client.connect() }
         client.connection.first { it is ConnectionState.Configuring && it.phase == ConfigPhase.Stage1 }
         runCurrent()
 
@@ -46,7 +46,7 @@ class ClientHelloTest {
     fun helloIsSentWithoutClientIdentity() = runTest {
         val transport = FakeRadioTransport(TransportIdentity("fake:hello-anonymous"))
         val client = buildClient(transport)
-        backgroundScope.launch { runCatching { client.connect() } }
+        backgroundScope.async { client.connect() }
         client.connection.first { it is ConnectionState.Configuring && it.phase == ConfigPhase.Stage1 }
         runCurrent()
 

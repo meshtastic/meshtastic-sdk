@@ -184,6 +184,11 @@ class ConfigMergeTest {
 
     private fun module(fill: (ModuleConfig.Builder) -> Unit): ModuleConfig = ModuleConfig.Builder().also(fill).build()
 
+    // Range Test is deprecated since protobufs 2.8.0, but older firmware still serves the section.
+    @Suppress("DEPRECATION")
+    private val rangeTestSection: ModuleConfig =
+        module { it.range_test = ModuleConfig.RangeTestConfig.Builder().build() }
+
     // One sample per member of Config.payload_variant, under its proto field name.
     private val configSections: List<Pair<String, Config>> = listOf(
         "device" to config { it.device = DeviceConfig.Builder().build() },
@@ -205,7 +210,7 @@ class ConfigMergeTest {
         "external_notification" to
             module { it.external_notification = ModuleConfig.ExternalNotificationConfig.Builder().build() },
         "store_forward" to module { it.store_forward = ModuleConfig.StoreForwardConfig.Builder().build() },
-        "range_test" to module { it.range_test = ModuleConfig.RangeTestConfig.Builder().build() },
+        "range_test" to rangeTestSection,
         "telemetry" to module { it.telemetry = TelemetryConfig.Builder().build() },
         "canned_message" to module { it.canned_message = ModuleConfig.CannedMessageConfig.Builder().build() },
         "audio" to module { it.audio = ModuleConfig.AudioConfig.Builder().build() },
