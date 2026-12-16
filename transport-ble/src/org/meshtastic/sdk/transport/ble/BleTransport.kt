@@ -17,10 +17,13 @@ import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
@@ -42,6 +45,9 @@ import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import okio.ByteString
 import okio.ByteString.Companion.toByteString
@@ -128,6 +134,9 @@ public class BleTransport internal constructor(
         SupervisorJob(parent = parentContext[Job]) + (parentContext.minusKey(Job)) + Dispatchers.Default +
             CoroutineExceptionHandler { _, cause -> publishScopeFailure(cause) },
     )
+
+    /** One `toradio` write at a time: the OS stack holds a write open until the radio acks it. */
+    private val writeLock = Mutex()
 
     private var drainJob: Job? = null
     private var stateBridgeJob: Job? = null
@@ -491,19 +500,35 @@ public class BleTransport internal constructor(
                     "(got=${payload.size}, max=$MAX_TO_FROM_RADIO_SIZE)",
             )
         }
+        // Cancelling a caller does not cancel its GATT write in the OS stack, which refuses the
+        // next one ("In Progress" on BlueZ) until it ends: a started write runs to completion in
+        // the transport's scope under [writeLock], and the caller only stops waiting for it.
+        val caller = currentCoroutineContext()[Job]
+        val write = scope.async(start = CoroutineStart.UNDISPATCHED) {
+            writeLock.withLock {
+                // Nothing goes out after shutdown, or for a caller that gave up while it waited.
+                ensureActive()
+                if (caller?.isActive == false) throw CancellationException("send cancelled while queued")
+                withContext(NonCancellable) {
+                    // Acknowledged write: firmware exposes `toradio` as CHR_PROPS_WRITE only
+                    // (NRF52Bluetooth.cpp:213, NimBLE equivalent) — write-without-response is NOT
+                    // in the characteristic's properties and Android/Kable refuses the write
+                    // outright. Verified against real radios via MeshtasticBleConformanceTest.
+                    peripheral.write(BleConstants.TORADIO, payload, WriteType.WithResponse)
+                }
+            }
+        }
         try {
-            // Acknowledged write: firmware exposes `toradio` as CHR_PROPS_WRITE only
-            // (NRF52Bluetooth.cpp:213, NimBLE equivalent) — write-without-response is NOT
-            // in the characteristic's properties and Android/Kable refuses the write
-            // outright. Verified against real radios via MeshtasticBleConformanceTest.
-            peripheral.write(BleConstants.TORADIO, payload, WriteType.WithResponse)
+            write.await()
         } catch (e: NotConnectedException) {
             throw MeshtasticException.Transport(
                 "BLE write dropped — peripheral not connected: ${e.message}",
                 e,
             )
         } catch (e: CancellationException) {
-            throw e
+            currentCoroutineContext().ensureActive()
+            // The caller is live, so the transport's own scope ended: shutdown or a cancelled parent.
+            throw MeshtasticException.Transport("BLE transport to ${identity.forLog()} shut down", e)
         } catch (e: GattStatusException) {
             throw MeshtasticException.Transport(
                 "BLE write to ${identity.forLog()} failed (gattStatus=${e.status}, " +

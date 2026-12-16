@@ -17,14 +17,17 @@ import com.juul.kable.Identifier
 import com.juul.kable.Peripheral
 import com.juul.kable.State
 import com.juul.kable.WriteType
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.onStart
+import kotlin.concurrent.Volatile
 import kotlin.uuid.Uuid
 
 /**
@@ -32,7 +35,10 @@ import kotlin.uuid.Uuid
  * empty payload (queue drained, which satisfies the warmup read), [observe] never emits except `logradio`, which replays [logNotifications].
  * [connectBehavior] runs first on every connect (1-based call number) so a test can stall or
  * fail one; [servicesAfterConnect] is what discovery reports for that call. [events] records the
- * order of connect and disconnect calls; [writeFailure] makes every characteristic write throw it. Members [BleTransport] never touches throw
+ * order of connect and disconnect calls; [writeFailure] makes every characteristic write throw it.
+ * With [holdWrites] each write stays open until [ackWrite], as a write-with-response waits for the
+ * radio, and a write while one is open fails as BlueZ refuses it, even when the open write's caller
+ * has given up. Members [BleTransport] never touches throw
  * [UnsupportedOperationException].
  */
 // ExperimentalUuidApi: on iOS targets Kable's `Identifier` is kotlin.uuid.Uuid (experimental);
@@ -44,6 +50,7 @@ internal class FakeBlePeripheral(
     val events: MutableList<String> = mutableListOf(),
     private val logNotifications: Flow<ByteArray> = emptyFlow(),
     private val writeFailure: Throwable? = null,
+    private val holdWrites: Boolean = false,
 ) : Peripheral {
 
     private val stateFlow = MutableStateFlow<State>(State.Disconnected())
@@ -96,8 +103,23 @@ internal class FakeBlePeripheral(
 
     override suspend fun read(characteristic: Characteristic): ByteArray = ByteArray(0)
 
+    /** Every characteristic write that reached the radio, in order. */
+    val written: Channel<ByteArray> = Channel(Channel.UNLIMITED)
+
+    @Volatile
+    private var openWrite: CompletableDeferred<Unit>? = null
+
     override suspend fun write(characteristic: Characteristic, data: ByteArray, writeType: WriteType) {
         writeFailure?.let { throw it }
+        check(openWrite?.isCompleted != false) { "In Progress" }
+        val ack = if (holdWrites) CompletableDeferred<Unit>().also { openWrite = it } else null
+        written.trySend(data)
+        ack?.await()
+    }
+
+    /** The radio acks the open write. */
+    fun ackWrite() {
+        openWrite?.complete(Unit)
     }
 
     override suspend fun read(descriptor: Descriptor): ByteArray =
