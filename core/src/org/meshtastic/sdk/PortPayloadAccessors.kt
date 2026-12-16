@@ -32,9 +32,16 @@ public fun MeshPacket.asAlertText(): String? = payloadOrNull(PortNum.ALERT_APP)?
  * Decodes the payload as a UTF-8 string if [MeshPacket.decoded.portnum] matches [PortNum.RANGE_TEST_APP].
  *
  * Returns `null` when the packet has another portnum, has no `decoded`, or the payload is empty.
+ * `RANGE_TEST_APP` is deprecated in the protobufs since 2.8.0, and firmware 2.8 compiles the
+ * module out.
  *
  * @since 0.3.0
  */
+@Deprecated(
+    "RANGE_TEST_APP is deprecated in the protobufs since 2.8.0; firmware 2.8 compiles the module out.",
+    level = DeprecationLevel.WARNING,
+)
+@Suppress("DEPRECATION") // PortNum.RANGE_TEST_APP
 public fun MeshPacket.asRangeTestText(): String? = payloadOrNull(PortNum.RANGE_TEST_APP)?.utf8()
 
 /**
