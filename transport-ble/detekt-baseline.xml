@@ -1,8 +1,10 @@
-<?xml version="1.0" ?>
+<?xml version='1.0' encoding='UTF-8'?>
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>LongMethod:BleTransport.kt$BleTransport$override suspend fun connect()</ID>
-    <ID>LoopWithTooManyJumpStatements:DrainCoordinator.kt$DrainCoordinator$while</ID>
+    <ID>LongMethod:BleTransport.kt:BleTransport$override suspend fun connect</ID>
+    <ID>LoopWithTooManyJumpStatements:DrainCoordinator.kt:DrainCoordinator$while</ID>
+    <ID>ThrowsCount:BleTransport.kt:BleTransport$override suspend fun connect</ID>
+    <ID>ThrowsCount:BleTransport.kt:BleTransport$override suspend fun send</ID>
   </CurrentIssues>
 </SmellBaseline>

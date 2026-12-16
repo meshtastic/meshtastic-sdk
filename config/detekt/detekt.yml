@@ -1,9 +1,9 @@
 # Detekt configuration for meshtastic-sdk.
 #
 # Built upon detekt's default config (`buildUponDefaultConfig: true` in
-# common.module-template.yaml), for the detekt 1.23 the shared plugin runs.
-# Only project-specific deviations live here. A threshold is the first value
-# that fails.
+# common.module-template.yaml), for the detekt 2 the shared plugin runs.
+# Only project-specific deviations live here. An `allowed*` limit is the
+# largest value that passes.
 #
 # detekt's defaults exclude test code by Gradle source-set name. Tests here are
 # in `test/` and `test@<platform>/`, so each rule with that default names both.
@@ -13,39 +13,32 @@ config:
   warningsAsErrors: false
   checkExhaustiveness: false
 
-processors:
-  active: true
-
 console-reports:
   active: true
 
 complexity:
   active: true
   CyclomaticComplexMethod:
-    threshold: 21
+    allowedComplexity: 20
   LongMethod:
-    threshold: 81
+    allowedLines: 80
   # Counts parameters without a default: timing holders and test builders take many optional ones.
   LongParameterList:
-    functionThreshold: 9
-    constructorThreshold: 9
+    allowedFunctionParameters: 8
+    allowedConstructorParameters: 8
     ignoreDefaultParameters: true
-  LargeClass:
-    threshold: 601
-  NestedBlockDepth:
-    threshold: 5
   TooManyFunctions:
     excludes: &tests ['**/test/**', '**/test@*/**']
-    thresholdInFiles: 12
-    thresholdInClasses: 31
-    thresholdInInterfaces: 21
-    thresholdInObjects: 31
-    thresholdInEnums: 12
+    allowedFunctionsPerClass: 30
+    allowedFunctionsPerInterface: 20
+    allowedFunctionsPerObject: 30
 
 performance:
-  ForEachOnRange:
-    excludes: *tests
   SpreadOperator:
+    excludes: *tests
+
+standard-library:
+  ForEachOnRange:
     excludes: *tests
 
 style:
@@ -61,17 +54,20 @@ style:
     excludePackageStatements: true
     excludeImportStatements: true
     excludeCommentStatements: true
+  # A raw string can't spell CRLF, and the HTTP fixtures and line-oriented expected output need them.
+  StringShouldBeRawString:
+    ignoredCharacters: ['\r', '\n']
   UnusedParameter:
     allowedNames: '(_|ignored|expected|rest|args)'
   ForbiddenImport:
     # Repo-wide import bans (ADR-008). ADR-005 forbids kotlin.Result in public
     # API; no code imports it, to keep us honest at the boundary.
     active: true
-    imports:
+    forbiddenImports:
       - 'kotlinx.io.Buffer'                                # one byte vocabulary: okio (api-reference § API conventions)
       - 'kotlinx.io.bytestring.ByteString'                 # one byte vocabulary: okio
       - 'kotlin.Result'                                    # ADR-005: forbidden in public API
-  # The ADR-002 lock ban on the engine's files is scripts/check-architecture.sh: detekt 1.x runs a rule once.
+  # The ADR-002 lock ban on the engine's files is scripts/check-architecture.sh.
 
 naming:
   # PascalCase @Composable functions in the samples are idiomatic.

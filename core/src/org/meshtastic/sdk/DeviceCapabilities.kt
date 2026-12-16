@@ -33,7 +33,7 @@ public data class DeviceVersion(val versionString: String) : Comparable<DeviceVe
 
         private fun parseVersion(s: String): Int {
             val normalized = if (s.count { it == '.' } == 1) "$s.0" else s
-            val match = Regex("(\\d{1,2})\\.(\\d{1,2})\\.(\\d{1,2})").find(normalized) ?: return 0
+            val match = Regex("""(\d{1,2})\.(\d{1,2})\.(\d{1,2})""").find(normalized) ?: return 0
             val (major, minor, patch) = match.destructured
             return major.toInt() * 10000 + minor.toInt() * 100 + patch.toInt()
         }
