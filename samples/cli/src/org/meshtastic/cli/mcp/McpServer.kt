@@ -30,6 +30,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import org.meshtastic.cli.CLI_VERSION
 import org.meshtastic.cli.internal.DEFAULT_CONNECT_TIMEOUT_MS
+import org.meshtastic.cli.internal.SdkLogging
 import org.meshtastic.proto.NodeInfo
 import org.meshtastic.sdk.ConnectionState
 import org.meshtastic.sdk.NodeId
@@ -42,10 +43,14 @@ import java.io.OutputStream
  * Serves MCP over stdio on [input]/[output] until the client closes stdin, holding one radio
  * session across tool calls. Nothing else may write to [output].
  */
-internal class McpServer(private val input: InputStream, private val output: OutputStream) {
+internal class McpServer(
+    private val input: InputStream,
+    private val output: OutputStream,
+    private val logging: SdkLogging = SdkLogging(),
+) {
 
     suspend fun serve() = coroutineScope {
-        val radio = RadioHolder(this)
+        val radio = RadioHolder(this, logging = logging)
         val server = Server(
             serverInfo = Implementation(name = "meshtastic-sdk-cli", version = CLI_VERSION),
             options = ServerOptions(

@@ -59,6 +59,7 @@ internal suspend fun connect(ref: TransportTarget, timeoutMs: Long, out: Output)
     }
 
     val client = RadioClient.Builder()
+        .cliLogging(out.sdkLogging)
         .autoReconnect(AutoReconnectConfig.Disabled)
         .transport(opened.transport)
         .storage(SqlDelightStorageProvider(baseDir = ""))

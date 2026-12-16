@@ -24,7 +24,7 @@ internal class McpCmd : BaseCommand(name = "mcp") {
         // stdout carries only JSON-RPC frames, so every println in the process is pointed at stderr.
         val frames = FileOutputStream(FileDescriptor.out)
         System.setOut(System.err)
-        runBlocking { McpServer(System.`in`, frames).serve() }
+        runBlocking { McpServer(System.`in`, frames, out.sdkLogging).serve() }
         // Transport and BLE threads are not all daemons; exit once the session is torn down.
         exitProcess(0)
     }

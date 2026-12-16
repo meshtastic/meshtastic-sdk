@@ -27,6 +27,7 @@ import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.required
 import com.github.ajalt.clikt.parameters.options.versionOption
+import com.github.ajalt.clikt.parameters.types.choice
 import org.meshtastic.cli.cmd.ConformanceCmd
 import org.meshtastic.cli.cmd.EventsCmd
 import org.meshtastic.cli.cmd.FirmwareCmd
@@ -43,8 +44,10 @@ import org.meshtastic.cli.cmd.TuiCmd
 import org.meshtastic.cli.internal.DEFAULT_CONNECT_TIMEOUT_MS
 import org.meshtastic.cli.internal.ExitCodes
 import org.meshtastic.cli.internal.Output
+import org.meshtastic.cli.internal.SdkLogging
 import org.meshtastic.cli.internal.envelopeStream
 import org.meshtastic.cli.internal.parseDurationMs
+import org.meshtastic.sdk.LogLevel
 import org.meshtastic.sdk.TransportTarget
 import kotlin.system.exitProcess
 
@@ -83,9 +86,26 @@ internal class CliRoot : CliktCommand(name = "cli") {
     """.trimIndent()
 
     val json by option("--json", help = "Emit NDJSON envelopes on stdout instead of human text.").flag()
+    val log by option(
+        "--log",
+        help = "Write the SDK's log lines at this level and above to stderr.",
+        metavar = "LEVEL",
+    ).choice(
+        "verbose" to LogLevel.VERBOSE,
+        "debug" to LogLevel.DEBUG,
+        "info" to LogLevel.INFO,
+        "warn" to LogLevel.WARN,
+        "error" to LogLevel.ERROR,
+    )
+    val protocolLog by option(
+        "--protocol-log",
+        help = "Write a line to stderr for every frame sent and received: envelope and routing, never payload.",
+    ).flag()
 
     override fun run() {
-        currentContext.obj = CliConfig(out = Output(json = json))
+        currentContext.obj = CliConfig(
+            out = Output(json = json, sdkLogging = SdkLogging(log ?: LogLevel.NONE, protocolLog)),
+        )
     }
 }
 

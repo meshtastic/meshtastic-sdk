@@ -20,6 +20,7 @@ import org.meshtastic.cli.conformance.ScenarioResult
 import org.meshtastic.cli.conformance.Scenarios
 import org.meshtastic.cli.conformance.Transcript
 import org.meshtastic.cli.internal.ExitCodes
+import org.meshtastic.cli.internal.cliLogging
 import org.meshtastic.cli.internal.openTransport
 import org.meshtastic.sdk.AutoReconnectConfig
 import org.meshtastic.sdk.NodeId
@@ -188,6 +189,7 @@ internal class ConformanceCmd : BaseCommand(name = "conformance") {
         val first = openTransport(tx.transport).transport
         var unused: RadioTransport? = first
         return RadioClient.Builder()
+            .cliLogging(out.sdkLogging)
             .autoReconnect(AutoReconnectConfig.Disabled)
             // Serial transports are single-use, so cs6's reconnect needs a fresh one.
             .transport(first.identity) { _, _ ->
