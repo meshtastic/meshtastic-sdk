@@ -24,3 +24,6 @@ repositories:
   # Maven Central directly, after the CI mirror (kotlin-toolchain-setup), for artifacts newer than its daily sync.
   - id: central-direct
     url: https://repo.maven.apache.org/maven2
+  # Draft only: resolves the protobufs branch snapshot pinned for design#195; goes with the release pin.
+  - id: central-snapshots-resolve
+    url: https://central.sonatype.com/repository/maven-snapshots/
