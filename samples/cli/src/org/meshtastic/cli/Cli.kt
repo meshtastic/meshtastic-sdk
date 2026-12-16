@@ -32,6 +32,7 @@ import org.meshtastic.cli.cmd.EventsCmd
 import org.meshtastic.cli.cmd.FirmwareCmd
 import org.meshtastic.cli.cmd.HealthCmd
 import org.meshtastic.cli.cmd.InfoCmd
+import org.meshtastic.cli.cmd.LogsCmd
 import org.meshtastic.cli.cmd.McpCmd
 import org.meshtastic.cli.cmd.NodesCmd
 import org.meshtastic.cli.cmd.PacketsCmd
@@ -64,6 +65,7 @@ internal class CliRoot : CliktCommand(name = "cli") {
             NodesCmd(),
             PacketsCmd(),
             EventsCmd(),
+            LogsCmd(),
             HealthCmd(),
             SendCmd(),
             ProbeCmd(),

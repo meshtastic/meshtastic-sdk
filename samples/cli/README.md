@@ -50,6 +50,7 @@ The probe subcommands (`cli probe ble|tcp|serial`) take a positional `<target>` 
 | `nodes --transport=… [--watch]` | Snapshot or stream the node DB. |
 | `packets --transport=… [--watch] [--filter portnum=…,from=NODE]` | Stream `MeshPacket`s. |
 | `events --transport=… [--watch]` | Stream `MeshEvent`s. |
+| `logs --transport=… [--watch]` | Stream the radio's own log lines: from the `logradio` characteristic over Bluetooth, from `FromRadio.log_record` over serial; firmware sends none over TCP. Exits 1 when the radio has `security.debug_log_api_enabled` off, since it then sends none. |
 | `health --transport=…` | Exit 0 if the handshake completes and the own node is known. |
 | `send text --transport=… -m "…" [--to DEST]` | Send a text and wait for Acked, Delivered or Failed. |
 | `probe ble NEEDLE [--runs N]` | Bluetooth reconnect loop (the node must be bonded). |
@@ -155,6 +156,7 @@ No output carries a field the protos mark sensitive: channel PSKs and URLs, Wi-F
 | `node` | `nodes`, `nodes --watch` |
 | `packet` | `packets`, `packets --watch` |
 | `event` | `events`, `events --watch` |
+| `log` | `logs`, `logs --watch`: one `LogRecord` (`message`, `time`, `source`, `level`) |
 | `probe-run`, `probe-summary` | `probe …` |
 | `conformance-summary` | `conformance` |
 | `firmware` | `firmware update`, one per step: `event` names the library's `UpdateEvent` (`Connecting`, `Streaming`, `Progress`, ...) and carries its fields; after the update, `Reconnected` or `ReconnectTimedOut` with `seconds`. A failed update's `error` names its kind in `failure` and says whether anything was written and whether the radio may still be in its loader |
