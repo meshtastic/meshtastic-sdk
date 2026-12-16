@@ -50,6 +50,7 @@ The probe subcommands (`cli probe ble|tcp|serial`) take a positional `<target>` 
 | `nodes --transport=… [--watch]` | Snapshot or stream the node DB. |
 | `packets --transport=… [--watch] [--filter portnum=…,from=NODE]` | Stream `MeshPacket`s. |
 | `events --transport=… [--watch]` | Stream `MeshEvent`s. |
+| `logs --transport=… [--watch]` | Stream the radio's own log lines: from the `logradio` characteristic over Bluetooth, from `FromRadio.log_record` over serial; firmware sends none over TCP. Exits 1 when the radio has `security.debug_log_api_enabled` off, since it then sends none. |
 | `health --transport=…` | Exit 0 if the handshake completes and the own node is known. |
 | `send text --transport=… -m "…" [--to DEST]` | Send a text and wait for Acked, Delivered or Failed. |
 | `probe ble NEEDLE [--runs N]` | Bluetooth reconnect loop (the node must be bonded). |
@@ -61,7 +62,7 @@ The probe subcommands (`cli probe ble|tcp|serial`) take a positional `<target>` 
 | `firmware update --transport=… --image FILE --address ADDRESS` | Install an ESP32 `.bin` over Bluetooth or Wi-Fi, or an nRF52 DFU `.zip` over Bluetooth. `--transport` is the radio's current link, which asks it to restart into its loader; `--address` is where the update reaches it: a Bluetooth MAC or BlueZ path, a macOS Bluetooth id for an nRF52, or an ESP32's Wi-Fi host. macOS hides the MAC, so an ESP32 updates from a Mac over Wi-Fi only. A Nordic bootloader is never upgraded. On Linux, after an nRF52 update to a MAC it connects to the radio once, for up to 120 s, so BlueZ drops the bootloader's services; `--no-reconnect` skips it, and the result never changes the exit code. |
 | `conformance --transport=… [--peer-node=…] [-o transcript.md]` | Pre-release acceptance sweep: seven scenarios (`cs1` to `cs7`), a markdown transcript, and a non-zero exit on any FAIL. See [docs/manual-tests.md](../../docs/manual-tests.md#scripted-via-cli-conformance). |
 
-Durations accept `30s`, `5m`, `500ms` or a bare integer in milliseconds. A node, in `--to` and `--filter from=`, is `!hex`, `0xHEX` or decimal; `--to` also takes `BROADCAST`. `--json` is a root-level flag and switches the output of every subcommand.
+Durations accept `30s`, `5m`, `500ms` or a bare integer in milliseconds. A node, in `--to` and `--filter from=`, is `!hex`, `0xHEX` or decimal; `--to` also takes `BROADCAST`. `--json` is a root-level flag and switches the output of every subcommand. `--log LEVEL` (`verbose`, `debug`, `info`, `warn` or `error`) and `--protocol-log` are root-level too: they write the SDK's own log lines, and a line for every frame sent and received with its envelope and routing but never its payload, to stderr, so stdout is unchanged.
 
 ## Examples
 
@@ -155,6 +156,7 @@ No output carries a field the protos mark sensitive: channel PSKs and URLs, Wi-F
 | `node` | `nodes`, `nodes --watch` |
 | `packet` | `packets`, `packets --watch` |
 | `event` | `events`, `events --watch` |
+| `log` | `logs`, `logs --watch`: one `LogRecord` (`message`, `time`, `source`, `level`) |
 | `probe-run`, `probe-summary` | `probe …` |
 | `conformance-summary` | `conformance` |
 | `firmware` | `firmware update`, one per step: `event` names the library's `UpdateEvent` (`Connecting`, `Streaming`, `Progress`, ...) and carries its fields; after the update, `Reconnected` or `ReconnectTimedOut` with `seconds`. A failed update's `error` names its kind in `failure` and says whether anything was written and whether the radio may still be in its loader |

@@ -14,6 +14,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.meshtastic.sdk.AutoReconnectConfig
 import org.meshtastic.sdk.ConnectionState
 import org.meshtastic.sdk.RadioClient
+import org.meshtastic.sdk.RadioTransport
 import org.meshtastic.sdk.TransportTarget
 import org.meshtastic.sdk.storage.sqldelight.SqlDelightStorageProvider
 
@@ -24,7 +25,11 @@ internal const val DEFAULT_CONNECT_TIMEOUT_MS: Long = 45_000L
  * Live client + display name, plus a coroutine-safe [close] that best-effort disconnects.
  * Callers MUST close the handle; use `try { … } finally { session.close() }`.
  */
-internal data class SessionHandle(val client: RadioClient, val displayName: String) {
+internal data class SessionHandle(
+    val client: RadioClient,
+    val displayName: String,
+    val transport: RadioTransport? = null,
+) {
     suspend fun close() {
         val _ = runCatching { client.disconnect() }
     }
@@ -54,13 +59,14 @@ internal suspend fun connect(ref: TransportTarget, timeoutMs: Long, out: Output)
     }
 
     val client = RadioClient.Builder()
+        .cliLogging(out.sdkLogging)
         .autoReconnect(AutoReconnectConfig.Disabled)
         .transport(opened.transport)
         .storage(SqlDelightStorageProvider(baseDir = ""))
         .build()
 
     out.human("Connecting via ${ref.label} (${opened.displayName}) …")
-    return awaitConnected(client, opened.displayName, timeoutMs, out)
+    return awaitConnected(client, opened.displayName, timeoutMs, out, opened.transport)
 }
 
 /** Connects [client] within [timeoutMs]. A failure is reported once, with the exit code it earns. */
@@ -69,6 +75,7 @@ internal suspend fun awaitConnected(
     displayName: String,
     timeoutMs: Long,
     out: Output,
+    transport: RadioTransport? = null,
 ): SessionResult {
     val outcome = withTimeoutOrNull(timeoutMs) {
         try {
@@ -86,7 +93,7 @@ internal suspend fun awaitConnected(
     return when (outcome) {
         Outcome.OK -> {
             out.human("Connected.")
-            SessionResult.Ready(SessionHandle(client, displayName))
+            SessionResult.Ready(SessionHandle(client, displayName, transport))
         }
 
         Outcome.Timeout -> {

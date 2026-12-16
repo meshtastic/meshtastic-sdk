@@ -427,5 +427,5 @@ internal class SendText : BaseCommand(name = "text") {
 internal fun parseDest(raw: String): NodeId? =
     if (raw.equals("BROADCAST", ignoreCase = true)) NodeId.BROADCAST else parseNodeNum(raw)?.let(::NodeId)
 
-private const val DEFAULT_STREAM_TIMEOUT_MS = 30_000L
+internal const val DEFAULT_STREAM_TIMEOUT_MS = 30_000L
 private const val DEFAULT_AWAIT_MS = 30_000L

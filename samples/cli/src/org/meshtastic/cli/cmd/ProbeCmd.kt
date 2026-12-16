@@ -22,6 +22,7 @@ import org.meshtastic.cli.BaseCommand
 import org.meshtastic.cli.internal.ExitCodes
 import org.meshtastic.cli.internal.Output
 import org.meshtastic.cli.internal.ProbeTimings
+import org.meshtastic.cli.internal.cliLogging
 import org.meshtastic.cli.internal.findRadio
 import org.meshtastic.sdk.AutoReconnectConfig
 import org.meshtastic.sdk.ConnectionState
@@ -277,6 +278,7 @@ private suspend fun runProbeLoop(
             return@repeat
         }
         val client = RadioClient.Builder()
+            .cliLogging(out.sdkLogging)
             .autoReconnect(AutoReconnectConfig.Disabled)
             .transport(transport)
             .storage(SqlDelightStorageProvider(baseDir = ""))

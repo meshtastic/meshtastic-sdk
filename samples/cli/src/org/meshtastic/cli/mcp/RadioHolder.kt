@@ -26,6 +26,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.meshtastic.cli.internal.NoDeviceException
 import org.meshtastic.cli.internal.OpenedTransport
+import org.meshtastic.cli.internal.SdkLogging
+import org.meshtastic.cli.internal.cliLogging
 import org.meshtastic.cli.internal.openTransport
 import org.meshtastic.sdk.AutoReconnectConfig
 import org.meshtastic.sdk.ConnectionState
@@ -58,6 +60,7 @@ internal data class LiveRadio(
  */
 internal class RadioHolder(
     private val scope: CoroutineScope,
+    private val logging: SdkLogging = SdkLogging(),
     private val open: suspend (TransportTarget) -> OpenedTransport = ::openTransport,
 ) {
     private val current = MutableStateFlow<LiveRadio?>(null)
@@ -85,6 +88,7 @@ internal class RadioHolder(
         // A long-lived session reconnects after a drop, reopening the radio it found first: a BLE needle that
         // rescans could match a neighbor.
         val client = RadioClient.Builder()
+            .cliLogging(logging)
             .autoReconnect(AutoReconnectConfig(maxAttempts = RECONNECT_ATTEMPTS))
             .transport(opened.transport.identity) { attempt, _ ->
                 if (attempt == 0) opened.transport else open(opened.again ?: ref).transport

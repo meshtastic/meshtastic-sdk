@@ -37,7 +37,7 @@ internal var envelopeStream: PrintStream? = null
  * `error` envelopes always go to stdout so a `--json` consumer can parse them; a
  * human-readable copy is also written to stderr.
  */
-internal class Output(val json: Boolean) {
+internal class Output(val json: Boolean, val sdkLogging: SdkLogging = SdkLogging()) {
 
     fun emit(type: String, build: JsonObjectBuilder.() -> Unit) {
         if (!json) return

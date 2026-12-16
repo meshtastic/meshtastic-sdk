@@ -34,6 +34,7 @@ import org.meshtastic.cli.BaseCommand
 import org.meshtastic.cli.TransportOptions
 import org.meshtastic.cli.internal.ExitCodes
 import org.meshtastic.cli.internal.ProbeTimings
+import org.meshtastic.cli.internal.cliLogging
 import org.meshtastic.cli.internal.openTransport
 import org.meshtastic.cli.internal.packetText
 import org.meshtastic.proto.NodeInfo
@@ -71,6 +72,7 @@ internal class TuiCmd : BaseCommand(name = "tui") {
             exit(ExitCodes.NO_DEVICE)
         }
         val client = RadioClient.Builder()
+            .cliLogging(out.sdkLogging)
             .transport(opened.transport)
             .storage(SqlDelightStorageProvider(baseDir = ""))
             .build()
