@@ -59,6 +59,7 @@ internal fun summarizeToRadio(message: ToRadio): String {
         message.xmodemPacket != null -> "xmodemPacket"
         message.mqttClientProxyMessage != null -> "mqttClientProxyMessage"
         message.heartbeat != null -> "heartbeat"
+        message.client_hello != null -> "client_hello"
         else -> "other"
     }
     val packet = message.packet?.let { " ${summarizePacket(it)}" }.orEmpty()
