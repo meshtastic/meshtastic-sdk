@@ -8,6 +8,9 @@
 package org.meshtastic.sdk
 
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -74,6 +77,30 @@ class ClientHelloTest {
         assertEquals(stamped, ClientHellos.build(appId = "", appVersion = "").protobufs_version)
     }
 
+    // Regression: the hello sent only from handleConnect, or only on the first link, leaves a link the SDK reopens
+    // after a drop with no hello (design#195 requirement 1).
+    @Test
+    fun aLinkTheSdkReopensAfterADropStartsWithAHello() = runTest(timeout = 30.seconds) {
+        val links = mutableListOf<HelloLink>()
+        val client = RadioClient.Builder()
+            .transport(RECONNECT_IDENTITY) { _, _ -> HelloLink().also { links += it } }
+            .storage(InMemoryStorageProvider())
+            .autoSyncTimeOnConnect(false)
+            .coroutineContext(backgroundScope.coroutineContext)
+            .autoReconnect(AutoReconnectConfig())
+            .build()
+        client.connect()
+
+        links.single().drop()
+        runCurrent()
+        client.connection.first { it == ConnectionState.Connected }
+
+        assertEquals(2, links.size, "the SDK opened a second link")
+        val sent = links[1].sent
+        assertNotNull(sent.first().client_hello, "the reopened link starts with its own hello")
+        assertEquals(STAGE1_NONCE, sent[1].want_config_id, "want_config_id follows the hello on the reopened link")
+    }
+
     private fun FakeRadioTransport.outboundToRadio(): List<ToRadio> = outboundFrames().mapNotNull { frame ->
         val bytes = frame.bytes.toByteArray()
         if (bytes.size <= 4) return@mapNotNull null
@@ -93,7 +120,42 @@ class ClientHelloTest {
         .apply(configure)
         .build()
 
+    /** One link the SDK opens: a [FakeRadioTransport] that answers the handshake, records each ToRadio, and drops. */
+    private class HelloLink : RadioTransport {
+        private val inner = FakeRadioTransport(RECONNECT_IDENTITY, autoHandshake = true)
+        private val stateFlow = MutableStateFlow<TransportState>(TransportState.Disconnected)
+        val sent = mutableListOf<ToRadio>()
+
+        override val identity: TransportIdentity = inner.identity
+        override val state: StateFlow<TransportState> = stateFlow
+
+        override suspend fun connect() {
+            inner.connect()
+            stateFlow.value = TransportState.Connected
+        }
+
+        override suspend fun disconnect() {
+            inner.disconnect()
+            stateFlow.value = TransportState.Disconnected
+        }
+
+        override suspend fun send(frame: Frame) {
+            val bytes = frame.bytes.toByteArray()
+            if (bytes.size > 4) {
+                sent += ToRadio.ADAPTER.decode(bytes.copyOfRange(4, bytes.size))
+            }
+            inner.send(frame)
+        }
+
+        override fun frames(): Flow<Frame> = inner.frames()
+
+        fun drop() {
+            stateFlow.value = TransportState.Error(MeshtasticException.Transport("link lost"), recoverable = true)
+        }
+    }
+
     private companion object {
         const val STAGE1_NONCE = 69420
+        val RECONNECT_IDENTITY = TransportIdentity("fake:hello-reconnect")
     }
 }
