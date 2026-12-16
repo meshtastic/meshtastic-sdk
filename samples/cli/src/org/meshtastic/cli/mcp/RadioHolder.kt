@@ -24,6 +24,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.meshtastic.cli.CLI_APP_ID
+import org.meshtastic.cli.CLI_VERSION
 import org.meshtastic.cli.internal.NoDeviceException
 import org.meshtastic.cli.internal.OpenedTransport
 import org.meshtastic.cli.internal.openTransport
@@ -85,6 +87,7 @@ internal class RadioHolder(
         // A long-lived session reconnects after a drop, reopening the radio it found first: a BLE needle that
         // rescans could match a neighbor.
         val client = RadioClient.Builder()
+            .clientIdentity(CLI_APP_ID, CLI_VERSION)
             .autoReconnect(AutoReconnectConfig(maxAttempts = RECONNECT_ATTEMPTS))
             .transport(opened.transport.identity) { attempt, _ ->
                 if (attempt == 0) opened.transport else open(opened.again ?: ref).transport

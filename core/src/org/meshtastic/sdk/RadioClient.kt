@@ -36,6 +36,7 @@ import org.meshtastic.proto.ToRadio
 import org.meshtastic.proto.User
 import org.meshtastic.sdk.internal.AdminApiImpl
 import org.meshtastic.sdk.internal.AdminEditLocks
+import org.meshtastic.sdk.internal.ClientHellos
 import org.meshtastic.sdk.internal.FileTransferApiImpl
 import org.meshtastic.sdk.internal.MeshEngine
 import org.meshtastic.sdk.internal.MqttProxyApiImpl
@@ -942,6 +943,8 @@ public class RadioClient internal constructor(
         private var autoReconnectConfig: AutoReconnectConfig = AutoReconnectConfig()
         private var skipNodeDb: Boolean = false
         private var sessionReceiveCapacity: Int? = null
+        private var clientAppId: String = ""
+        private var clientAppVersion: String = ""
 
         /**
          * Set a pre-built [RadioTransport] instance directly.
@@ -1070,6 +1073,23 @@ public class RadioClient internal constructor(
          * unconditionally (see `protocol.md` §16).
          */
         public fun disableBleHeartbeat(): Builder = apply { bleHeartbeatEnabled = false }
+
+        /**
+         * Name the app in the `ClientHello` the SDK sends as the first `ToRadio` of every link, so the
+         * radio's logs and connection status can attribute the link to it (design#195).
+         *
+         * [appId] is a stable lowercase reverse-DNS identifier, the same on every install. [appVersion] is
+         * the version the user sees; a non-release build appends semver build metadata naming its commit,
+         * e.g. `2.8.6+g1a2b3c4.debug`. Each is cut to its byte limit (48) on a UTF-8 boundary. Put no user or
+         * device identifiers in either. The SDK fills the library, its version, the platform and the linked protobufs version itself, and
+         * sends a hello without app fields when this is not called. The radio never gates anything on it.
+         *
+         * @since 0.10.0
+         */
+        public fun clientIdentity(appId: String, appVersion: String): Builder = apply {
+            clientAppId = appId
+            clientAppVersion = appVersion
+        }
 
         /**
          * Enable protocol-level logging.
@@ -1212,6 +1232,7 @@ public class RadioClient internal constructor(
                 protocolLogLevel = protocolLogLevel,
                 payloadRedactor = payloadRedactor,
                 sessionReceiveCapacity = sessionReceiveCapacity,
+                clientHello = ClientHellos.build(clientAppId, clientAppVersion),
             )
 
             return RadioClient(

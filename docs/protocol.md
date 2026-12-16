@@ -255,6 +255,7 @@ message ToRadio {
     XModem     xmodemPacket        = 5;  // File transfer (see §15)
     MqttClientProxyMessage mqttClientProxyMessage = 6;  // (see §14)
     Heartbeat  heartbeat           = 7;  // Liveness ping (see §16)
+    ClientHello client_hello       = 9;  // Names the client software, before want_config_id (see §6)
   }
 }
 ```
@@ -400,6 +401,7 @@ Under `69421`, Stage 2 sends rows 1 to 3, then row 9 (`OTHER_NODEINFOS` × N), t
 7. Outbound packets queued in the node's router during the handshake are sent after `config_complete_id`. Incoming `MqttClientProxyMessage` from the client is dropped with a warning log during the handshake.
 8. Send `want_config_id` once per stage. `PhoneAPI::handleToRadio` calls `handleStartConfig()` for every `want_config_id` and `handleStartConfig` restarts the state machine with no in-flight guard (`firmware:src/mesh/PhoneAPI.cpp`); BLE drops only a write byte-identical to the previous one (`NimbleBluetooth.cpp`, `lastToRadio`). The Android app removed its in-session resend after a second `want_config_id` crashed a T-Beam on 2.7.25 (`MeshConnectionManagerImpl.scheduleStallGuard`), and recovers a stalled stage with a fresh session instead. The SDK sends Stage 1 once and fails with `HandshakeTimeout` after 20 s without a frame of the dump (`STAGE1_TIMEOUT_MS`, re-armed on each frame as Android re-arms its stage guard on progress), or at 200 s in total, Android's 10 x budget ceiling.
 9. Fail a stage on lack of progress, not on its total length: a large NodeDB over BLE streams for minutes. The SDK fails Stage 2 when a 30 s window (`STAGE2_PROGRESS_TICK_MS`) passes with no frame, and ends a stage that keeps streaming without completing at 600 s (`STAGE2_HARD_CAP_MS`), the Android app's ceiling of 10 times its 60 s Stage 2 budget (`STAGE_GUARD_TOTAL_CAP_FACTOR`).
+10. Send `ToRadio.client_hello` once per link, after the wake bytes and before the Stage 1 `want_config_id`, and again on every reconnect, never on a re-request within the same link (design#195). It names the app (`RadioClient.Builder.clientIdentity`), the SDK as `library` with its version, the platform, and the protobufs version stamped into the `org.meshtastic:protobufs` artifact the app links (`FieldMetadataRegistry.protobufsVersion`), each cut to its `mesh.options` byte limit on a UTF-8 boundary: firmware drops a hello that exceeds one. There is no reply and nothing waits on it; firmware that predates it ignores an unknown `ToRadio` variant (`PhoneAPI::handleToRadio`, `default:`). The radio uses it only for its logs and connection status. It carries no user or device identifiers.
 
 ### Node DB after the handshake
 
@@ -549,7 +551,7 @@ message Data {
 | `PAGING_APP` | 38 | reserved | — | Acknowledged paging; 2.8.2 defines no payload message |
 | `SERIAL_APP` | 64 | UTF-8 / bytes | both | Serial-bridge module |
 | `STORE_FORWARD_APP` | 65 | `StoreAndForward` | both | Store-and-forward router |
-| `RANGE_TEST_APP` | 66 | UTF-8 sequence numbers | both | Range testing module |
+| `RANGE_TEST_APP` | 66 | UTF-8 sequence numbers | both | Range testing module; deprecated since 2.8.0, which compiles it out |
 | `TELEMETRY_APP` | 67 | `Telemetry` | both | DeviceMetrics / EnvironmentMetrics / etc. |
 | `ZPS_APP` | 68 | proprietary | — | Reserved |
 | `SIMULATOR_APP` | 69 | proprietary | — | Reserved |

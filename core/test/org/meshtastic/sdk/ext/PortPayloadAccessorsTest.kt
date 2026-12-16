@@ -49,11 +49,15 @@ class PortPayloadAccessorsTest {
         assertNull(MeshPacket.Builder().build().asAlertText())
     }
 
-    @Test fun rangeTestTextDecodes() {
+    @Suppress("DEPRECATION")
+    @Test
+    fun rangeTestTextDecodes() {
         assertEquals("seq 7", pkt(PortNum.RANGE_TEST_APP, "seq 7".encodeUtf8().toByteArray()).asRangeTestText())
     }
 
-    @Test fun rangeTestTextWrongPortReturnsNull() {
+    @Suppress("DEPRECATION")
+    @Test
+    fun rangeTestTextWrongPortReturnsNull() {
         assertNull(pkt(PortNum.ALERT_APP, "x".encodeUtf8().toByteArray()).asRangeTestText())
     }
 
@@ -62,7 +66,9 @@ class PortPayloadAccessorsTest {
         assertEquals("door open", text)
     }
 
-    @Test fun detectionSensorTextWrongPortReturnsNull() {
+    @Suppress("DEPRECATION")
+    @Test
+    fun detectionSensorTextWrongPortReturnsNull() {
         assertNull(pkt(PortNum.RANGE_TEST_APP, "x".encodeUtf8().toByteArray()).asDetectionSensorText())
     }
 

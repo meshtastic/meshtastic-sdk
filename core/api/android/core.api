@@ -2037,6 +2037,7 @@ public final class org/meshtastic/sdk/RadioClient$Builder {
 	public static synthetic fun autoReconnect-ZIP-zzg$default (Lorg/meshtastic/sdk/RadioClient$Builder;ZJJLjava/lang/Integer;DDJLjava/lang/Integer;ILjava/lang/Object;)Lorg/meshtastic/sdk/RadioClient$Builder;
 	public final fun autoSyncTimeOnConnect (Z)Lorg/meshtastic/sdk/RadioClient$Builder;
 	public final fun build ()Lorg/meshtastic/sdk/RadioClient;
+	public final fun clientIdentity (Ljava/lang/String;Ljava/lang/String;)Lorg/meshtastic/sdk/RadioClient$Builder;
 	public final fun clock (Lkotlin/time/Clock;)Lorg/meshtastic/sdk/RadioClient$Builder;
 	public final fun coroutineContext (Lkotlin/coroutines/CoroutineContext;)Lorg/meshtastic/sdk/RadioClient$Builder;
 	public final fun disableBleHeartbeat ()Lorg/meshtastic/sdk/RadioClient$Builder;

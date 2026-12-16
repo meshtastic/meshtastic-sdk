@@ -53,6 +53,13 @@ shellcheck scripts/*.sh
 echo "[tooling] Testing changelog.sh"
 bash scripts/changelog_test.sh
 
+echo "[tooling] Checking SDK_VERSION matches VERSION"
+want="$(tr -d '[:space:]' < VERSION)"
+if ! grep -qxF "internal const val SDK_VERSION: String = \"$want\"" core/src/org/meshtastic/sdk/internal/SdkVersion.kt; then
+  echo "core/src/org/meshtastic/sdk/internal/SdkVersion.kt does not hold VERSION ($want); run scripts/set-version.sh $want" >&2
+  exit 1
+fi
+
 echo "[tooling] Validating changelog fragments"
 scripts/changelog.sh check
 

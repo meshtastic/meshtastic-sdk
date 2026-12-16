@@ -91,6 +91,7 @@ class DeviceProfileTest {
             wb.store_forward =
                 ModuleConfig.StoreForwardConfig.Builder().also { it.enabled = true }.build()
         }.build(),
+        @Suppress("DEPRECATION")
         ModuleConfig.Builder().also { wb ->
             wb.range_test =
                 ModuleConfig.RangeTestConfig.Builder().also { it.enabled = true }.build()

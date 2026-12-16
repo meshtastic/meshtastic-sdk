@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Sets the version every published module carries, in the three places that hold it: VERSION, the publishing block
-# of published.module-template.yaml, and bom/pom.xml.
+# Sets the version every published module carries, in the four places that hold it: VERSION, the publishing block
+# of published.module-template.yaml, bom/pom.xml, and SDK_VERSION in core, which the ClientHello reports.
 #
 #   scripts/set-version.sh <version>
 set -euo pipefail
@@ -25,6 +25,17 @@ if awk -v want="<version>$version</version>" '/<version>/ && !index($0, want) { 
   echo "$pom still holds a version other than $version" >&2
   exit 1
 fi
+
+# The ClientHello carries a snapshot as <tag>+g<sha> (design#195), not its Maven name, which runs past the field.
+if [[ $version =~ ^([0-9]+\.[0-9]+\.[0-9]+)(-b-[0-9A-Za-z-]+)?\.[0-9]+-(g[0-9a-f]+)-SNAPSHOT$ ]]; then
+  hello_version="${BASH_REMATCH[1]}+${BASH_REMATCH[3]}"
+else
+  hello_version=$version
+fi
+kt=$root/core/src/org/meshtastic/sdk/internal/SdkVersion.kt
+awk -v v="$hello_version" '/^internal const val SDK_VERSION: String = / { $0 = "internal const val SDK_VERSION: String = \"" v "\""; n++ } 1
+  END { exit n != 1 }' "$kt" > "$kt.tmp" || { rm -f "$kt.tmp"; echo "no SDK_VERSION in $kt" >&2; exit 1; }
+mv "$kt.tmp" "$kt"
 
 printf '%s\n' "$version" > "$root/VERSION"
 echo "version $version"

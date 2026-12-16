@@ -36,6 +36,7 @@ import kotlinx.coroutines.yield
 import okio.ByteString
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.proto.AdminMessage
+import org.meshtastic.proto.ClientHello
 import org.meshtastic.proto.Data
 import org.meshtastic.proto.DeviceConnectionStatus
 import org.meshtastic.proto.DisplayPalette
@@ -137,6 +138,7 @@ internal class MeshEngine(
     private val protocolLogLevel: LogLevel = LogLevel.NONE,
     private val payloadRedactor: PayloadRedactor = PayloadRedactor.Default,
     sessionReceiveCapacity: Int? = null,
+    private val clientHello: ClientHello = ClientHellos.build(appId = "", appVersion = ""),
 ) {
 
     val connectionState = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
@@ -1453,6 +1455,10 @@ internal class MeshEngine(
             val wakeBytes = byteArrayOf(0x94.toByte(), 0x94.toByte(), 0x94.toByte(), 0x94.toByte())
             outbound.trySend(OutboundFrame(Frame(wakeBytes.toByteString()), generation = generation))
         }
+
+        // Once per link and before want_config_id (design#195); never in requestStage1Config, which re-enters
+        // on the same link after a lockdown unlock or a renumber.
+        sendToRadio(ToRadio.Builder().also { wb -> wb.client_hello = clientHello }.build())
 
         requestStage1Config()
     }

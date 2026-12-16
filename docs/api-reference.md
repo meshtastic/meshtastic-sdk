@@ -52,12 +52,13 @@ RadioClient.Builder()
     .presenceTimeout(2.hours)                                          // default: 2 h, node offline threshold
     .autoReconnect(AutoReconnectConfig())                              // default: on
     .skipNodeDb()                                                      // default: off
+    .clientIdentity("org.example.app", "1.2.3")                         // default: no app fields in the ClientHello
     .build()
 ```
 
 `build()` throws `IllegalArgumentException` without `transport(...)` and `storage(...)`. The builder takes a constructed `RadioTransport`; there is no `transport(TransportSpec)` overload. To turn a user-typed target into a transport, parse it with `TransportTarget.parse` (see [Transport targets](#transport-targets)) and open the matching transport in host code.
 
-`autoSyncTimeOnConnect(true)` sends one `set_time_only` as soon as the Stage 1 `my_info` arrives, so firmware can re-date packets it queued without a clock while they are still queued (best effort; see `architecture/handshake-fsm.md`). `disableBleHeartbeat()` stops the 30 s heartbeat on BLE only; TCP and serial always send it.
+`autoSyncTimeOnConnect(true)` sends one `set_time_only` as soon as the Stage 1 `my_info` arrives, so firmware can re-date packets it queued without a clock while they are still queued (best effort; see `architecture/handshake-fsm.md`). `disableBleHeartbeat()` stops the 30 s heartbeat on BLE only; TCP and serial always send it. `clientIdentity(appId, appVersion)` names the app in the `ClientHello` sent before `want_config_id` on every link, which the radio uses only for its logs and connection status (`protocol.md` §6, rule 10).
 
 Kotlin callers can use the builder-lambda factory instead:
 
@@ -580,7 +581,7 @@ Firmware holds one open edit per node, so `editSettings` and `batch` calls to th
 
 ### Config builders
 
-`AdminApi` extensions that read one config section with `getConfig` or `getModuleConfig`, pass it to the block, and write the result with `setConfig` or `setModuleConfig`: eight for `Config` (`setDeviceConfig`, `setPositionConfig`, `setPowerConfig`, `setNetworkConfig`, `setDisplayConfig`, `setLoraConfig`, `setBluetoothConfig`, `setSecurityConfig`) and 15 for `ModuleConfig` (`setMqttConfig`, `setSerialConfig`, `setExternalNotificationConfig`, `setStoreForwardConfig`, `setRangeTestConfig`, `setTelemetryConfig`, `setCannedMessageConfig`, `setAudioConfig`, `setRemoteHardwareConfig`, `setNeighborInfoConfig`, `setAmbientLightingConfig`, `setDetectionSensorConfig`, `setPaxcounterConfig`, `setStatusMessageConfig`, `setTrafficManagementConfig`).
+`AdminApi` extensions that read one config section with `getConfig` or `getModuleConfig`, pass it to the block, and write the result with `setConfig` or `setModuleConfig`: eight for `Config` (`setDeviceConfig`, `setPositionConfig`, `setPowerConfig`, `setNetworkConfig`, `setDisplayConfig`, `setLoraConfig`, `setBluetoothConfig`, `setSecurityConfig`) and 15 for `ModuleConfig` (`setMqttConfig`, `setSerialConfig`, `setExternalNotificationConfig`, `setStoreForwardConfig`, `setRangeTestConfig`, `setTelemetryConfig`, `setCannedMessageConfig`, `setAudioConfig`, `setRemoteHardwareConfig`, `setNeighborInfoConfig`, `setAmbientLightingConfig`, `setDetectionSensorConfig`, `setPaxcounterConfig`, `setStatusMessageConfig`, `setTrafficManagementConfig`). `setRangeTestConfig` is deprecated, since the protobufs deprecate Range Test from 2.8.0.
 
 The block's receiver is the section as the targeted device reports it, so fields the block leaves alone keep their values; the device replaces the whole section on a write. A failed read returns its `AdminResult` and writes nothing, and a read whose response lacks the section returns `Failed(NO_RESPONSE)`. On a `forNode` instance both the read and the write go to that node.
 
@@ -794,7 +795,7 @@ Extensions on `MeshPacket` that check `decoded.portnum` and decode the payload. 
 |---|---|---|
 | `asText()` | `TEXT_MESSAGE_APP` | `String` |
 | `asAlertText()` | `ALERT_APP` | `String` |
-| `asRangeTestText()` | `RANGE_TEST_APP` | `String` |
+| `asRangeTestText()` (deprecated) | `RANGE_TEST_APP` | `String` |
 | `asDetectionSensorText()` | `DETECTION_SENSOR_APP` | `String` |
 | `asPosition()` | `POSITION_APP` | `Position` |
 | `asNodeInfoUser()`, `asNodeInfo()` | `NODEINFO_APP` | `User`, `NodeInfo` |

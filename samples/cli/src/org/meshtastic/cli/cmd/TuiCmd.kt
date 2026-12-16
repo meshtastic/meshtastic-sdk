@@ -31,6 +31,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.meshtastic.cli.BaseCommand
+import org.meshtastic.cli.CLI_APP_ID
+import org.meshtastic.cli.CLI_VERSION
 import org.meshtastic.cli.TransportOptions
 import org.meshtastic.cli.internal.ExitCodes
 import org.meshtastic.cli.internal.ProbeTimings
@@ -71,6 +73,7 @@ internal class TuiCmd : BaseCommand(name = "tui") {
             exit(ExitCodes.NO_DEVICE)
         }
         val client = RadioClient.Builder()
+            .clientIdentity(CLI_APP_ID, CLI_VERSION)
             .transport(opened.transport)
             .storage(SqlDelightStorageProvider(baseDir = ""))
             .build()
