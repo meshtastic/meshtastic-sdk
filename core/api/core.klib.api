@@ -2533,6 +2533,7 @@ final class org.meshtastic.sdk/RadioClient { // org.meshtastic.sdk/RadioClient|n
         final fun autoReconnect(org.meshtastic.sdk/AutoReconnectConfig): org.meshtastic.sdk/RadioClient.Builder // org.meshtastic.sdk/RadioClient.Builder.autoReconnect|autoReconnect(org.meshtastic.sdk.AutoReconnectConfig){}[0]
         final fun autoSyncTimeOnConnect(kotlin/Boolean): org.meshtastic.sdk/RadioClient.Builder // org.meshtastic.sdk/RadioClient.Builder.autoSyncTimeOnConnect|autoSyncTimeOnConnect(kotlin.Boolean){}[0]
         final fun build(): org.meshtastic.sdk/RadioClient // org.meshtastic.sdk/RadioClient.Builder.build|build(){}[0]
+        final fun clientIdentity(kotlin/String, kotlin/String): org.meshtastic.sdk/RadioClient.Builder // org.meshtastic.sdk/RadioClient.Builder.clientIdentity|clientIdentity(kotlin.String;kotlin.String){}[0]
         final fun clock(kotlin.time/Clock): org.meshtastic.sdk/RadioClient.Builder // org.meshtastic.sdk/RadioClient.Builder.clock|clock(kotlin.time.Clock){}[0]
         final fun coroutineContext(kotlin.coroutines/CoroutineContext): org.meshtastic.sdk/RadioClient.Builder // org.meshtastic.sdk/RadioClient.Builder.coroutineContext|coroutineContext(kotlin.coroutines.CoroutineContext){}[0]
         final fun disableBleHeartbeat(): org.meshtastic.sdk/RadioClient.Builder // org.meshtastic.sdk/RadioClient.Builder.disableBleHeartbeat|disableBleHeartbeat(){}[0]
