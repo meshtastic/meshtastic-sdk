@@ -15,6 +15,8 @@ import com.github.ajalt.clikt.parameters.options.split
 import com.github.ajalt.clikt.parameters.types.int
 import kotlinx.coroutines.runBlocking
 import org.meshtastic.cli.BaseCommand
+import org.meshtastic.cli.CLI_APP_ID
+import org.meshtastic.cli.CLI_VERSION
 import org.meshtastic.cli.TransportOptions
 import org.meshtastic.cli.conformance.ScenarioResult
 import org.meshtastic.cli.conformance.Scenarios
@@ -188,6 +190,7 @@ internal class ConformanceCmd : BaseCommand(name = "conformance") {
         val first = openTransport(tx.transport).transport
         var unused: RadioTransport? = first
         return RadioClient.Builder()
+            .clientIdentity(CLI_APP_ID, CLI_VERSION)
             .autoReconnect(AutoReconnectConfig.Disabled)
             // Serial transports are single-use, so cs6's reconnect needs a fresh one.
             .transport(first.identity) { _, _ ->

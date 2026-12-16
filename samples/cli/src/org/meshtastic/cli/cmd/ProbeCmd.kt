@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.meshtastic.cli.BaseCommand
+import org.meshtastic.cli.CLI_APP_ID
+import org.meshtastic.cli.CLI_VERSION
 import org.meshtastic.cli.internal.ExitCodes
 import org.meshtastic.cli.internal.Output
 import org.meshtastic.cli.internal.ProbeTimings
@@ -277,6 +279,7 @@ private suspend fun runProbeLoop(
             return@repeat
         }
         val client = RadioClient.Builder()
+            .clientIdentity(CLI_APP_ID, CLI_VERSION)
             .autoReconnect(AutoReconnectConfig.Disabled)
             .transport(transport)
             .storage(SqlDelightStorageProvider(baseDir = ""))

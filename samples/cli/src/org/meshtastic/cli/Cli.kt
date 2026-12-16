@@ -129,6 +129,9 @@ internal fun RawOption.optionalDurationMs() = convert { raw -> parseDurationMs(r
 
 internal const val CLI_VERSION = "0.2.0-dev"
 
+/** The app id the CLI names itself by in its ClientHello. */
+internal const val CLI_APP_ID = "org.meshtastic.cli"
+
 /**
  * Parses and runs [args] on [root] and returns the process exit code. Clikt exits 1 for its own usage
  * errors and 0 for a missing subcommand; the CLI's contract is [ExitCodes.USAGE], with `error` and `done`

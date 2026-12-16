@@ -11,6 +11,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import org.meshtastic.cli.CLI_APP_ID
+import org.meshtastic.cli.CLI_VERSION
 import org.meshtastic.sdk.AutoReconnectConfig
 import org.meshtastic.sdk.ConnectionState
 import org.meshtastic.sdk.RadioClient
@@ -54,6 +56,7 @@ internal suspend fun connect(ref: TransportTarget, timeoutMs: Long, out: Output)
     }
 
     val client = RadioClient.Builder()
+        .clientIdentity(CLI_APP_ID, CLI_VERSION)
         .autoReconnect(AutoReconnectConfig.Disabled)
         .transport(opened.transport)
         .storage(SqlDelightStorageProvider(baseDir = ""))
