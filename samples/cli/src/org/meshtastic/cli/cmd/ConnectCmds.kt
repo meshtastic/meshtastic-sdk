@@ -196,7 +196,7 @@ internal class NodesCmd : BaseCommand(name = "nodes") {
         return "$id $name$snr"
     }
 
-    private fun nodeData(op: String, node: NodeInfo): String = "{\"op\":\"$op\",\"node\":${ProtoJson.toJson(node)}}"
+    private fun nodeData(op: String, node: NodeInfo): String = """{"op":"$op","node":${ProtoJson.toJson(node)}}"""
 }
 
 /** `cli packets --transport=… [--watch] [--filter …] [--stream-timeout 30s]` — stream packets. */
@@ -293,12 +293,12 @@ internal class EventsCmd : BaseCommand(name = "events") {
     private fun emitEvent(ev: MeshEvent) = when (ev) {
         is MeshEvent.QueueStatusChanged -> out.emitRaw(
             "event",
-            "{\"kind\":\"QueueStatusChanged\",\"queueStatus\":${ProtoJson.toJson(ev.status)}}",
+            """{"kind":"QueueStatusChanged","queueStatus":${ProtoJson.toJson(ev.status)}}""",
         )
 
         is MeshEvent.Notification -> out.emitRaw(
             "event",
-            "{\"kind\":\"Notification\",\"notification\":${ProtoJson.toJson(ev.notification)}}",
+            """{"kind":"Notification","notification":${ProtoJson.toJson(ev.notification)}}""",
         )
 
         is MeshEvent.PacketsDropped -> out.emit("event") {

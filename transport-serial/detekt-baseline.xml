@@ -1,7 +1,9 @@
-<?xml version="1.0" ?>
+<?xml version='1.0' encoding='UTF-8'?>
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>ThrowsCount:AndroidUsbSerialPorts.kt$AndroidUsbSerialPorts$private fun openTransport( context: Context, device: UsbDevice, baudRate: Int, logger: LogSink, onTextLine: ((String) -&gt; Unit)?, ): RadioTransport</ID>
+    <ID>ThrowsCount:AndroidUsbSerialPorts.kt:AndroidUsbSerialPorts$private fun openTransport: RadioTransport</ID>
+    <ID>ThrowsCount:JSerialCommTransport.kt:JSerialCommTransport$override suspend fun connect</ID>
+    <ID>ThrowsCount:UsbSerialForAndroidTransport.kt:UsbSerialForAndroidTransport$override suspend fun connect</ID>
   </CurrentIssues>
 </SmellBaseline>

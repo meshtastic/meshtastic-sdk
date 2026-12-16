@@ -283,8 +283,8 @@ internal class DfuZipParserTest {
     fun bootloaderParserRefusesACombinedPackage() {
         val combined =
             sdBlManifest.replace(
-                "\"dfu_version\": 0.5,",
-                "\"dfu_version\": 0.5, \"application\": { \"bin_file\": \"a.bin\", \"dat_file\": \"a.dat\" },",
+                """"dfu_version": 0.5,""",
+                """"dfu_version": 0.5, "application": { "bin_file": "a.bin", "dat_file": "a.dat" },""",
             )
         assertFailsWith<DfuException.InvalidPackage> { parseBootloaderDfuZipEntries(sdBlEntries(combined)) }
     }

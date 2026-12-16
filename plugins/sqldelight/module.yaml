@@ -6,6 +6,11 @@ pluginInfo:
 
 # From the consumer's catalog, so the compiler moves with the SQLDelight runtime the module depends on. The dialect on
 # this classpath is the one the compiler uses.
+# Maven Central directly, after the CI mirror, for artifacts newer than its daily sync.
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2
+
 dependencies:
   - $libs.sqldelight.compiler
   - $libs.sqldelight.dialect
