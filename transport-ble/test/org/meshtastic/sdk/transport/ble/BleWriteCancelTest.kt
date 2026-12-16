@@ -18,6 +18,7 @@ import org.meshtastic.sdk.MeshtasticException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -65,12 +66,14 @@ class BleWriteCancelTest {
     }
 
     @Test
-    fun aSendAfterShutdownFailsAsATransportErrorNotAsTheCallersCancellation() = runTest(timeout = 10.seconds) {
-        val transport = BleTransport(FakeBlePeripheral(), address = ADDRESS)
+    fun aSendAfterShutdownFailsAsATransportErrorAndWritesNothing() = runTest(timeout = 10.seconds) {
+        val radio = FakeBlePeripheral()
+        val transport = BleTransport(radio, address = ADDRESS)
         transport.connect()
         transport.shutdown()
 
         assertFailsWith<MeshtasticException.Transport> { transport.send(frame(1)) }
+        assertTrue(radio.written.tryReceive().isFailure, "a frame was written after shutdown")
     }
 
     private fun frame(tag: Int) = Frame(byteArrayOf(0x94.toByte(), 0xC3.toByte(), 0, 1, tag.toByte()).toByteString())

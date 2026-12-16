@@ -503,8 +503,12 @@ public class BleTransport internal constructor(
         // Cancelling a caller does not cancel its GATT write in the OS stack, which refuses the
         // next one ("In Progress" on BlueZ) until it ends: a started write runs to completion in
         // the transport's scope under [writeLock], and the caller only stops waiting for it.
+        val caller = currentCoroutineContext()[Job]
         val write = scope.async(start = CoroutineStart.UNDISPATCHED) {
             writeLock.withLock {
+                // Nothing goes out after shutdown, or for a caller that gave up while it waited.
+                ensureActive()
+                if (caller?.isActive == false) throw CancellationException("send cancelled while queued")
                 withContext(NonCancellable) {
                     // Acknowledged write: firmware exposes `toradio` as CHR_PROPS_WRITE only
                     // (NRF52Bluetooth.cpp:213, NimBLE equivalent) — write-without-response is NOT
@@ -522,8 +526,6 @@ public class BleTransport internal constructor(
                 e,
             )
         } catch (e: CancellationException) {
-            // A write still queued behind another never starts once its caller gave up.
-            write.cancel()
             currentCoroutineContext().ensureActive()
             // The caller is live, so the transport's own scope ended: shutdown or a cancelled parent.
             throw MeshtasticException.Transport("BLE transport to ${identity.forLog()} shut down", e)
