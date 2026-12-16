@@ -8,6 +8,7 @@
 package org.meshtastic.sdk.internal
 
 import org.meshtastic.proto.ClientHello
+import org.meshtastic.proto.FieldMetadataRegistry
 
 /** Builds the `ClientHello` sent as the first `ToRadio` of every link (design#195). */
 internal object ClientHellos {
@@ -25,7 +26,8 @@ internal object ClientHellos {
         appVersion: String,
         platform: ClientHello.Platform = hostPlatform(),
         libraryVersion: String = SDK_VERSION,
-        protobufsVersion: String = "",
+        // Read at run time, so the hello names the protobufs artifact the app links, not the one the SDK built against.
+        protobufsVersion: String = FieldMetadataRegistry.protobufsVersion,
     ): ClientHello = ClientHello.Builder().also { wb ->
         wb.app_id = truncateUtf8(appId, MAX_APP_ID)
         wb.app_version = truncateUtf8(appVersion, MAX_APP_VERSION)

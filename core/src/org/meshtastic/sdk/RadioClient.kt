@@ -1081,7 +1081,7 @@ public class RadioClient internal constructor(
          * [appId] is a stable lowercase reverse-DNS identifier, the same on every install. [appVersion] is
          * the version the user sees; a non-release build appends semver build metadata naming its commit,
          * e.g. `2.8.6+g1a2b3c4.debug`. Each is cut to its byte limit (48) on a UTF-8 boundary. Put no user or
-         * device identifiers in either. The SDK fills the library, its version and the platform itself, and
+         * device identifiers in either. The SDK fills the library, its version, the platform and the linked protobufs version itself, and
          * sends a hello without app fields when this is not called. The radio never gates anything on it.
          *
          * @since 0.10.0

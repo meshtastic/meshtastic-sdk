@@ -12,12 +12,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.meshtastic.proto.FieldMetadataRegistry
 import org.meshtastic.proto.ToRadio
 import org.meshtastic.sdk.internal.ClientHellos
 import org.meshtastic.sdk.testing.FakeRadioTransport
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 /** The `ClientHello` of design#195: first `ToRadio` on a link, before `want_config_id`, within its byte limits. */
@@ -62,6 +64,14 @@ class ClientHelloTest {
         assertEquals("a".repeat(48), hello.app_id)
         // 1 + 2 * 30 bytes; byte 48 is the second half of an é, so the cut lands at 47.
         assertEquals("a" + "é".repeat(23), hello.app_version)
+    }
+
+    @Test
+    fun helloCarriesTheLinkedProtobufsVersion() {
+        // design#195: protobufs_version is what the protobufs generators stamped into the bindings the app links.
+        val stamped = FieldMetadataRegistry.protobufsVersion
+        assertTrue(stamped.isNotEmpty(), "the pinned protobufs snapshot is stamped")
+        assertEquals(stamped, ClientHellos.build(appId = "", appVersion = "").protobufs_version)
     }
 
     private fun FakeRadioTransport.outboundToRadio(): List<ToRadio> = outboundFrames().mapNotNull { frame ->
