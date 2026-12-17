@@ -8,6 +8,10 @@ on:
   merge_group:
   # A manual run also saves the Toolchain caches; pull request runs only restore them.
   workflow_dispatch:
+  # A push to main skips the macOS job when the merge queue already passed its commit, so the daily run is what keeps
+  # that job's dependency and build caches fresh.
+  schedule:
+    - cron: "17 4 * * *"
 
 # A push to main is never canceled: it may be the one run that saves a new cache key.
 concurrency:
@@ -35,6 +39,10 @@ jobs:
 
       - name: Kotlin Toolchain setup
         uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+
+      - name: Restore build/
+        id: build-cache
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-build-cache-restore@4e9b473ba65855ef538a41a11acee45b2f196acd # main
 
       - name: Build every module
         run: ./kotlin build
@@ -130,6 +138,14 @@ jobs:
           fail_ci_if_error: false
           token: ${{ secrets.CODECOV_TOKEN }}
 
+      # build/kover holds this run's coverage data, which a later run's report must not merge.
+      - name: Save build/
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-build-cache-save@4e9b473ba65855ef538a41a11acee45b2f196acd # main
+        with:
+          key: ${{ steps.build-cache.outputs.key }}
+          cache-hit: ${{ steps.build-cache.outputs.cache-hit }}
+          drop: build/kover
+
   # Decides whether the macOS job runs; meshtastic/kmp-toolchain's ci-scope action has the rules. The merge queue always runs
   # it, and a failed scope job runs it rather than skip it.
   scope:
@@ -167,6 +183,10 @@ jobs:
       - name: Kotlin Toolchain setup
         uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
 
+      - name: Restore build/
+        id: build-cache
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-build-cache-restore@4e9b473ba65855ef538a41a11acee45b2f196acd # main
+
       - name: Tests (iOS simulator)
         uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
         with:
@@ -188,3 +208,22 @@ jobs:
 
       - name: iOS sample app (simulator)
         run: ./kotlin build -m parity-ios-app -p iosSimulatorArm64
+
+      - name: Save build/
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-build-cache-save@4e9b473ba65855ef538a41a11acee45b2f196acd # main
+        with:
+          key: ${{ steps.build-cache.outputs.key }}
+          cache-hit: ${{ steps.build-cache.outputs.cache-hit }}
+
+  # Each save supersedes an older entry that holds its share of the cache quota until evicted. Runs no repo code.
+  prune-caches:
+    name: Prune superseded caches
+    needs: [linux, macos]
+    if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Keep the newest main entry of each Toolchain cache
+        uses: meshtastic/kmp-toolchain/actions/prune-caches@4e9b473ba65855ef538a41a11acee45b2f196acd # main
