@@ -8,6 +8,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-17
+
+### Added
+
+- The sample CLI streams the radio's own log lines with `cli logs --transport=… [--watch]`, reading the
+  `logradio` characteristic over Bluetooth and `FromRadio.log_record` over serial; firmware sends none
+  over TCP. It exits 1 when the radio has `security.debug_log_api_enabled` off.
+- The sample CLI writes the SDK's log lines to stderr with the root flags `--log LEVEL` and
+  `--protocol-log`, the latter a line for every frame sent and received without its payload.
+
+### Fixed
+
+- `BleTransport` lets a write whose caller was cancelled finish before starting the next one, so
+  the disconnect goodbye is no longer refused by BlueZ with `In Progress` and reaches the radio.
+
 ## [0.9.1] - 2026-12-13
 
 ### Added
