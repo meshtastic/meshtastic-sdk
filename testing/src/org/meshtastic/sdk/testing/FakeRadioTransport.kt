@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.update
 import okio.ByteString
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.proto.AdminMessage
@@ -78,18 +79,21 @@ public class FakeRadioTransport(
     public var deviceId: ByteString = ByteString.EMPTY
 
     private val _state = MutableStateFlow<TransportState>(TransportState.Disconnected)
-    private val outboundFramesList = mutableListOf<Frame>()
-    private var seedAnswered = false
-    private var inboundChannel = Channel<Frame>(Channel.UNLIMITED)
+
+    // The engine's dispatcher writes while a test thread reads: each piece of shared state is an
+    // atomically updated value, and the frame list is only ever replaced, never mutated in place.
+    private val outbound = MutableStateFlow<List<Frame>>(emptyList())
+    private val seedAnswered = MutableStateFlow(false)
+    private val inbound = MutableStateFlow(Channel<Frame>(Channel.UNLIMITED))
 
     override val state: StateFlow<TransportState> = _state.asStateFlow()
 
     /** Frames that were sent via [send]. */
-    public fun outboundFrames(): List<Frame> = outboundFramesList.toList()
+    public fun outboundFrames(): List<Frame> = outbound.value
 
     /** Inject an arbitrary frame as if received from the radio. */
     public fun injectFrame(frame: Frame) {
-        inboundChannel.trySend(frame)
+        inbound.value.trySend(frame)
     }
 
     /**
@@ -100,7 +104,7 @@ public class FakeRadioTransport(
      * Used by Phase 2 RPC tests to assert that the AdminApi / TelemetryApi / RoutingApi impls
      * actually emitted the expected packets onto the wire.
      */
-    public fun outboundPackets(): List<MeshPacket> = outboundFramesList.mapNotNull { frame ->
+    public fun outboundPackets(): List<MeshPacket> = outbound.value.mapNotNull { frame ->
         val bytes = frame.bytes.toByteArray()
         if (bytes.size < 4) return@mapNotNull null
         val protoBytes = bytes.copyOfRange(4, bytes.size)
@@ -255,25 +259,26 @@ public class FakeRadioTransport(
     }
 
     override suspend fun connect() {
-        seedAnswered = false
-        inboundChannel = Channel(Channel.UNLIMITED)
+        seedAnswered.value = false
+        inbound.value = Channel(Channel.UNLIMITED)
         _state.value = TransportState.Connecting
-        for (frame in frames) inboundChannel.trySend(frame)
+        val channel = inbound.value
+        for (frame in frames) channel.trySend(frame)
         _state.value = TransportState.Connected
     }
 
     override suspend fun disconnect() {
-        inboundChannel.close()
+        inbound.value.close()
         _state.value = TransportState.Disconnected
     }
 
     override suspend fun send(frame: Frame) {
-        outboundFramesList.add(frame)
+        outbound.update { it + frame }
         if (autoHandshake || autoQueueStatus) handleOutboundFrame(frame)
     }
 
     override fun frames(): Flow<Frame> {
-        val ch = inboundChannel
+        val ch = inbound.value
         return flow {
             for (f in ch) emit(f)
         }
@@ -352,8 +357,7 @@ public class FakeRadioTransport(
         } catch (_: Exception) {
             return
         }
-        if (admin.get_owner_request == true && !seedAnswered) {
-            seedAnswered = true
+        if (admin.get_owner_request == true && seedAnswered.compareAndSet(false, true)) {
             val user = User.Builder().also { wb ->
                 wb.id = "!00000001"
                 wb.long_name = "FakeNode"
@@ -381,6 +385,6 @@ public class FakeRadioTransport(
     }
 
     private fun injectFromRadio(fromRadio: FromRadio) {
-        inboundChannel.trySend(fromRadio.toFrame())
+        inbound.value.trySend(fromRadio.toFrame())
     }
 }
