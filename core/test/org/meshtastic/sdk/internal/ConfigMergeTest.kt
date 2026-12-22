@@ -199,6 +199,7 @@ class ConfigMergeTest {
     )
 
     // One sample per member of ModuleConfig.payload_variant, under its proto field name.
+    @Suppress("DEPRECATION") // range_test
     private val moduleSections: List<Pair<String, ModuleConfig>> = listOf(
         "mqtt" to module { it.mqtt = MQTTConfig.Builder().build() },
         "serial" to module { it.serial = ModuleConfig.SerialConfig.Builder().build() },
