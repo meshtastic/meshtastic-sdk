@@ -292,6 +292,30 @@ class BleResilienceTest {
         transport.shutdown()
     }
 
+    // Regression: adapter-turned-away connects counted toward the streak and tripped the GATT refresh.
+    @Test
+    fun adapterUnavailableFailuresDoNotCountTowardTheFailureStreak() = runTest {
+        var available = false
+        val peripheral = FakeBlePeripheral(servicesAfterConnect = { meshtasticServices() })
+        val transport = createDeferredBleTransport(ADDRESS, builderAction = {}, resolveOnEveryConnect = true) {
+            if (!available) throw BleAdapterUnavailableException(ADAPTER_OFF_MESSAGE)
+            peripheral
+        }
+        transport.refreshGattCacheAfterFailures = 1
+        var refreshes = 0
+        transport.gattCacheRefresher = GattCacheRefresher {
+            refreshes++
+            true
+        }
+
+        repeat(2) { assertFailsWith<MeshtasticException.Transport> { transport.connect() } }
+        available = true
+        transport.connect()
+
+        assertEquals(0, refreshes, "the two adapter-turned-away connects left the streak empty")
+        transport.shutdown()
+    }
+
     @Test
     fun shutdownClosesFactoryOwnedPeripheralOnlyOnce() {
         val factoryPeripheral = FakeBlePeripheral()

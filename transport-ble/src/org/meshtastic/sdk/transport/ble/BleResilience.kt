@@ -33,8 +33,10 @@ package org.meshtastic.sdk.transport.ble
  *   or a link that drops within 5 s of connecting), refresh the cached GATT table on the next
  *   connect that reaches the radio, the same way as [refreshStaleGattCache]. Once per failure
  *   streak: a link that stays up for 5 s ends the streak and re-arms it, and a refresh the platform
- *   refuses does not use it up. A stale cache after a radio was away for a long time otherwise
- *   fails every reconnect until the user unpairs. `null` (the default) turns it off.
+ *   refuses does not use it up. A connect the adapter turned away — Bluetooth off, or the host has
+ *   none — does not count either: it never reached the radio. A stale cache after a radio was away
+ *   for a long time otherwise fails every reconnect until the user unpairs. `null` (the default)
+ *   turns it off.
  * @since 0.3.0
  */
 public class BleResilience(

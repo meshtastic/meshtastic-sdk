@@ -367,7 +367,10 @@ public class BleTransport internal constructor(
             if (current) TransportState.Error(failure, recoverable = true) else state
         }
         // A scan quota refusal never reached the radio, so it says nothing about a stale GATT cache.
-        if (current && failure !is BleScanQuotaExceededException) failureStreak.incrementAndGet()
+        // Neither does a connect the adapter turned away: Bluetooth off, or the host has none.
+        if (current && failure !is BleScanQuotaExceededException && failure !is BleAdapterUnavailableException) {
+            failureStreak.incrementAndGet()
+        }
         return current
     }
 

@@ -7,6 +7,7 @@
  */
 package org.meshtastic.sdk.transport.ble
 
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import com.juul.kable.AndroidPeripheral
 import com.juul.kable.InternalKableApi
@@ -46,19 +47,34 @@ internal val ADDRESS_SCAN_RETRY_DELAY: Duration = 1.seconds
  * not a miss: a bonded radio goes straight to its bonded handle, and an unbonded one fails with
  * the refusal, since Android would have silenced the scan.
  *
- * @throws BleScanQuotaExceededException when an unbonded radio's next window is refused.
- * @throws MeshtasticException.Transport when an unbonded radio is not heard in any window; the last
- *   scan failure, if any, is the cause.
+ * @throws BleAdapterUnavailableException when [adapterAvailability] is not [AdapterAvailability.Available],
+ *   before any window opens, bonded radios included: no scan or connect can run without the adapter,
+ *   and the [isBonded] probe is never read.
+ * @throws MeshtasticException.Transport when an unbonded radio is not heard in any window, the last
+ *   scan failure, if any, being the cause. [BleAdapterUnavailableException] is a subclass, so a
+ *   `catch` of this type keeps working unchanged.
  */
 internal suspend fun <A : Any> locateRadio(
     address: String,
-    bonded: Boolean,
+    isBonded: () -> Boolean,
     quota: ScanQuota,
+    adapterAvailability: () -> AdapterAvailability = { AdapterAvailability.Available },
     scanOnce: suspend () -> A?,
-): LocatedRadio<A> = try {
-    scanWindows(address, bonded, quota, scanOnce)
-} catch (e: BleScanQuotaExceededException) {
-    if (bonded) LocatedRadio.BondedHandle else throw e
+): LocatedRadio<A> {
+    adapterUnavailableMessage(adapterAvailability())?.let { throw BleAdapterUnavailableException(it) }
+    val bonded = isBonded()
+    return try {
+        scanWindows(address, bonded, quota, scanOnce)
+    } catch (e: BleScanQuotaExceededException) {
+        if (bonded) LocatedRadio.BondedHandle else throw e
+    }
+}
+
+/** The message for the availability a connect is turned away for; `null` when it is [AdapterAvailability.Available]. */
+private fun adapterUnavailableMessage(availability: AdapterAvailability): String? = when (availability) {
+    AdapterAvailability.Available -> null
+    AdapterAvailability.Off -> ADAPTER_OFF_MESSAGE
+    AdapterAvailability.MissingHardware -> ADAPTER_MISSING_MESSAGE
 }
 
 /** The scan windows of [locateRadio]; a quota refusal ends them and propagates. */
@@ -100,10 +116,11 @@ internal fun <A : Any> createScanFirstBleTransport(
     builderAction: PeripheralBuilder.() -> Unit,
     isBonded: () -> Boolean,
     quota: ScanQuota,
+    adapterAvailability: () -> AdapterAvailability = { AdapterAvailability.Available },
     scanOnce: suspend () -> A?,
     createPeripheral: (LocatedRadio<A>, PeripheralBuilder.() -> Unit) -> Peripheral,
 ): BleTransport = createDeferredBleTransport(address, builderAction, resilience, resolveOnEveryConnect = true) {
-    createPeripheral(locateRadio(address, isBonded(), quota, scanOnce), it)
+    createPeripheral(locateRadio(address, isBonded, quota, adapterAvailability, scanOnce), it)
 }
 
 /** The scan-first transport over Kable's scanner and the host's bond list. */
@@ -117,12 +134,25 @@ internal fun createAndroidScanFirstBleTransport(
     builderAction = builderAction,
     isBonded = { isBondedOnHost(address) },
     quota = platformScanQuota,
+    adapterAvailability = ::bluetoothAdapterAvailability,
     scanOnce = { scanForAddress(address) },
 ) { located, configure ->
     when (located) {
         is LocatedRadio.Advertised -> Peripheral(located.advertisement, configure)
         LocatedRadio.BondedHandle -> Peripheral(address.toIdentifier(), configure)
     }
+}
+
+/**
+ * The adapter's availability, read without a Context: `getDefaultAdapter` is the only route that
+ * needs none, deprecated from API 31 only in favor of `BluetoothManager`, which needs one. A host
+ * without an adapter is [AdapterAvailability.MissingHardware]; a present but disabled one is
+ * [AdapterAvailability.Off]. `isEnabled` needs no runtime permission.
+ */
+@Suppress("DEPRECATION")
+private fun bluetoothAdapterAvailability(): AdapterAvailability {
+    val adapter = BluetoothAdapter.getDefaultAdapter() ?: return AdapterAvailability.MissingHardware
+    return if (adapter.isEnabled) AdapterAvailability.Available else AdapterAvailability.Off
 }
 
 /**

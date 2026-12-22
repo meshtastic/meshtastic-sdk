@@ -31,7 +31,7 @@ class ScanFirstConnectTest {
     fun bondedRadioNotHeardGetsOneFiveSecondScanThenTheBondedHandle() = runTest {
         var scans = 0
 
-        val located = locateRadio<String>(ADDRESS, bonded = true, quota = NoScanQuota) {
+        val located = locateRadio<String>(ADDRESS, isBonded = { true }, quota = NoScanQuota) {
             scans++
             awaitCancellation()
         }
@@ -44,11 +44,43 @@ class ScanFirstConnectTest {
     @Test
     fun bondedRadioWhoseScanFailsStillFallsBackToTheBondedHandle() = runTest {
         val located =
-            locateRadio<String>(ADDRESS, bonded = true, quota = NoScanQuota) {
+            locateRadio<String>(ADDRESS, isBonded = { true }, quota = NoScanQuota) {
                 throw IllegalStateException("scan refused")
             }
 
         assertSame(LocatedRadio.BondedHandle, located)
+    }
+
+    @Test
+    fun adapterUnavailableFailsAtOnceBeforeAnyScanWindow() = runTest {
+        for (availability in listOf(AdapterAvailability.Off, AdapterAvailability.MissingHardware)) {
+            val expected =
+                when (availability) {
+                    AdapterAvailability.Off -> ADAPTER_OFF_MESSAGE
+                    AdapterAvailability.MissingHardware -> ADAPTER_MISSING_MESSAGE
+                    AdapterAvailability.Available -> error("unreachable")
+                }
+            for (bonded in listOf(true, false)) {
+                var scans = 0
+
+                val error =
+                    assertFailsWith<BleAdapterUnavailableException> {
+                        locateRadio<String>(
+                            ADDRESS,
+                            isBonded = { bonded },
+                            quota = NoScanQuota,
+                            adapterAvailability = { availability },
+                        ) {
+                            scans++
+                            awaitCancellation()
+                        }
+                    }
+
+                assertEquals(0, scans, "bonded=$bonded availability=$availability")
+                assertEquals(0L, testScheduler.currentTime, "bonded=$bonded availability=$availability")
+                assertEquals(expected, error.message, "bonded=$bonded availability=$availability")
+            }
+        }
     }
 
     @Test
@@ -57,7 +89,7 @@ class ScanFirstConnectTest {
         val refused = IllegalStateException("scan refused")
 
         val error = assertFailsWith<MeshtasticException.Transport> {
-            locateRadio<String>(ADDRESS, bonded = false, quota = NoScanQuota) {
+            locateRadio<String>(ADDRESS, isBonded = { false }, quota = NoScanQuota) {
                 scans++
                 if (scans == 3) throw refused
                 awaitCancellation()
@@ -75,7 +107,7 @@ class ScanFirstConnectTest {
     fun unbondedRadioHeardInTheSecondScanUsesThatAdvertisement() = runTest {
         var scans = 0
 
-        val located = locateRadio(ADDRESS, bonded = false, quota = NoScanQuota) {
+        val located = locateRadio(ADDRESS, isBonded = { false }, quota = NoScanQuota) {
             scans++
             if (scans == 1) awaitCancellation()
             "advertisement-2"
@@ -89,13 +121,17 @@ class ScanFirstConnectTest {
     @Test
     fun everyConnectScansAgainAndConnectsFromTheFreshAdvertisement() = runTest {
         var scans = 0
+        var probes = 0
         val located = mutableListOf<LocatedRadio<String>>()
         val peripherals = mutableListOf<FakeBlePeripheral>()
         val transport = createScanFirstBleTransport(
             address = ADDRESS,
             resilience = BleResilience.None,
             builderAction = {},
-            isBonded = { true },
+            isBonded = {
+                probes++
+                true
+            },
             quota = NoScanQuota,
             scanOnce = { "advertisement-${++scans}" },
         ) { radio, _ ->
@@ -113,6 +149,7 @@ class ScanFirstConnectTest {
             located.map { assertIs<LocatedRadio.Advertised<String>>(it).advertisement },
         )
         assertEquals(listOf(1, 1), peripherals.map { it.connectCalls })
+        assertEquals(2, probes, "one bond lookup per connect, not reused or duplicated")
         assertEquals(1, peripherals[0].closeCalls)
         transport.shutdown()
         assertEquals(1, peripherals[1].closeCalls)
@@ -157,7 +194,7 @@ class ScanFirstConnectTest {
     fun bondedRadioSkipsTheScanWhenTheQuotaIsSpent() = runTest {
         var scans = 0
 
-        val located = locateRadio(ADDRESS, bonded = true, quota = spentQuota()) {
+        val located = locateRadio(ADDRESS, isBonded = { true }, quota = spentQuota()) {
             scans++
             "advertisement"
         }
@@ -199,7 +236,7 @@ class ScanFirstConnectTest {
 
         // The first window (0-5 s) is the fifth stopped scan; the second, at 6 s, is refused.
         val error = assertFailsWith<BleScanQuotaExceededException> {
-            locateRadio<String>(ADDRESS, bonded = false, quota = quota) {
+            locateRadio<String>(ADDRESS, isBonded = { false }, quota = quota) {
                 scans++
                 awaitCancellation()
             }
