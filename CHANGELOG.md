@@ -8,6 +8,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-22
+
+### Changed
+
+- `org.meshtastic:protobufs` moves from 2.8.3 to 2.8.4.
+
+### Deprecated
+
+- `setRangeTestConfig` and `asRangeTestText` are deprecated, following the protobufs' deprecation
+  of Range Test in 2.8.0 (`RangeTestConfig`, `RANGETEST_CONFIG`, `RANGE_TEST_APP`). Firmware 2.8
+  compiles the module out; both still work against older firmware.
+
+### Fixed
+
+- `FakeRadioTransport` is safe to call from several threads, so `outboundFrames()` no longer throws
+  `ConcurrentModificationException` or loses frames while the engine sends.
+
 ## [0.9.2] - 2026-12-17
 
 ### Added
