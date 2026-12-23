@@ -18,6 +18,7 @@ plugins:
     baselineFile: detekt-baseline.xml
   lint:
     enabled: true
+    ktrs: true
     licenseHeader: config/license-header.txt
 
 repositories:

@@ -5,8 +5,6 @@
  * Licensed under the GPL-3.0-or-later license (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.html)
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-@file:Suppress("ktlint:standard:max-line-length")
-
 package org.meshtastic.sdk
 
 import org.meshtastic.proto.Config.LoRaConfig
@@ -36,6 +34,7 @@ private data class FirmwareRow(
 
 // Transcribed from firmware RadioInterface.cpp regions[] and its RegionProfile
 // definitions at commit 68f47efd.
+@Suppress("ktlint:standard:max-line-length")
 private val FirmwareCommit68f47efdRows = listOf(
     FirmwareRow(RegionCode.US, 902.0f, 928.0f, 100f, 30, false, false, 0f, 0f, true, false, ModemPreset.LONG_FAST, 0),
     FirmwareRow(RegionCode.EU_433, 433.0f, 434.0f, 10f, 10, false, false, 0f, 0f, true, false, ModemPreset.LONG_FAST, 0),
