@@ -31,9 +31,37 @@ internal const val ADAPTER_OFF_MESSAGE = "Bluetooth adapter is off: no scan or c
 internal const val ADAPTER_MISSING_MESSAGE = "Bluetooth is unavailable on this device"
 
 /**
- * A connect turned away before it reached the radio because the host's Bluetooth adapter could not
- * serve it: present but off ([ADAPTER_OFF_MESSAGE]) or absent ([ADAPTER_MISSING_MESSAGE]). Internal,
- * so `catch` blocks keep matching `MeshtasticException.Transport` as before; the message carries the
- * distinction.
+ * Why a connect found the host's Bluetooth adapter unable to serve it.
+ *
+ * @since 0.10.0
  */
-internal class BleAdapterUnavailableException(reason: String) : MeshtasticException.Transport(reason)
+public enum class BleAdapterUnavailableReason {
+    /** The adapter is present but disabled: no scan or connect can start until it is enabled. */
+    Off,
+
+    /** The host has no Bluetooth adapter at all. */
+    MissingHardware,
+}
+
+/**
+ * A [connect][BleTransport.connect] turned away before it reached the radio because the host's
+ * Bluetooth adapter could not serve it: present but disabled, or absent altogether. [reason] says
+ * which, so a host tells Bluetooth-off from missing hardware without matching [message].
+ *
+ * On Android the check runs in the resolve, before any scan window opens, bonded radios included:
+ * a turned-away connect opens no scan window, starts no GATT connect and stays out of the
+ * GATT-refresh failure streak. The connect throws it and publishes it as the cause of the
+ * recoverable `TransportState.Error`; it is itself a [MeshtasticException.Transport], so an
+ * existing catch of that type keeps matching. Only the Android address factory turns a connect
+ * away this way.
+ *
+ * @property reason why the adapter could not serve the connect.
+ * @since 0.10.0
+ */
+public class BleAdapterUnavailableException internal constructor(public val reason: BleAdapterUnavailableReason) :
+    MeshtasticException.Transport(
+        when (reason) {
+            BleAdapterUnavailableReason.Off -> ADAPTER_OFF_MESSAGE
+            BleAdapterUnavailableReason.MissingHardware -> ADAPTER_MISSING_MESSAGE
+        },
+    )

@@ -351,8 +351,12 @@ public class BleTransport internal constructor(
         }
     }
 
-    /** What a failed connect throws; a scan quota refusal stays unwrapped so the caller can read its retryAfter. */
+    /**
+     * What a failed connect throws. A scan quota refusal and a connect the adapter turned away stay
+     * unwrapped, so the caller reads the retryAfter or the reason instead of unwrapping a cause.
+     */
     private fun connectFailure(e: Exception): Exception = e as? BleScanQuotaExceededException
+        ?: e as? BleAdapterUnavailableException
         ?: MeshtasticException.Transport("BLE connect to ${identity.forLog()} failed: ${e.message}", e)
 
     /**

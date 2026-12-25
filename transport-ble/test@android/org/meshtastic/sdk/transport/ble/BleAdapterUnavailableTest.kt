@@ -41,16 +41,13 @@ class BleAdapterUnavailableTest {
             },
         ) { _, _ -> peripheral }
 
-        val error = assertFailsWith<MeshtasticException.Transport> { transport.connect() }
+        val error = assertFailsWith<BleAdapterUnavailableException> { transport.connect() }
 
         assertEquals(0, scans, "no scan window opened")
         assertEquals(0, quota.windows, "the quota saw no scan")
         assertEquals(0, peripheral.connectCalls, "no GATT connect started")
-        assertEquals(ADAPTER_OFF_MESSAGE, assertIs<BleAdapterUnavailableException>(error.cause).message)
-        assertTrue(
-            ADAPTER_OFF_MESSAGE in error.message.orEmpty(),
-            "wrapped text carries the off state: ${error.message}",
-        )
+        assertEquals(ADAPTER_OFF_MESSAGE, error.message)
+        assertEquals(BleAdapterUnavailableReason.Off, error.reason)
         val state = assertIs<TransportState.Error>(transport.state.value)
         assertTrue(state.recoverable)
         assertEquals(ADAPTER_OFF_MESSAGE, assertIs<BleAdapterUnavailableException>(state.cause).message)
@@ -69,9 +66,10 @@ class BleAdapterUnavailableTest {
             scanOnce = { "advertisement" },
         ) { _, _ -> FakeBlePeripheral() }
 
-        val error = assertFailsWith<MeshtasticException.Transport> { transport.connect() }
+        val error = assertFailsWith<BleAdapterUnavailableException> { transport.connect() }
 
-        assertEquals(ADAPTER_MISSING_MESSAGE, assertIs<BleAdapterUnavailableException>(error.cause).message)
+        assertEquals(ADAPTER_MISSING_MESSAGE, error.message)
+        assertEquals(BleAdapterUnavailableReason.MissingHardware, error.reason)
         val state = assertIs<TransportState.Error>(transport.state.value)
         assertEquals(ADAPTER_MISSING_MESSAGE, assertIs<BleAdapterUnavailableException>(state.cause).message)
         assertTrue(
@@ -79,6 +77,43 @@ class BleAdapterUnavailableTest {
             "the message names the missing hardware, not the off state: ${error.message}",
         )
         transport.shutdown()
+    }
+
+    @Test
+    fun hostTellsTheTwoAvailabilityFailuresApartThroughTheTypedFailure() = runTest {
+        val off =
+            createScanFirstBleTransport(
+                address = ADDRESS,
+                resilience = BleResilience.None,
+                builderAction = {},
+                isBonded = { error("the bond probe ran before the availability check") },
+                quota = NoScanQuota,
+                adapterAvailability = { AdapterAvailability.Off },
+                scanOnce = { "advertisement" },
+            ) { _, _ -> FakeBlePeripheral() }
+        val missingHardware =
+            createScanFirstBleTransport(
+                address = ADDRESS,
+                resilience = BleResilience.None,
+                builderAction = {},
+                isBonded = { error("the bond probe ran before the availability check") },
+                quota = NoScanQuota,
+                adapterAvailability = { AdapterAvailability.MissingHardware },
+                scanOnce = { "advertisement" },
+            ) { _, _ -> FakeBlePeripheral() }
+
+        val offError = assertFailsWith<MeshtasticException.Transport> { off.connect() }
+        val missingError = assertFailsWith<MeshtasticException.Transport> { missingHardware.connect() }
+
+        // What a host does with each: catch the transport failure as before and read the reason
+        // off the typed instance, never the message text.
+        assertEquals(BleAdapterUnavailableReason.Off, assertIs<BleAdapterUnavailableException>(offError).reason)
+        assertEquals(
+            BleAdapterUnavailableReason.MissingHardware,
+            assertIs<BleAdapterUnavailableException>(missingError).reason,
+        )
+        off.shutdown()
+        missingHardware.shutdown()
     }
 
     @Test

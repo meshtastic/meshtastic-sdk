@@ -298,7 +298,7 @@ class BleResilienceTest {
         var available = false
         val peripheral = FakeBlePeripheral(servicesAfterConnect = { meshtasticServices() })
         val transport = createDeferredBleTransport(ADDRESS, builderAction = {}, resolveOnEveryConnect = true) {
-            if (!available) throw BleAdapterUnavailableException(ADAPTER_OFF_MESSAGE)
+            if (!available) throw BleAdapterUnavailableException(BleAdapterUnavailableReason.Off)
             peripheral
         }
         transport.refreshGattCacheAfterFailures = 1

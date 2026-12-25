@@ -61,7 +61,7 @@ internal suspend fun <A : Any> locateRadio(
     adapterAvailability: () -> AdapterAvailability = { AdapterAvailability.Available },
     scanOnce: suspend () -> A?,
 ): LocatedRadio<A> {
-    adapterUnavailableMessage(adapterAvailability())?.let { throw BleAdapterUnavailableException(it) }
+    adapterUnavailableReason(adapterAvailability())?.let { throw BleAdapterUnavailableException(it) }
     val bonded = isBonded()
     return try {
         scanWindows(address, bonded, quota, scanOnce)
@@ -70,12 +70,13 @@ internal suspend fun <A : Any> locateRadio(
     }
 }
 
-/** The message for the availability a connect is turned away for; `null` when it is [AdapterAvailability.Available]. */
-private fun adapterUnavailableMessage(availability: AdapterAvailability): String? = when (availability) {
-    AdapterAvailability.Available -> null
-    AdapterAvailability.Off -> ADAPTER_OFF_MESSAGE
-    AdapterAvailability.MissingHardware -> ADAPTER_MISSING_MESSAGE
-}
+/** The unavailability a connect is turned away for; `null` when it is [AdapterAvailability.Available]. */
+private fun adapterUnavailableReason(availability: AdapterAvailability): BleAdapterUnavailableReason? =
+    when (availability) {
+        AdapterAvailability.Available -> null
+        AdapterAvailability.Off -> BleAdapterUnavailableReason.Off
+        AdapterAvailability.MissingHardware -> BleAdapterUnavailableReason.MissingHardware
+    }
 
 /** The scan windows of [locateRadio]; a quota refusal ends them and propagates. */
 private suspend fun <A : Any> scanWindows(
