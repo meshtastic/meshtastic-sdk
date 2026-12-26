@@ -8,6 +8,44 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-26
+
+### Added
+
+- `transport-ble` on Android: `BleAdapterUnavailableException` is public and carries a `reason`
+  (`Off` or `MissingHardware`), and `connect()` throws it instead of wrapping it in a plain
+  `MeshtasticException.Transport`, so a host tells a connect turned away for Bluetooth being off
+  from one turned away for missing hardware, and from any other transport failure, by catching the
+  type and reading the reason. It stays a `MeshtasticException.Transport`, so an existing catch of
+  that type keeps matching, and the messages are unchanged.
+- `RadioSessionEvent.Packet` has `receivedAt`, when the SDK received the packet, and `link`, the new
+  `LinkKind` it arrived over. The previous constructor and `copy` still link.
+- `RadioClient.droppedPackets` emits the packets the SDK drops as a `Duplicate`, `Undecryptable` or
+  `UnknownPort`. A packet lost to a full handshake buffer is still only counted, in
+  `MeshEvent.PacketsDropped`.
+- `RadioSessionEvent.Packet` equality now includes `receivedAt` and `link`.
+
+### Fixed
+
+- `AdminApi.addContact` to the connected node also stores the contact in the SDK's node map, as the
+  device does: its `user` and key, and the favorite, ignored and verified flags the device sets. A
+  new contact was missing from `nodes` and `nodeSnapshot()` until it was heard or the next
+  connection, and `setFavorite`, `toggleMuted` and `removeNode` on it changed nothing there.
+- `transport-ble` on Android: a connect asked for while the Bluetooth adapter is off — or on a
+  host without Bluetooth hardware, which is named in its own message — fails with
+  `MeshtasticException.Transport` in the resolve, before any scan window opens, bonded radios
+  included. Such a connect stays out of the GATT-refresh failure streak.
+- On Android the connection-priority boost is now requested after the connect warmup read
+  settles instead of before it, so the boost window covers the link as the handshake starts;
+  a warmup read that times out or loses the link skips the request for that session.
+- Admin packets to another node carry the device's `lora.hop_limit` (3 until the handshake
+  delivers it) when they have no hop limit of their own, so relays forward remote reads, writes
+  and `editSettings` transactions. This includes `ADMIN_APP` packets sent with `send`.
+- Remote admin reads, and writes to another node inside `editSettings` and `batch`, set `want_ack`,
+  so the connected node resends a packet until it hears it relayed or acknowledged. A read that it
+  gives up on returns `AdminResult.Failed(MAX_RETRANSMIT)` at the RPC timeout, and a routing error
+  the target returns for the request, such as `NO_CHANNEL`, fails the read with that error.
+
 ## [0.9.3] - 2026-12-22
 
 ### Changed
