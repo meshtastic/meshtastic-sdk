@@ -1225,7 +1225,7 @@ internal class MeshEngine(
     /**
      * Prepare an outbound ADMIN_APP packet targeting a **remote** node. One choke point shared
      * by the RPC path ([handlePostRpc]), the ACK'd-send path ([dispatchSend]), and the
-     * fire-and-forget path ([sendAdminPacket]). Three concerns, mirroring the Android
+     * fire-and-forget path ([sendAdminPacket]). Four concerns, mirroring the Android
      * reference client's remote-admin behaviour:
      *
      *  1. **Session passkey** — stamp the *target node's* cached passkey (each node issues its
@@ -1237,9 +1237,11 @@ internal class MeshEngine(
      *     channel 0. Without mutual keys, fall back to a channel named "admin" (legacy
      *     secondary-channel admin).
      *  3. **Priority** — remote admin defaults to RELIABLE (matches the reference client).
+     *  4. **Hop limit** — a zero one becomes [defaultHopLimit]; firmware fills it only on a
+     *     `want_ack` packet, and no node relays a zero.
      *
      * Local admin (`to == myNodeNum`) is returned untouched: the PhoneAPI accepts local admin
-     * without a passkey or PKC.
+     * without a passkey, PKC or hops.
      */
     private fun prepareOutboundAdminPacket(packet: MeshPacket): MeshPacket {
         val decoded = packet.decoded ?: return packet
@@ -1280,12 +1282,14 @@ internal class MeshEngine(
         } else {
             packet.priority
         }
+        val hopLimit = if (packet.hop_limit == 0) defaultHopLimit() else packet.hop_limit
 
-        // Caller already routed the packet itself (custom PKC build) — passkey/priority only.
+        // Caller already routed the packet itself (custom PKC build) — no channel or key change.
         if (packet.pki_encrypted) {
             return packet.newBuilder().also { wb ->
                 wb.decoded = outDecoded
                 wb.priority = priority
+                wb.hop_limit = hopLimit
             }.build()
         }
 
@@ -1299,6 +1303,7 @@ internal class MeshEngine(
                 wb.pki_encrypted = true
                 wb.public_key = targetKey
                 wb.priority = priority
+                wb.hop_limit = hopLimit
             }.build()
         } else {
             val adminIndex = adminChannelIndex() ?: 0
@@ -1306,6 +1311,7 @@ internal class MeshEngine(
                 wb.decoded = outDecoded
                 wb.channel = adminIndex
                 wb.priority = priority
+                wb.hop_limit = hopLimit
             }.build()
         }
     }
