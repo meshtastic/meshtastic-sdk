@@ -31,10 +31,12 @@ import kotlin.concurrent.Volatile
 import kotlin.uuid.Uuid
 
 /**
- * Minimal in-memory [Peripheral]: [connect]/[disconnect] flip [state], [read] returns an
- * empty payload (queue drained, which satisfies the warmup read), [observe] never emits except `logradio`, which replays [logNotifications].
+ * Minimal in-memory [Peripheral]: [connect]/[disconnect] flip [state], [read] answers through
+ * [readBehavior], [observe] never emits except `logradio`, which replays [logNotifications].
  * [connectBehavior] runs first on every connect (1-based call number) so a test can stall or
- * fail one; [servicesAfterConnect] is what discovery reports for that call. [events] records the
+ * fail one; [readBehavior] answers every characteristic read (1-based call number; the default
+ * is the empty drained-queue answer, and [readCalls] counts reads);
+ * [servicesAfterConnect] is what discovery reports for that call. [events] records the
  * order of connect and disconnect calls; [writeFailure] makes every characteristic write throw it.
  * With [holdWrites] each write stays open until [ackWrite], as a write-with-response waits for the
  * radio, and a write while one is open fails as BlueZ refuses it, even when the open write's caller
@@ -46,6 +48,7 @@ import kotlin.uuid.Uuid
 @OptIn(ExperimentalKableApi::class, kotlin.uuid.ExperimentalUuidApi::class)
 internal class FakeBlePeripheral(
     private val connectBehavior: suspend (call: Int) -> Unit = {},
+    private val readBehavior: suspend (call: Int) -> ByteArray = { ByteArray(0) },
     private val servicesAfterConnect: (call: Int) -> List<DiscoveredService>? = { null },
     val events: MutableList<String> = mutableListOf(),
     private val logNotifications: Flow<ByteArray> = emptyFlow(),
@@ -58,6 +61,11 @@ internal class FakeBlePeripheral(
     var connectCalls: Int = 0
         private set
     var closeCalls: Int = 0
+        private set
+
+    // Volatile: the drain reads on Dispatchers.Default, not the test thread.
+    @Volatile
+    var readCalls: Int = 0
         private set
 
     override val scope: CoroutineScope = CoroutineScope(SupervisorJob())
@@ -101,7 +109,10 @@ internal class FakeBlePeripheral(
 
     override suspend fun rssi(): Int = throw UnsupportedOperationException("not used by BleTransport")
 
-    override suspend fun read(characteristic: Characteristic): ByteArray = ByteArray(0)
+    override suspend fun read(characteristic: Characteristic): ByteArray {
+        readCalls++
+        return readBehavior(readCalls)
+    }
 
     /** Every characteristic write that reached the radio, in order. */
     val written: Channel<ByteArray> = Channel(Channel.UNLIMITED)

@@ -49,6 +49,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import okio.ByteString
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.proto.LogRecord
@@ -173,10 +174,13 @@ public class BleTransport internal constructor(
     private val connectGeneration = atomic(0)
 
     /**
-     * Platform hook invoked once per successful link establishment, after the GATT connection
-     * (and Kable's service discovery) completes and before the warmup read. Platform factories
-     * use it for link tuning — e.g. the Android factory negotiates the ATT MTU and requests a
-     * faster connection interval here. Receives a **per-connect-cycle** [CoroutineScope] as
+     * Platform hook invoked once per connect cycle whose warmup read settles: it runs after the
+     * GATT connection (and Kable's service discovery) completes and after the warmup read — any
+     * non-null answer, the empty drained queue included. The read timing out, the link dropping
+     * during it, or disconnect()/shutdown() winning the race skips the hook for that cycle.
+     * Platform factories use it for link tuning — e.g. the Android factory negotiates the ATT
+     * MTU and requests a faster connection interval here. Receives a **per-connect-cycle**
+     * [CoroutineScope] as
      * receiver for scheduling follow-ups (e.g. a delayed priority downgrade). That scope is
      * cancelled at [disconnect] (and [shutdown]), so anything launched into it must not assume
      * it outlives the session. Best-effort: failures are swallowed and never fail the connect.
@@ -258,16 +262,11 @@ public class BleTransport internal constructor(
             refreshGattCacheIfNeeded()
 
             // Child of the transport scope (dies with it on shutdown), but independently
-            // cancellable per connect cycle via cancelJobs()/disconnect().
+            // cancellable per connect cycle via cancelJobs()/disconnect(). Created before the
+            // warmup read so the cycle's tuning scope exists throughout it; the hook itself
+            // only runs once that read has settled (see below).
             val tScope = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
             tuningScope = tScope
-            try {
-                postConnectHook(tScope, peripheral)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // best-effort platform tuning (MTU / connection priority); never fatal.
-            }
 
             stateBridgeJob = peripheral.state
                 .onEach { kableState -> bridgeKableState(kableState) }
@@ -296,19 +295,22 @@ public class BleTransport internal constructor(
                 .launchIn(scope)
 
             // Warmup read: triggers the OS pairing dialog (if needed) before the engine's
-            // handshake clock starts. Timeout is generous for user interaction.
-            try {
-                withTimeout(BOND_WARMUP_TIMEOUT_MS) {
-                    val payload = warmupRead()
-                    if (payload != null && payload.isNotEmpty()) {
+            // handshake clock starts. Timeout is generous for user interaction. Success is
+            // exactly a non-null answer — the empty drained queue included — while a timed-out
+            // window or a link lost during the read yields null.
+            val warmupPayload = withTimeoutOrNull(BOND_WARMUP_TIMEOUT_MS) {
+                warmupRead()?.also { payload ->
+                    if (payload.isNotEmpty()) {
                         frameChannel.send(Frame(prependFraming(payload)))
                     }
                 }
-            } catch (_: TimeoutCancellationException) {
-                // Timeout: user likely still confirming pairing; drain will retry.
             }
             // Warmup window closed; allow bridgeKableState to publish Connected.
             warmupComplete.value = true
+
+            // Link tuning runs only after the warmup read settled, so the platform's request
+            // (e.g. a connection-priority boost) applies to the link as the handshake starts.
+            runPostConnectHook(tScope, warmupPayload, generation)
 
             drainJob = scope.launch {
                 drain.run { payload ->
@@ -348,6 +350,23 @@ public class BleTransport internal constructor(
             } else {
                 CancellationException("BleTransport disconnected during connect", e)
             }
+        }
+    }
+
+    /**
+     * Runs [postConnectHook] for a cycle whose warmup read settled: [warmupPayload] non-null —
+     * the empty drained queue included — and neither shutdown() nor a moved [generation] (a
+     * disconnect or shutdown racing the connect) has won. A timed-out or link-lost warmup skips
+     * the hook for that cycle; a cancelled caller still cancels through.
+     */
+    private suspend fun runPostConnectHook(tScope: CoroutineScope, warmupPayload: ByteArray?, generation: Int) {
+        if (warmupPayload == null || shuttingDown.value || connectGeneration.value != generation) return
+        try {
+            postConnectHook(tScope, peripheral)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // best-effort platform tuning (MTU / connection priority); never fatal.
         }
     }
 
