@@ -277,6 +277,8 @@ internal sealed interface NodeWrite {
 
     data class ToggleMuted(val node: Int) : NodeWrite
 
+    data class Contact(val contact: org.meshtastic.proto.SharedContact) : NodeWrite
+
     /** A fixed position for our own node; `null` removes it. */
     data class FixedPosition(val position: org.meshtastic.proto.Position?) : NodeWrite
 }

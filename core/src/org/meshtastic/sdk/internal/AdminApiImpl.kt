@@ -392,9 +392,10 @@ internal class AdminApiImpl(
 
     // ── Contacts ────────────────────────────────────────────────────────────
 
-    override suspend fun addContact(contact: SharedContact): AdminResult<Unit> = retryOnSessionExpiry {
-        submitAdminAck(AdminMessage.Builder().also { wb -> wb.add_contact = contact }.build())
-    }
+    override suspend fun addContact(contact: SharedContact): AdminResult<Unit> = submitLocalWrite(
+        AdminMessage.Builder().also { wb -> wb.add_contact = contact }.build(),
+        LocalWrite.Node(NodeWrite.Contact(contact)),
+    )
 
     // ── Key verification ────────────────────────────────────────────────────
 

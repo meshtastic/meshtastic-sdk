@@ -265,7 +265,15 @@ public interface AdminApi {
 
     // ── Contacts ────────────────────────────────────────────────────────────
 
-    /** Add a shared contact to the device's contact list. */
+    /**
+     * Store [contact] in the device's NodeDB, adding the node when it is unknown. The device also marks it as a
+     * favorite so that it is not evicted, unless the device's role is `CLIENT_BASE` or it already protects as many
+     * nodes as it can, or as ignored when `should_ignore` is set. `manually_verified` marks the key as verified,
+     * except on an ignored contact.
+     *
+     * The device reports none of this back, so for the connected node [RadioClient.nodes] and
+     * [RadioClient.nodeSnapshot] show the stored contact once the device has acknowledged it.
+     */
     public suspend fun addContact(contact: SharedContact): AdminResult<Unit>
 
     // ── Key verification ────────────────────────────────────────────────────
