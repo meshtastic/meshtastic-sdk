@@ -689,6 +689,7 @@ public class RadioClient internal constructor(
      * resolves it on the host because the firmware only substitutes its default for a `0`
      * on the wire when `want_ack` is set; with `want_ack` off a `0` goes out as a packet that
      * no node relays. Set it explicitly only to override the device default for one packet.
+     * On an `ADMIN_APP` packet to another node a `0` is raised to the device default.
      *
      * Example:
      * ```kotlin

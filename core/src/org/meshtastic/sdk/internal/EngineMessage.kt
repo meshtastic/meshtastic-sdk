@@ -109,6 +109,8 @@ internal sealed interface EngineMessage {
         val receipt: CompletableDeferred<QueueReceipt>,
         /** Completed by the outbound writer once `transport.send` has returned for this frame. */
         val written: CompletableDeferred<Unit>? = null,
+        /** False when no caller reads the routing result, so the send completes once the connected node accepts it. */
+        val awaitsRouting: Boolean = true,
     ) : EngineMessage
 
     data class PacedWriteCompleted(val send: PacedSend) : EngineMessage
@@ -274,6 +276,8 @@ internal sealed interface NodeWrite {
     data class Owner(val user: org.meshtastic.proto.User) : NodeWrite
 
     data class ToggleMuted(val node: Int) : NodeWrite
+
+    data class Contact(val contact: org.meshtastic.proto.SharedContact) : NodeWrite
 
     /** A fixed position for our own node; `null` removes it. */
     data class FixedPosition(val position: org.meshtastic.proto.Position?) : NodeWrite

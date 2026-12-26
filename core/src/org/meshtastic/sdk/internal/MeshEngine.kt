@@ -52,6 +52,7 @@ import org.meshtastic.proto.NodeInfo
 import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.Position
 import org.meshtastic.proto.Routing
+import org.meshtastic.proto.SharedContact
 import org.meshtastic.proto.Telemetry
 import org.meshtastic.proto.ToRadio
 import org.meshtastic.proto.User
@@ -102,6 +103,7 @@ import org.meshtastic.sdk.debug
 import org.meshtastic.sdk.error
 import org.meshtastic.sdk.forLog
 import org.meshtastic.sdk.info
+import org.meshtastic.sdk.toDefaultId
 import org.meshtastic.sdk.transport
 import org.meshtastic.sdk.verbose
 import org.meshtastic.sdk.warn
@@ -726,6 +728,7 @@ internal class MeshEngine(
         packet: MeshPacket,
         resend: ((MeshPacket) -> MessageHandle)?,
         written: CompletableDeferred<Unit>? = null,
+        awaitsRouting: Boolean = true,
     ): PacedMessageHandle {
         val id = if (packet.id == 0) nextMessageId() else MessageId(packet.id)
         val state = MutableStateFlow<SendState>(SendState.Queued)
@@ -736,7 +739,9 @@ internal class MeshEngine(
         // Read after the ready link: a session ending in between makes the pair stale, and the actor then drops the
         // send for its old ready link, so a send never reaches a link under another link's connection generation.
         val connection = connectionGeneration.value
-        val submission = EngineMessage.PacedSend(packet, id, generation, state, admission, dispatch, receipt, written)
+        val submission = EngineMessage.PacedSend(
+            packet, id, generation, state, admission, dispatch, receipt, written, awaitsRouting,
+        )
         when {
             generation == null -> completeNotDispatched(submission, SendFailure.Disconnected)
             !reservePacedSend() -> completeNotDispatched(submission, SendFailure.QueueFull)
@@ -1225,7 +1230,7 @@ internal class MeshEngine(
     /**
      * Prepare an outbound ADMIN_APP packet targeting a **remote** node. One choke point shared
      * by the RPC path ([handlePostRpc]), the ACK'd-send path ([dispatchSend]), and the
-     * fire-and-forget path ([sendAdminPacket]). Three concerns, mirroring the Android
+     * fire-and-forget path ([sendAdminPacket]). Four concerns, mirroring the Android
      * reference client's remote-admin behaviour:
      *
      *  1. **Session passkey** — stamp the *target node's* cached passkey (each node issues its
@@ -1237,9 +1242,11 @@ internal class MeshEngine(
      *     channel 0. Without mutual keys, fall back to a channel named "admin" (legacy
      *     secondary-channel admin).
      *  3. **Priority** — remote admin defaults to RELIABLE (matches the reference client).
+     *  4. **Hop limit** — a zero one becomes [defaultHopLimit]; firmware fills it only on a
+     *     `want_ack` packet, and no node relays a zero.
      *
      * Local admin (`to == myNodeNum`) is returned untouched: the PhoneAPI accepts local admin
-     * without a passkey or PKC.
+     * without a passkey, PKC or hops.
      */
     private fun prepareOutboundAdminPacket(packet: MeshPacket): MeshPacket {
         val decoded = packet.decoded ?: return packet
@@ -1280,12 +1287,14 @@ internal class MeshEngine(
         } else {
             packet.priority
         }
+        val hopLimit = if (packet.hop_limit == 0) defaultHopLimit() else packet.hop_limit
 
-        // Caller already routed the packet itself (custom PKC build) — passkey/priority only.
+        // Caller already routed the packet itself (custom PKC build) — no channel or key change.
         if (packet.pki_encrypted) {
             return packet.newBuilder().also { wb ->
                 wb.decoded = outDecoded
                 wb.priority = priority
+                wb.hop_limit = hopLimit
             }.build()
         }
 
@@ -1299,6 +1308,7 @@ internal class MeshEngine(
                 wb.pki_encrypted = true
                 wb.public_key = targetKey
                 wb.priority = priority
+                wb.hop_limit = hopLimit
             }.build()
         } else {
             val adminIndex = adminChannelIndex() ?: 0
@@ -1306,6 +1316,7 @@ internal class MeshEngine(
                 wb.decoded = outDecoded
                 wb.channel = adminIndex
                 wb.priority = priority
+                wb.hop_limit = hopLimit
             }.build()
         }
     }
@@ -3836,7 +3847,7 @@ internal class MeshEngine(
     }
 
     private fun EngineMessage.PacedSend.expectsRouting(): Boolean =
-        packet.want_ack || packet.decoded?.want_response == true
+        awaitsRouting && (packet.want_ack || packet.decoded?.want_response == true)
 
     private fun handlePacedQueueTimeout(send: EngineMessage.PacedSend) {
         if (queueWrite !== send) return
@@ -4441,7 +4452,7 @@ internal class MeshEngine(
         }
     }
 
-    // Mirrors AdminModule: removeNodeByNum, the favorite and ignored flags, and handleSetOwner.
+    // Mirrors AdminModule's node writes: firmware acks them and sends no node_info back.
     private fun mergeNodeWrite(write: NodeWrite) {
         when (write) {
             is NodeWrite.Remove -> {
@@ -4465,17 +4476,8 @@ internal class MeshEngine(
 
             is NodeWrite.Flags -> {
                 // set_ignored_node creates an unknown node and erases its position and telemetry.
-                val nodeId = NodeId(write.node)
-                if (write.ignored == true && nodeId !in meshState.nodes && write.node != myNodeNum) {
-                    val created = NodeInfo.Builder().also { wb ->
-                        wb.num = write.node
-                        wb.is_ignored = true
-                    }.build()
-                    meshState = meshState.withNodes(meshState.nodes + (nodeId to created))
-                    emitNodeChangeOrLog(NodeChange.Added(created))
-                    return
-                }
-                replaceNode(write.node) { wb ->
+                val create = write.ignored == true && write.node != myNodeNum
+                replaceNode(write.node, create) { wb ->
                     write.favorite?.let { wb.is_favorite = it }
                     write.ignored?.let { wb.is_ignored = it }
                     if (write.ignored == true) {
@@ -4486,6 +4488,8 @@ internal class MeshEngine(
             }
 
             is NodeWrite.ToggleMuted -> replaceNode(write.node) { wb -> wb.is_muted = !wb.is_muted }
+
+            is NodeWrite.Contact -> mergeContact(write.contact)
 
             // set_fixed_position stores the position on our node and sets fixed_position;
             // remove_fixed_position only clears the flag.
@@ -4515,15 +4519,60 @@ internal class MeshEngine(
         }
     }
 
-    private fun replaceNode(nodeNum: Int, edit: (NodeInfo.Builder) -> Unit) {
+    // Mirrors NodeDB::addFromContact as of firmware 2.8.
+    private fun mergeContact(contact: SharedContact) {
+        val nodeId = NodeId(contact.node_num)
+        val held = meshState.nodes[nodeId]
+        val heldKey = held?.user?.public_key ?: ByteString.EMPTY
+        // The device creates the node before it looks at the user.
+        val offered = contact.user ?: return replaceNode(contact.node_num, create = true) {}
+        if (held?.is_key_manually_verified == true && !contact.manually_verified &&
+            offered.public_key != heldKey
+        ) {
+            return
+        }
+
+        val bundle = configBundleState.value
+        val role = bundle?.configs?.firstNotNullOfOrNull { it.device }?.role ?: bundle?.metadata?.role
+        replaceNode(contact.node_num, create = true) { wb ->
+            wb.user = offered.newBuilder().also { user ->
+                user.id = nodeId.toDefaultId()
+                // Clients send a contact before each direct message, sometimes from an entry that has no key.
+                if (heldKey.size == 32 && offered.public_key.size != 32) user.public_key = heldKey
+            }.build()
+            when {
+                contact.should_ignore -> {
+                    wb.is_ignored = true
+                    wb.is_favorite = false
+                    wb.position = null
+                    wb.device_metrics = null
+                }
+
+                // A favorite changes what a CLIENT_BASE rebroadcasts, so a new heard time keeps the contact instead.
+                role == org.meshtastic.proto.Config.DeviceConfig.Role.CLIENT_BASE ->
+                    wb.last_heard = clock.now().epochSeconds.toInt()
+
+                else -> wb.is_favorite = true
+            }
+            if (contact.manually_verified && !contact.should_ignore) wb.is_key_manually_verified = true
+        }
+    }
+
+    private fun replaceNode(nodeNum: Int, create: Boolean = false, edit: (NodeInfo.Builder) -> Unit) {
         val nodeId = NodeId(nodeNum)
-        val existing = meshState.nodes[nodeId] ?: return
-        val updated = existing.newBuilder().also(edit).build()
-        val changed = diffNodeFields(existing, updated)
-        if (changed.isEmpty()) return
+        val existing = meshState.nodes[nodeId]
+        if (existing == null && !create) return
+        val updated = (existing?.newBuilder() ?: NodeInfo.Builder().also { it.num = nodeNum }).also(edit).build()
+        val change = if (existing == null) {
+            NodeChange.Added(updated)
+        } else {
+            val changed = diffNodeFields(existing, updated)
+            if (changed.isEmpty()) return
+            NodeChange.Updated(updated, changed)
+        }
         meshState = meshState.withNodes(meshState.nodes + (nodeId to updated))
         if (nodeNum == myNodeNum) ownNode.value = updated
-        emitNodeChangeOrLog(NodeChange.Updated(updated, changed))
+        emitNodeChangeOrLog(change)
     }
 
     // Actor only. The storage flush is best effort: the next handshake re-reads channels anyway.

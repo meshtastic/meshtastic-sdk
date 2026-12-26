@@ -265,7 +265,15 @@ public interface AdminApi {
 
     // ── Contacts ────────────────────────────────────────────────────────────
 
-    /** Add a shared contact to the device's contact list. */
+    /**
+     * Store [contact] in the device's NodeDB, adding the node when it is unknown. The device also marks it as a
+     * favorite so that it is not evicted, unless the device's role is `CLIENT_BASE` or it already protects as many
+     * nodes as it can, or as ignored when `should_ignore` is set. `manually_verified` marks the key as verified,
+     * except on an ignored contact.
+     *
+     * The device reports none of this back, so for the connected node [RadioClient.nodes] and
+     * [RadioClient.nodeSnapshot] show the stored contact once the device has acknowledged it.
+     */
     public suspend fun addContact(contact: SharedContact): AdminResult<Unit>
 
     // ── Key verification ────────────────────────────────────────────────────
@@ -425,7 +433,7 @@ public interface AdminApi {
  * batched inside a `begin_edit_settings` / `commit_edit_settings` envelope.
  *
  * Setters here suspend until the underlying admin packet is queued onto the wire; they do not
- * await an individual ACK because the device defers all writes until `commit_edit_settings`.
+ * await an individual ACK, so a write the node refuses or never hears is not reported.
  *
  * @since 0.1.0
  */

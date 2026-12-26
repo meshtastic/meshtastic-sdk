@@ -289,6 +289,13 @@ Each test gives the transport, steps, expected result, how to verify it, and any
   3. Cancel a download partway, then download the same file again.
 - **Expected:** every download returns the uploaded bytes; `client.files.progress` advances; the cancelled download leaves the file on the node and the next download succeeds.
 
+#### D12: Remote admin over a relay
+- **Steps:**
+  1. Place a peer node two hops from the connected node, with a relay between them.
+  2. `client.admin.forNode(<PEER_NODE_ID>).getOwner()`.
+  3. `client.admin.forNode(<PEER_NODE_ID>).editSettings { setOwner(u1) }`, where `u1` is that owner with a different `long_name`, then `getOwner()` again.
+- **Expected:** both reads answer, the edit returns `Success`, and the second read shows `u1`.
+
 ### E. Storage
 
 #### E1: NodeDB persists across reconnect

@@ -412,6 +412,7 @@ After `Connected` the SDK folds these into the node DB, each emitting `NodeChang
 - **`POSITION_APP`** replaces the sender's `position` (firmware `updatePosition`): a position with no lat/lon and no time is ignored, a time-only position updates only the stored time, and a position with `time == 0` keeps the stored time. Our own position echo is accepted.
 - **`TELEMETRY_APP`** `device_metrics` set the node's `device_metrics` (known nodes, which every packet above creates).
 - **`NODE_STATUS_APP` and `PAXCOUNTER_APP`** only refresh the sender as any other packet does. `NodeInfo` has no field for a status string or a paxcount, and firmware keeps the status in a separate per-node map (`firmware:src/mesh/NodeDB.h:337`, `NodeDB.cpp:2184`) and the paxcount in no node entry, so a host that wants either decodes the packet from `RadioClient.packets` (`StatusMessage.ADAPTER`, `Paxcount.ADAPTER`) and stores it itself.
+- **An acknowledged `add_contact`** to the connected node is stored as firmware 2.8 stores it (`NodeDB::addFromContact`), since the device sends no `node_info` for it. The contact's `user` replaces the node's (`id` rewritten to `!<node num hex>`), but a contact without a 32-byte key keeps the stored one, and a contact that is not `manually_verified` changes nothing on a node whose verified key differs. The node becomes a favorite so that it is not evicted, or gets a new `last_heard` when our role is `CLIENT_BASE`. With `should_ignore` it becomes ignored instead and loses its favorite flag, `position` and `device_metrics`. `manually_verified` marks the key as verified unless the contact is ignored. A contact without a `user` only adds the node when it is unknown. A device that already protects `MAX_NUM_NODES - 2` nodes acknowledges the contact but refuses the favorite, ignored or verified flag on a node that had none (`NodeDB::setProtectedFlag`), and the SDK shows that flag until the next handshake.
 
 A connected SDK client can request another `69421` download through its optional [session receive stream](./api-reference.md#session-receive). The SDK waits for the matching completion before offering the refreshed node batch and continues to route live traffic while collecting it.
 ### Position requests and DM channels
@@ -768,7 +769,8 @@ A packet from the phone carries its own `hop_limit`. Firmware (`Router::sendLoca
 `0` with `config.lora.hop_limit` only when `want_ack` is set; with `want_ack` off a `0` is
 sent as-is and no node relays it. The SDK therefore fills `hop_limit` on the host for the
 typed `send(portnum, …)` overloads and the `send { }` DSL: the device's `lora.hop_limit` from
-the config bundle, else 3 (`HOP_RELIABLE`). A raw `send(MeshPacket)` goes out as built.
+the config bundle, else 3 (`HOP_RELIABLE`). A raw `send(MeshPacket)` keeps the hop limit it was
+built with, except an `ADMIN_APP` packet to another node (§13, Admin routing).
 
 ### `want_ack`
 
@@ -938,6 +940,23 @@ When `Config.SecurityConfig.is_managed` is `true`, firmware ignores admin reques
 ### Admin routing
 
 Admin requests to the local node go over the local link. A remote admin request goes PKI-encrypted on channel 0 when both the target's and the local node's public keys are known. Otherwise the SDK sends it on the channel named `admin` (matched case-insensitively), the legacy admin-channel mode, or on channel 0 when there is none.
+
+Every `ADMIN_APP` packet to a node other than the connected one carries the SDK's default hop limit
+when its `hop_limit` is 0, whether `AdminApi` or `send` built it (§11, Hop counting). Admin packets
+to the connected node are left as built.
+
+An `AdminApi` read of another node sets `want_ack`, so the connected node resends the request until it
+hears the packet relayed or acknowledged, and the reply asks for an ACK in turn. The reply completes
+the call; a `ROUTING_APP` ACK does not. A routing error from the target fails the call with that
+error. A `MAX_RETRANSMIT` from the connected node keeps the call waiting for a late reply, and becomes
+its result if none arrives before the RPC timeout.
+
+A write to another node inside `editSettings` or `batch` sets `want_ack` too, and nothing waits for
+its ACK. Firmware applies a `set_channel` at once, open transaction or not
+(`AdminModule::handleSetChannel`), and acknowledges a request on the channel it came in on, so the ACK
+of a write that replaces that channel uses a key the connected node may not hold. A refused or lost
+write is not reported; the call reports `begin_edit_settings` and `commit_edit_settings`. A write to
+the connected node sets no `want_ack`.
 
 ### Storage lockdown (hardened builds)
 

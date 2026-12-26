@@ -15,9 +15,12 @@ import kotlinx.coroutines.launch
 import kotlin.coroutines.EmptyCoroutineContext
 
 /**
- * How long to hold [AndroidPeripheral.Priority.High] after connecting before downgrading to
- * [AndroidPeripheral.Priority.Balanced]. Covers the config handshake window (faster connection
- * interval ≈ faster handshake) without holding the radio at high duty cycle forever.
+ * How long to hold [AndroidPeripheral.Priority.High] before downgrading to
+ * [AndroidPeripheral.Priority.Balanced]. The hold starts when [BleTransport] invokes the
+ * tuning hook, which is after the warmup read settles — a warmup read that times out or
+ * loses the link skips the request for that session. Covers the config handshake window
+ * (faster connection interval ≈ faster handshake) without holding the radio at high duty
+ * cycle forever.
  */
 private const val CONNECTION_PRIORITY_BOOST_MS: Long = 30_000L
 
@@ -38,10 +41,11 @@ private const val CONNECTION_PRIORITY_BOOST_MS: Long = 30_000L
  *
  * Kable requests an ATT MTU of 517 as each link is established (`PeripheralBuilder.mtu`, its
  * Android default): ToRadio/FromRadio frames are up to 512 bytes, and Android otherwise stays at
- * the 23-byte minimum. After each link the transport also requests a high connection priority for
- * the handshake window (downgraded to Balanced after [CONNECTION_PRIORITY_BOOST_MS]; the pending
- * downgrade is cancelled if the session disconnects first). That request is best-effort: a
- * failure leaves the OS default in place and never fails the connect.
+ * the 23-byte minimum. After each link, once the warmup read settles, the transport also requests
+ * a high connection priority for the handshake window (downgraded to Balanced after
+ * [CONNECTION_PRIORITY_BOOST_MS]; the pending downgrade is cancelled if the session disconnects
+ * first). That request is best-effort: a failure leaves the OS default in place and never fails
+ * the connect.
  *
  * Example:
  * ```kotlin
