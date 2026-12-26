@@ -14,6 +14,7 @@ import org.meshtastic.proto.LockdownStatus
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.MyNodeInfo
 import org.meshtastic.proto.NodeInfo
+import kotlin.time.Instant
 
 /** Ordered receive events for a single [RadioClient]. Session IDs are scoped to that client. */
 public sealed interface RadioSessionEvent {
@@ -53,7 +54,38 @@ public sealed interface RadioSessionEvent {
         public val packet: MeshPacket,
         /** The SDK matched this ADMIN_APP response to a request on this link. */
         public val correlatedAdminResponse: Boolean = false,
-    ) : RadioSessionEvent
+        /**
+         * When the SDK received the packet, by this device's clock. A packet held during the handshake keeps the time
+         * it arrived, not the time it was delivered. The radio's own reception time is [MeshPacket.rx_time], which can
+         * be much earlier for a packet the radio had queued. Null only on an instance built without it.
+         *
+         * @since 0.10.0
+         */
+        public val receivedAt: Instant? = null,
+        /**
+         * The kind of link the packet arrived over. Null only on an instance built without it.
+         *
+         * @since 0.10.0
+         */
+        public val link: LinkKind? = null,
+    ) : RadioSessionEvent {
+        @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+        public constructor(
+            sessionId: Long,
+            sequence: Long,
+            packet: MeshPacket,
+            correlatedAdminResponse: Boolean = false,
+        ) : this(sessionId, sequence, packet, correlatedAdminResponse, receivedAt = null, link = null)
+
+        /** Copies the event, keeping [receivedAt] and [link]. */
+        @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+        public fun copy(
+            sessionId: Long = this.sessionId,
+            sequence: Long = this.sequence,
+            packet: MeshPacket = this.packet,
+            correlatedAdminResponse: Boolean = this.correlatedAdminResponse,
+        ): Packet = Packet(sessionId, sequence, packet, correlatedAdminResponse, receivedAt, link)
+    }
 
     /**
      * A change to the session node map after [Ready]: a node heard, updated, removed, or going offline

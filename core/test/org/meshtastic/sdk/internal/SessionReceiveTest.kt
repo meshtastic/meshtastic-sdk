@@ -20,6 +20,7 @@ import org.meshtastic.sdk.RadioSessionOverflowException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SessionReceiveTest {
@@ -60,7 +61,9 @@ class SessionReceiveTest {
         }
         receive.begin(1L)
         receive.ready(RadioSessionEvent.Ready(1L, null, null, null, emptyMap()))
-        repeat(2) { index -> receive.packet(MeshPacket.Builder().also { it.id = 10 + index }.build(), false) }
+        repeat(2) { index ->
+            receive.packet(MeshPacket.Builder().also { it.id = 10 + index }.build(), false, Instant.DISTANT_PAST)
+        }
 
         // The queue is full, so Ended is the event that overflows.
         receive.end()

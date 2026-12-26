@@ -1561,6 +1561,38 @@ class HandshakeAndReconnectTest {
     }
 
     @Test
+    fun aPacketHeldDuringTheHandshakeKeepsTheTimeItArrived() = runTest {
+        val transport = ScriptedTransport(
+            identity = TransportIdentity("tcp:held-packet:4403"),
+            nowMs = { currentTime },
+            autoCompleteStage2 = false,
+        )
+        val client = buildClient(transport, sessionReceiveCapacity = 16)
+        val connectJob = backgroundScope.async { client.connect() }
+        advanceTimeBy(INTER_STAGE_SETTLE_MS + 1)
+        drainCurrent()
+
+        val arrivedAt = currentTime
+        transport.injectAlivePacket(4244)
+        runCurrent()
+        advanceTimeBy(700)
+        transport.injectFromRadio(
+            org.meshtastic.proto.FromRadio.Builder().also { wb -> wb.config_complete_id = NONCE_STAGE2 }.build(),
+        )
+        drainCurrent()
+        connectJob.await()
+
+        client.sessionEvents.test {
+            assertIs<RadioSessionEvent.Ready>(awaitItem())
+            val held = assertIs<RadioSessionEvent.Packet>(awaitSkippingNodes())
+            assertEquals(4244, held.packet.id)
+            assertEquals(arrivedAt, held.receivedAt?.toEpochMilliseconds())
+            assertEquals(LinkKind.Tcp, held.link)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun logRecordsDuringTheSettleWindowDoNotEvictAHeldPacket() = runTest {
         val transport = ScriptedTransport(
             identity = TransportIdentity("fake:settle-logs"),

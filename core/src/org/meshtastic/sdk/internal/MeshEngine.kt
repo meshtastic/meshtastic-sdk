@@ -70,9 +70,11 @@ import org.meshtastic.sdk.DeviceVersion
 import org.meshtastic.sdk.DisplayImage
 import org.meshtastic.sdk.DisplayMirrorFrame
 import org.meshtastic.sdk.DroppedFlow
+import org.meshtastic.sdk.DroppedPacket
 import org.meshtastic.sdk.ExternalChangeKind
 import org.meshtastic.sdk.Frame
 import org.meshtastic.sdk.KeyVerificationPrompt
+import org.meshtastic.sdk.LinkKind
 import org.meshtastic.sdk.LogLevel
 import org.meshtastic.sdk.LogSink
 import org.meshtastic.sdk.MeshEvent
@@ -177,7 +179,7 @@ internal class MeshEngine(
 
     // With auto-reconnect on, an overflow restarts the session so the consumer resumes on a fresh stream.
     private val sessionReceive = sessionReceiveCapacity?.let { capacity ->
-        SessionReceive(capacity, restartOnOverflow = autoReconnectConfig.enabled) { sessionId ->
+        SessionReceive(capacity, autoReconnectConfig.enabled, identity.linkKind) { sessionId ->
             inbox.trySend(EngineMessage.SessionOverflow(sessionId))
         }
     }
@@ -229,6 +231,12 @@ internal class MeshEngine(
 
     /** Every mesh packet queued for the radio, as written. Lossy for the same reason as [rawFromRadio]. */
     val outboundPackets = MutableSharedFlow<SessionScoped<MeshPacket>>(
+        extraBufferCapacity = 256,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+
+    /** Every inbound packet that stops at the pipeline's front checks. Lossy for the same reason as [rawFromRadio]. */
+    val droppedPackets = MutableSharedFlow<SessionScoped<DroppedPacket>>(
         extraBufferCapacity = 256,
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
     )
@@ -447,7 +455,7 @@ internal class MeshEngine(
      * window, before the inter-stage heartbeat and before the Stage 2 request. Drop-oldest at
      * [SETTLE_BUFFER_CAP].
      */
-    private val settleBuffer = ArrayDeque<FromRadio>(SETTLE_BUFFER_CAP)
+    private val settleBuffer = ArrayDeque<SettlingFrame>(SETTLE_BUFFER_CAP)
     private var firmwareUpdateAdvised = false
 
     /**
@@ -1741,11 +1749,11 @@ internal class MeshEngine(
                     val dropped = settleBuffer.removeFirst()
                     logger.warn(TAG) {
                         "Stage1 settle buffer full (cap=$SETTLE_BUFFER_CAP) — dropping oldest frame " +
-                            "(${summarizeFromRadio(dropped)})"
+                            "(${summarizeFromRadio(dropped.fromRadio)})"
                     }
                     emitEvent(MeshEvent.PacketsDropped(DroppedFlow.Packets, count = 1))
                 }
-                settleBuffer.addLast(fromRadio)
+                settleBuffer.addLast(SettlingFrame(fromRadio, clock.now()))
                 return
             }
 
@@ -1855,7 +1863,7 @@ internal class MeshEngine(
         clearStage1Timers()
     }
 
-    private fun processStage1Envelope(fromRadio: org.meshtastic.proto.FromRadio) {
+    private fun processStage1Envelope(fromRadio: org.meshtastic.proto.FromRadio, receivedAt: Instant = clock.now()) {
         val myInfo = fromRadio.my_info
         val metadata = fromRadio.metadata
         val channel = fromRadio.channel
@@ -1899,7 +1907,7 @@ internal class MeshEngine(
 
             // live mesh traffic interleaved with the Stage 1 config drain — buffer for
             // delivery through the normal packet pipeline once the session reaches Ready.
-            fromRadio.packet != null -> bufferHandshakePacket(fromRadio.packet!!)
+            fromRadio.packet != null -> bufferHandshakePacket(fromRadio.packet!!, receivedAt)
 
             // route auxiliary FromRadio variants (clientNotification,
             // mqttClientProxyMessage, xmodemPacket, deviceuiConfig, fileInfo, queueStatus,
@@ -1990,8 +1998,8 @@ internal class MeshEngine(
         val pending = settleBuffer.toList()
         settleBuffer.clear()
         handshakeStage = HandshakeStage.Stage1Draining
-        for ((index, env) in pending.withIndex()) {
-            processStage1Envelope(env)
+        for ((index, frame) in pending.withIndex()) {
+            processStage1Envelope(frame.fromRadio, frame.receivedAt)
             if (handshakeStage != HandshakeStage.Stage1Draining) {
                 if (handshakeStage == HandshakeStage.Stage1Settling) {
                     settleBuffer.addAll(pending.subList(index + 1, pending.size))
@@ -2407,7 +2415,8 @@ internal class MeshEngine(
     }
 
     /** Buffer a mid-handshake `FromRadio.packet` for delivery once the session reaches Ready. */
-    private fun bufferHandshakePacket(packet: MeshPacket) = holdUntilReady(HeldItem.Packet(packet, clock.now()))
+    private fun bufferHandshakePacket(packet: MeshPacket, receivedAt: Instant = clock.now()) =
+        holdUntilReady(HeldItem.Packet(packet, receivedAt))
 
     private fun holdUntilReady(item: HeldItem) {
         if (handshakePacketBuffer.size >= HANDSHAKE_PACKET_BUFFER_CAP) {
@@ -2809,6 +2818,10 @@ internal class MeshEngine(
         }
     }
 
+    private fun reportDropped(packet: MeshPacket, reason: DroppedPacket.Reason, receivedAt: Instant) {
+        droppedPackets.tryEmit(SessionScoped(sessionCounter.value, DroppedPacket(packet, reason, receivedAt)))
+    }
+
     /**
      * The Ready-stage pipeline for a single inbound [MeshPacket]: presence, dedup, public
      * `packets` emission, session-passkey latching, RPC/ACK correlation, telemetry merge, and
@@ -2823,14 +2836,19 @@ internal class MeshEngine(
         // Any frame from a node counts as presence activity. A packet the session sees is offered before
         // the CameOnline it may cause.
         val heard = { if (packet.from != 0 && !packet.isStoredReplay()) markNodeHeard(NodeId(packet.from)) }
-        if (shouldDropDuplicateInboundPacket(packet)) return heard()
+        if (shouldDropDuplicateInboundPacket(packet)) {
+            reportDropped(packet, DroppedPacket.Reason.Duplicate, receivedAt)
+            return heard()
+        }
         val decoded = packet.decoded
         if (decoded == null) {
+            reportDropped(packet, DroppedPacket.Reason.Undecryptable, receivedAt)
             heard()
             maybeWarnEncryptedPacketSkipped()
             return
         }
         if (decoded.portnum == PortNum.UNKNOWN_APP) {
+            reportDropped(packet, DroppedPacket.Reason.UnknownPort, receivedAt)
             heard()
             logger.warn(TAG) {
                 "Dropping packet id=${packet.id} with unknown port from=0x${packet.from.toString(16)}"
@@ -2861,7 +2879,7 @@ internal class MeshEngine(
         val correlatedAdminResponse = adminMsg != null && !unauthenticatedAdminReply &&
             recognizesAdminReply(packet, decoded.request_id, adminMsg)
         // The session stream gets the packet before the node, config and event changes it causes.
-        sessionReceive?.packet(packet, correlatedAdminResponse)
+        sessionReceive?.packet(packet, correlatedAdminResponse, receivedAt)
         heard()
         mergeLivePacketIntoNodeDb(packet, decoded)
         emitPacketOrLog(packet)
@@ -4860,6 +4878,8 @@ internal class MeshEngine(
     /** In-memory per-node session passkey and when it was last observed. */
     private class SessionPasskeyEntry(val bytes: ByteArray, val refreshedAt: Instant, val generation: Int)
 
+    private class SettlingFrame(val fromRadio: FromRadio, val receivedAt: Instant)
+
     /** A mid-handshake packet with the instant it arrived. */
     private sealed interface HeldItem {
         class Packet(val packet: MeshPacket, val receivedAt: Instant) : HeldItem
@@ -4876,3 +4896,13 @@ private val LORA_TRANSPORTS =
  * keeps `via_mqtt` through later LoRa hops; before 2.7.5 it sent no transport, so `via_mqtt` decides alone.
  */
 private fun relayIsRfHop(packet: MeshPacket): Boolean = packet.transport in LORA_TRANSPORTS || !packet.via_mqtt
+
+private val TransportIdentity.linkKind: LinkKind
+    get() = when (raw.substringBefore(':', missingDelimiterValue = "")) {
+        "ble" -> LinkKind.Ble
+        "tcp" -> LinkKind.Tcp
+        "serial-android", "serial-jvm", "serial-web" -> LinkKind.Serial
+        "http" -> LinkKind.Http
+        "ws" -> LinkKind.WebSocket
+        else -> LinkKind.Other
+    }
