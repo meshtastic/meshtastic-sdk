@@ -267,8 +267,9 @@ public interface AdminApi {
 
     /**
      * Store [contact] in the device's NodeDB, adding the node when it is unknown. The device also marks it as a
-     * favorite so that it is not evicted, unless the device's role is `CLIENT_BASE`, or as ignored when
-     * `should_ignore` is set. `manually_verified` marks the key as verified, except on an ignored contact.
+     * favorite so that it is not evicted, unless the device's role is `CLIENT_BASE` or it already protects as many
+     * nodes as it can, or as ignored when `should_ignore` is set. `manually_verified` marks the key as verified,
+     * except on an ignored contact.
      *
      * The device reports none of this back, so for the connected node [RadioClient.nodes] and
      * [RadioClient.nodeSnapshot] show the stored contact once the device has acknowledged it.

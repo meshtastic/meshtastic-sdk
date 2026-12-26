@@ -4524,7 +4524,8 @@ internal class MeshEngine(
         val nodeId = NodeId(contact.node_num)
         val held = meshState.nodes[nodeId]
         val heldKey = held?.user?.public_key ?: ByteString.EMPTY
-        val offered = contact.user ?: return
+        // The device creates the node before it looks at the user.
+        val offered = contact.user ?: return replaceNode(contact.node_num, create = true) {}
         if (held?.is_key_manually_verified == true && !contact.manually_verified &&
             offered.public_key != heldKey
         ) {

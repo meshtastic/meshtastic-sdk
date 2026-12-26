@@ -56,6 +56,17 @@ class AddedContactTest {
     }
 
     @Test
+    fun aContactWithoutAUserAddsTheBareNode() = runTest {
+        val radio = connect()
+
+        add(radio, contact(OFFERED_KEY) { it.user = null })
+
+        val added = assertIs<NodeChange.Added>(radio.changes.last()).node
+        assertEquals(NodeInfo.Builder().also { it.num = PEER }.build(), added)
+        radio.client.disconnect()
+    }
+
+    @Test
     fun aContactWithoutAKeyKeepsTheHeldOne() = runTest {
         val radio = connect(held = { it.user = user("Old", HELD_KEY) })
 
