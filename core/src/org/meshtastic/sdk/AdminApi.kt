@@ -425,7 +425,7 @@ public interface AdminApi {
  * batched inside a `begin_edit_settings` / `commit_edit_settings` envelope.
  *
  * Setters here suspend until the underlying admin packet is queued onto the wire; they do not
- * await an individual ACK because the device defers all writes until `commit_edit_settings`.
+ * await an individual ACK, so a write the node refuses or never hears is not reported.
  *
  * @since 0.1.0
  */

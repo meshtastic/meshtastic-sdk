@@ -548,6 +548,8 @@ internal class AdminApiImpl(
         val packet = MeshPacket.Builder().also { wb ->
             wb.from = engine.myNodeNumOrNull() ?: 0
             wb.to = to.raw
+            // The connected node resends a lost packet only with want_ack. The reply, not the ACK, completes the read.
+            wb.want_ack = !engine.isConnectedNodeNum(to.raw)
             wb.decoded = Data.Builder().also { wb ->
                 wb.portnum = PortNum.ADMIN_APP
                 wb.payload = payload
@@ -607,6 +609,7 @@ internal class AdminApiImpl(
         adminMsg: AdminMessage,
         wantAck: Boolean,
         written: CompletableDeferred<Unit>? = null,
+        awaitsRouting: Boolean = true,
     ): PacedMessageHandle {
         val packet = MeshPacket.Builder().also { wb ->
             wb.from = engine.myNodeNumOrNull() ?: 0
@@ -618,7 +621,7 @@ internal class AdminApiImpl(
                 wb.want_response = false
             }.build()
         }.build()
-        return engine.enqueuePaced(packet, resend = null, written = written)
+        return engine.enqueuePaced(packet, resend = null, written = written, awaitsRouting = awaitsRouting)
     }
 
     /**
@@ -759,16 +762,20 @@ internal class AdminApiImpl(
         }
 
         /**
-         * Enqueue an admin packet inside an `editSettings` block. `want_ack = false` because the
-         * device buffers writes server-side and only ACKs at `commit_edit_settings`. Waiting for
-         * the paced dispatch holds the block to the device's pace. If the engine isn't connected,
-         * throw [AdminEditFailure] so editSettings unwinds cleanly with the underlying failure.
+         * Enqueue an admin packet inside an `editSettings` block. A write to another node sets
+         * `want_ack` so the connected node resends it, and no write waits for its ACK: firmware
+         * applies a channel write at once and acks on the channel the request came in on, so the
+         * ACK of a write that replaces that channel uses a key the connected node may not hold.
+         * Waiting for the paced dispatch holds the block to the device's pace. If the engine isn't
+         * connected, throw [AdminEditFailure] so editSettings unwinds cleanly with the underlying
+         * failure.
          */
         private suspend fun enqueueOrThrow(adminMsg: AdminMessage) {
             if (!engine.isConnectedAtGeneration(generation) || engine.myNodeNumOrNull() == null) {
                 throw AdminEditFailure(AdminResult.NodeUnreachable)
             }
-            if (!enqueuePacedAdmin(adminMsg, wantAck = false).awaitDispatch()) {
+            val remote = !engine.isConnectedNodeNum(localNode().raw)
+            if (!enqueuePacedAdmin(adminMsg, wantAck = remote, awaitsRouting = false).awaitDispatch()) {
                 throw AdminEditFailure(AdminResult.NodeUnreachable)
             }
         }

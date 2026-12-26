@@ -768,7 +768,8 @@ A packet from the phone carries its own `hop_limit`. Firmware (`Router::sendLoca
 `0` with `config.lora.hop_limit` only when `want_ack` is set; with `want_ack` off a `0` is
 sent as-is and no node relays it. The SDK therefore fills `hop_limit` on the host for the
 typed `send(portnum, …)` overloads and the `send { }` DSL: the device's `lora.hop_limit` from
-the config bundle, else 3 (`HOP_RELIABLE`). A raw `send(MeshPacket)` goes out as built.
+the config bundle, else 3 (`HOP_RELIABLE`). A raw `send(MeshPacket)` keeps the hop limit it was
+built with, except an `ADMIN_APP` packet to another node (§13, Admin routing).
 
 ### `want_ack`
 
@@ -938,6 +939,23 @@ When `Config.SecurityConfig.is_managed` is `true`, firmware ignores admin reques
 ### Admin routing
 
 Admin requests to the local node go over the local link. A remote admin request goes PKI-encrypted on channel 0 when both the target's and the local node's public keys are known. Otherwise the SDK sends it on the channel named `admin` (matched case-insensitively), the legacy admin-channel mode, or on channel 0 when there is none.
+
+Every `ADMIN_APP` packet to a node other than the connected one carries the SDK's default hop limit
+when its `hop_limit` is 0, whether `AdminApi` or `send` built it (§11, Hop counting). Admin packets
+to the connected node are left as built.
+
+An `AdminApi` read of another node sets `want_ack`, so the connected node resends the request until it
+hears the packet relayed or acknowledged, and the reply asks for an ACK in turn. The reply completes
+the call; a `ROUTING_APP` ACK does not. A routing error from the target fails the call with that
+error. A `MAX_RETRANSMIT` from the connected node keeps the call waiting for a late reply, and becomes
+its result if none arrives before the RPC timeout.
+
+A write to another node inside `editSettings` or `batch` sets `want_ack` too, and nothing waits for
+its ACK. Firmware applies a `set_channel` at once, open transaction or not
+(`AdminModule::handleSetChannel`), and acknowledges a request on the channel it came in on, so the ACK
+of a write that replaces that channel uses a key the connected node may not hold. A refused or lost
+write is not reported; the call reports `begin_edit_settings` and `commit_edit_settings`. A write to
+the connected node sets no `want_ack`.
 
 ### Storage lockdown (hardened builds)
 
