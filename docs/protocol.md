@@ -951,10 +951,11 @@ error. A `MAX_RETRANSMIT` from the connected node keeps the call waiting for a l
 its result if none arrives before the RPC timeout.
 
 A write to another node inside `editSettings` or `batch` sets `want_ack` too, and nothing waits for
-its ACK: firmware applies a `set_channel` at once, open transaction or not, and acknowledges it on
-that channel, whose new key the connected node may not hold. A refused or lost write is not reported;
-the call reports `begin_edit_settings` and `commit_edit_settings`. A write to the connected node sets
-no `want_ack`.
+its ACK. Firmware applies a `set_channel` at once, open transaction or not
+(`AdminModule::handleSetChannel`), and acknowledges a request on the channel it came in on, so the ACK
+of a write that replaces that channel uses a key the connected node may not hold. A refused or lost
+write is not reported; the call reports `begin_edit_settings` and `commit_edit_settings`. A write to
+the connected node sets no `want_ack`.
 
 ### Storage lockdown (hardened builds)
 

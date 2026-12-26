@@ -763,10 +763,11 @@ internal class AdminApiImpl(
         /**
          * Enqueue an admin packet inside an `editSettings` block. A write to another node sets
          * `want_ack` so the connected node resends it, and no write waits for its ACK: firmware
-         * applies a channel write at once and acks on that channel, whose new key the connected
-         * node may not hold. Waiting for the paced dispatch holds the block to the device's pace.
-         * If the engine isn't connected, throw [AdminEditFailure] so editSettings unwinds cleanly
-         * with the underlying failure.
+         * applies a channel write at once and acks on the channel the request came in on, so the
+         * ACK of a write that replaces that channel uses a key the connected node may not hold.
+         * Waiting for the paced dispatch holds the block to the device's pace. If the engine isn't
+         * connected, throw [AdminEditFailure] so editSettings unwinds cleanly with the underlying
+         * failure.
          */
         private suspend fun enqueueOrThrow(adminMsg: AdminMessage) {
             if (!engine.isConnectedAtGeneration(generation) || engine.myNodeNumOrNull() == null) {
