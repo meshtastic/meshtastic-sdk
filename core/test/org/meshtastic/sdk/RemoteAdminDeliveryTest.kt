@@ -186,6 +186,26 @@ class RemoteAdminDeliveryTest {
         client.disconnect()
     }
 
+    @Test
+    fun aRemoteEditOfAsManyWritesAsThePacedQueueHoldsStillSendsItsCommit() = runTest {
+        val (transport, client) = connectedClient()
+        val edit = backgroundScope.async {
+            client.admin.forNode(NodeId(REMOTE)).editSettings {
+                repeat(PACED_SENDS) { setFavorite(NodeId(it + 1), favorite = true) }
+            }
+        }
+        runCurrent()
+        val begin = transport.outboundPackets().last { adminOf(it)?.begin_edit_settings == true }
+        transport.injectRoutingAck(begin.id, fromNode = REMOTE)
+        runCurrent()
+
+        val sent = transport.outboundPackets().mapNotNull(::adminOf)
+        assertEquals(PACED_SENDS, sent.count { it.set_favorite_node != null })
+        assertEquals(1, sent.count { it.commit_edit_settings == true })
+        edit.cancel()
+        client.disconnect()
+    }
+
     /** A read, an acked write, a transaction (begin, write, commit) and a fire-and-forget send to [node]. */
     private suspend fun TestScope.sendOneOfEachKind(
         transport: FakeRadioTransport,
@@ -288,6 +308,9 @@ class RemoteAdminDeliveryTest {
 
         // Not 3, the firmware default, so the configured value is told apart from the fallback.
         const val DEVICE_HOP_LIMIT = 5
+
+        // MeshEngine.MAX_PACED_SENDS, the most sends the engine holds at once.
+        const val PACED_SENDS = 128
 
         val SENDS = listOf("read", "write", "begin", "edit write", "commit", "fire and forget")
     }

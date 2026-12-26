@@ -726,6 +726,7 @@ internal class MeshEngine(
         packet: MeshPacket,
         resend: ((MeshPacket) -> MessageHandle)?,
         written: CompletableDeferred<Unit>? = null,
+        awaitsRouting: Boolean = true,
     ): PacedMessageHandle {
         val id = if (packet.id == 0) nextMessageId() else MessageId(packet.id)
         val state = MutableStateFlow<SendState>(SendState.Queued)
@@ -736,7 +737,9 @@ internal class MeshEngine(
         // Read after the ready link: a session ending in between makes the pair stale, and the actor then drops the
         // send for its old ready link, so a send never reaches a link under another link's connection generation.
         val connection = connectionGeneration.value
-        val submission = EngineMessage.PacedSend(packet, id, generation, state, admission, dispatch, receipt, written)
+        val submission = EngineMessage.PacedSend(
+            packet, id, generation, state, admission, dispatch, receipt, written, awaitsRouting,
+        )
         when {
             generation == null -> completeNotDispatched(submission, SendFailure.Disconnected)
             !reservePacedSend() -> completeNotDispatched(submission, SendFailure.QueueFull)
@@ -3842,7 +3845,7 @@ internal class MeshEngine(
     }
 
     private fun EngineMessage.PacedSend.expectsRouting(): Boolean =
-        packet.want_ack || packet.decoded?.want_response == true
+        awaitsRouting && (packet.want_ack || packet.decoded?.want_response == true)
 
     private fun handlePacedQueueTimeout(send: EngineMessage.PacedSend) {
         if (queueWrite !== send) return

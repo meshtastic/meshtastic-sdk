@@ -609,6 +609,7 @@ internal class AdminApiImpl(
         adminMsg: AdminMessage,
         wantAck: Boolean,
         written: CompletableDeferred<Unit>? = null,
+        awaitsRouting: Boolean = true,
     ): PacedMessageHandle {
         val packet = MeshPacket.Builder().also { wb ->
             wb.from = engine.myNodeNumOrNull() ?: 0
@@ -620,7 +621,7 @@ internal class AdminApiImpl(
                 wb.want_response = false
             }.build()
         }.build()
-        return engine.enqueuePaced(packet, resend = null, written = written)
+        return engine.enqueuePaced(packet, resend = null, written = written, awaitsRouting = awaitsRouting)
     }
 
     /**
@@ -774,7 +775,7 @@ internal class AdminApiImpl(
                 throw AdminEditFailure(AdminResult.NodeUnreachable)
             }
             val remote = !engine.isConnectedNodeNum(localNode().raw)
-            if (!enqueuePacedAdmin(adminMsg, wantAck = remote).awaitDispatch()) {
+            if (!enqueuePacedAdmin(adminMsg, wantAck = remote, awaitsRouting = false).awaitDispatch()) {
                 throw AdminEditFailure(AdminResult.NodeUnreachable)
             }
         }
