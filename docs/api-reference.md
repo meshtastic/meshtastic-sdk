@@ -172,7 +172,7 @@ A node that sends a session passkey has at least 150 s of validity left on it. A
 | `events: Flow<MeshEvent>` | Advisory events | 64 | The oldest event is dropped, unreported |
 | `fromRadio: Flow<FromRadio>` | Every decoded inbound envelope, unredacted: handshake frames, config, channels, `log_record`, and packets | 256 | The oldest envelope is dropped, unreported |
 | `outboundPackets: Flow<SessionScoped<MeshPacket>>` | Each mesh packet queued for the radio, as written: sends, paced sends, RPC requests and admin writes, with the id, `from`, passkey and PKI fields the SDK filled in; never lockdown credentials | 256 | The oldest packet is dropped, unreported |
-| `droppedPackets: Flow<SessionScoped<DroppedPacket>>` | Each inbound packet the SDK received but did not deliver, unredacted, with the reason: `Duplicate`, `Undecryptable` or `UnknownPort` | 256 | The oldest packet is dropped, unreported |
+| `droppedPackets: Flow<SessionScoped<DroppedPacket>>` | Each inbound packet the SDK dropped as a `Duplicate`, `Undecryptable` or `UnknownPort`, unredacted. A packet lost to a full handshake buffer is only counted, in `MeshEvent.PacketsDropped` | 256 | The oldest packet is dropped, unreported |
 | `sessionEvents: Flow<RadioSessionEvent>` | Single-consumer queue; collecting it without `Builder.sessionReceive(capacity)` throws `IllegalStateException` | Bounded by `Builder.sessionReceive(capacity)` |
 | `deviceLogs: Flow<SessionScoped<LogRecord>>` | `FromRadio.log_record`, handshake included | 64 | The oldest record is dropped, unreported |
 | `displayFrames: Flow<SessionScoped<DisplayMirrorFrame>>` | Reassembled display mirror frames | 2 | The oldest frame is dropped, unreported |

@@ -11,7 +11,8 @@ import org.meshtastic.proto.MeshPacket
 import kotlin.time.Instant
 
 /**
- * A packet the radio delivered that the SDK did not pass on to [RadioClient.packets] or [RadioClient.sessionEvents].
+ * A packet the SDK did not pass on to [RadioClient.packets] or [RadioClient.sessionEvents], for one of [Reason].
+ * [RadioClient.droppedPackets] says which undelivered packets it does not cover.
  *
  * @since 0.10.0
  */
