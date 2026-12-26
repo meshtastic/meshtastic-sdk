@@ -1,3 +1,15 @@
+public final class org/meshtastic/sdk/transport/ble/BleAdapterUnavailableException : org/meshtastic/sdk/MeshtasticException$Transport {
+	public final fun getReason ()Lorg/meshtastic/sdk/transport/ble/BleAdapterUnavailableReason;
+}
+
+public final class org/meshtastic/sdk/transport/ble/BleAdapterUnavailableReason : java/lang/Enum {
+	public static final field MissingHardware Lorg/meshtastic/sdk/transport/ble/BleAdapterUnavailableReason;
+	public static final field Off Lorg/meshtastic/sdk/transport/ble/BleAdapterUnavailableReason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lorg/meshtastic/sdk/transport/ble/BleAdapterUnavailableReason;
+	public static fun values ()[Lorg/meshtastic/sdk/transport/ble/BleAdapterUnavailableReason;
+}
+
 public final class org/meshtastic/sdk/transport/ble/BleConstants {
 	public static final field INSTANCE Lorg/meshtastic/sdk/transport/ble/BleConstants;
 	public final fun getFROMNUM ()Lcom/juul/kable/Characteristic;

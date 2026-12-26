@@ -56,7 +56,7 @@ public class BondedBleDevice internal constructor(
  */
 public fun bondedBleDevices(context: Context): List<BondedBleDevice> {
     val adapter = context.applicationContext.getSystemService(BluetoothManager::class.java)?.adapter
-        ?: throw MeshtasticException.Transport("Bluetooth is unavailable on this device")
+        ?: throw MeshtasticException.Transport(ADAPTER_MISSING_MESSAGE)
     val bonded = try {
         @Suppress("MissingPermission") // documented requirement; a SecurityException is wrapped below
         adapter.bondedDevices.map { it.name to it.address }

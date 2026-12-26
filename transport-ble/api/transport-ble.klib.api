@@ -6,6 +6,22 @@
 // - Show declarations: true
 
 // Library unique name: <org.meshtastic:sdk-transport-ble>
+final enum class org.meshtastic.sdk.transport.ble/BleAdapterUnavailableReason : kotlin/Enum<org.meshtastic.sdk.transport.ble/BleAdapterUnavailableReason> { // org.meshtastic.sdk.transport.ble/BleAdapterUnavailableReason|null[0]
+    enum entry MissingHardware // org.meshtastic.sdk.transport.ble/BleAdapterUnavailableReason.MissingHardware|null[0]
+    enum entry Off // org.meshtastic.sdk.transport.ble/BleAdapterUnavailableReason.Off|null[0]
+
+    final val entries // org.meshtastic.sdk.transport.ble/BleAdapterUnavailableReason.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<org.meshtastic.sdk.transport.ble/BleAdapterUnavailableReason> // org.meshtastic.sdk.transport.ble/BleAdapterUnavailableReason.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): org.meshtastic.sdk.transport.ble/BleAdapterUnavailableReason // org.meshtastic.sdk.transport.ble/BleAdapterUnavailableReason.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<org.meshtastic.sdk.transport.ble/BleAdapterUnavailableReason> // org.meshtastic.sdk.transport.ble/BleAdapterUnavailableReason.values|values#static(){}[0]
+}
+
+final class org.meshtastic.sdk.transport.ble/BleAdapterUnavailableException : org.meshtastic.sdk/MeshtasticException.Transport { // org.meshtastic.sdk.transport.ble/BleAdapterUnavailableException|null[0]
+    final val reason // org.meshtastic.sdk.transport.ble/BleAdapterUnavailableException.reason|{}reason[0]
+        final fun <get-reason>(): org.meshtastic.sdk.transport.ble/BleAdapterUnavailableReason // org.meshtastic.sdk.transport.ble/BleAdapterUnavailableException.reason.<get-reason>|<get-reason>(){}[0]
+}
+
 final class org.meshtastic.sdk.transport.ble/BleResilience { // org.meshtastic.sdk.transport.ble/BleResilience|null[0]
     constructor <init>(kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Int? = ...) // org.meshtastic.sdk.transport.ble/BleResilience.<init>|<init>(kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Int?){}[0]
 

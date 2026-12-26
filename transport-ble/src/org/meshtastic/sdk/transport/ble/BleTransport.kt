@@ -370,8 +370,12 @@ public class BleTransport internal constructor(
         }
     }
 
-    /** What a failed connect throws; a scan quota refusal stays unwrapped so the caller can read its retryAfter. */
+    /**
+     * What a failed connect throws. A scan quota refusal and a connect the adapter turned away stay
+     * unwrapped, so the caller reads the retryAfter or the reason instead of unwrapping a cause.
+     */
     private fun connectFailure(e: Exception): Exception = e as? BleScanQuotaExceededException
+        ?: e as? BleAdapterUnavailableException
         ?: MeshtasticException.Transport("BLE connect to ${identity.forLog()} failed: ${e.message}", e)
 
     /**
@@ -386,7 +390,10 @@ public class BleTransport internal constructor(
             if (current) TransportState.Error(failure, recoverable = true) else state
         }
         // A scan quota refusal never reached the radio, so it says nothing about a stale GATT cache.
-        if (current && failure !is BleScanQuotaExceededException) failureStreak.incrementAndGet()
+        // Neither does a connect the adapter turned away: Bluetooth off, or the host has none.
+        if (current && failure !is BleScanQuotaExceededException && failure !is BleAdapterUnavailableException) {
+            failureStreak.incrementAndGet()
+        }
         return current
     }
 
