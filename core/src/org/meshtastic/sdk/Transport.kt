@@ -81,6 +81,32 @@ public fun TransportIdentity.forLog(): String = (if (':' in raw) raw.substringBe
     (raw.hashCode() and 0xFFFF).toString(16).padStart(4, '0')
 
 /**
+ * The kind of link a [TransportIdentity] names, without its address. A release may add kinds, so give a `when` an
+ * `else` branch.
+ *
+ * @since 0.10.0
+ */
+public enum class LinkKind {
+    /** Bluetooth Low Energy. */
+    Ble,
+
+    /** A TCP socket. */
+    Tcp,
+
+    /** A USB or UART serial port. */
+    Serial,
+
+    /** PhoneAPI over HTTP requests. */
+    Http,
+
+    /** PhoneAPI over a WebSocket. */
+    WebSocket,
+
+    /** A host's own transport, such as a simulator or a replay. */
+    Other,
+}
+
+/**
  * Specification of which radio to connect to and how.
  *
  * A [TransportSpec] only derives a [TransportIdentity]; it opens nothing. A host builds the

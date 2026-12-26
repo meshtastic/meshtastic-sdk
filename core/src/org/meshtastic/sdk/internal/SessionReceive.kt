@@ -17,11 +17,13 @@ import org.meshtastic.proto.LockdownStatus
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.NodeInfo
 import org.meshtastic.sdk.ConfigBundle
+import org.meshtastic.sdk.LinkKind
 import org.meshtastic.sdk.MeshEvent
 import org.meshtastic.sdk.NodeChange
 import org.meshtastic.sdk.NodeId
 import org.meshtastic.sdk.RadioSessionEvent
 import org.meshtastic.sdk.RadioSessionOverflowException
+import kotlin.time.Instant
 import org.meshtastic.proto.Channel as ProtoChannel
 
 /**
@@ -35,6 +37,7 @@ import org.meshtastic.proto.Channel as ProtoChannel
 internal class SessionReceive(
     private val capacity: Int,
     private val restartOnOverflow: Boolean = false,
+    private val link: LinkKind? = null,
     private val onOverflow: (sessionId: Long) -> Unit = {},
 ) {
     private class Stream(val channel: Channel<RadioSessionEvent>) {
@@ -85,9 +88,11 @@ internal class SessionReceive(
         offer(RadioSessionEvent.Lockdown(sessionId, ++sequence, status))
     }
 
-    fun packet(packet: MeshPacket, correlatedAdminResponse: Boolean) {
+    fun packet(packet: MeshPacket, correlatedAdminResponse: Boolean, receivedAt: Instant) {
         if (delivering) {
-            delivering = offer(RadioSessionEvent.Packet(sessionId, ++sequence, packet, correlatedAdminResponse))
+            delivering = offer(
+                RadioSessionEvent.Packet(sessionId, ++sequence, packet, correlatedAdminResponse, receivedAt, link),
+            )
         }
     }
 

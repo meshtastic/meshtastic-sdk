@@ -240,6 +240,23 @@ public class RadioClient internal constructor(
     public val outboundPackets: Flow<SessionScoped<MeshPacket>> = engine.outboundPackets.hide()
 
     /**
+     * Packets the SDK kept from [packets] and [sessionEvents] for one of the [DroppedPacket.Reason]s: duplicates,
+     * packets the radio could not decrypt and unknown ports.
+     *
+     * It is not every undelivered packet. One pushed out of a full handshake buffer is only counted, in
+     * [MeshEvent.PacketsDropped]. Packets held by a handshake that fails, and the reply to the SDK's own request after
+     * [RadioSessionEvent.Ready], are not reported.
+     *
+     * Hot, no replay, and lossy: a collector that falls more than 256 packets behind loses the oldest, so the engine
+     * never waits on it. The SDK does not redact them; pass a logged packet through [MeshPacket.redacted] first.
+     *
+     * Each item is a [SessionScoped] carrying the id of its session (same numbering as [sessionEvents]).
+     *
+     * @since 0.10.0
+     */
+    public val droppedPackets: Flow<SessionScoped<DroppedPacket>> = engine.droppedPackets.hide()
+
+    /**
      * Ordered handshake snapshots, packets and session boundaries for one consumer.
      *
      * Enable this stream with [Builder.sessionReceive] and start collecting before [connect].
