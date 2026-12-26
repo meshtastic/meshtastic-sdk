@@ -14,10 +14,13 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.proto.AdminMessage
+import org.meshtastic.proto.Channel
+import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.Config
 import org.meshtastic.proto.Data
 import org.meshtastic.proto.FromRadio
 import org.meshtastic.proto.MeshPacket
+import org.meshtastic.proto.NodeInfo
 import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.Routing
 import org.meshtastic.proto.User
@@ -43,6 +46,24 @@ class RemoteAdminDeliveryTest {
         client.disconnect()
     }
 
+    // Remote admin is PKI encrypted once both nodes have published a key, the usual case since firmware 2.5.
+    @Test
+    fun encryptedAdminSendsToAnotherNodeCarryTheDeviceHopLimit() = runTest {
+        val (transport, client) = connectedClient()
+        transport.injectKey(LOCAL)
+        transport.injectKey(REMOTE)
+        runCurrent()
+        val sent = sendOneOfEachKind(transport, client, NodeId(REMOTE))
+        client.send(adminPacket(hopLimit = 0) { it.pki_encrypted = true })
+        runCurrent()
+        val builtByCaller = transport.outboundPackets().last { it.to == REMOTE }
+
+        assertEquals(SENDS.associateWith { true }, sent.mapValues { it.value.pki_encrypted })
+        assertEquals(SENDS.associateWith { DEVICE_HOP_LIMIT }, sent.mapValues { it.value.hop_limit })
+        assertEquals(DEVICE_HOP_LIMIT, builtByCaller.hop_limit)
+        client.disconnect()
+    }
+
     @Test
     fun adminSendsToTheConnectedNodeCarryNoHopLimit() = runTest {
         val (transport, client) = connectedClient()
@@ -55,18 +76,7 @@ class RemoteAdminDeliveryTest {
     @Test
     fun aRawAdminPacketKeepsTheHopLimitItWasBuiltWith() = runTest {
         val (transport, client) = connectedClient()
-        client.send(
-            MeshPacket.Builder().also { wb ->
-                wb.to = REMOTE
-                wb.hop_limit = 2
-                wb.decoded = Data.Builder().also { d ->
-                    d.portnum = PortNum.ADMIN_APP
-                    d.payload = AdminMessage.ADAPTER.encode(
-                        AdminMessage.Builder().also { it.get_owner_request = true }.build(),
-                    ).toByteString()
-                }.build()
-            }.build(),
-        )
+        client.send(adminPacket(hopLimit = 2))
         runCurrent()
 
         assertEquals(2, transport.outboundPackets().last { it.to == REMOTE }.hop_limit)
@@ -135,6 +145,47 @@ class RemoteAdminDeliveryTest {
         client.disconnect()
     }
 
+    @Test
+    fun aWriteInsideAnEditAsksForAnAckFromAnotherNodeOnly() = runTest {
+        val (transport, client) = connectedClient()
+        val remote = sendOneOfEachKind(transport, client, NodeId(REMOTE))
+        val local = sendOneOfEachKind(transport, client, NodeId(LOCAL))
+
+        assertEquals(true, remote.getValue("edit write").want_ack)
+        assertEquals(false, local.getValue("edit write").want_ack)
+        client.disconnect()
+    }
+
+    // A node applies a new primary channel inside the open edit and acks on it (`AdminModule::handleSetChannel`),
+    // so the connected node, still on the old key, never hears that ACK or a later one.
+    @Test
+    fun aRemoteEditThatMovesThePrimaryChannelStillSendsTheRest() = runTest {
+        val (transport, client) = connectedClient()
+        val primary = Channel.Builder().also { wb ->
+            wb.role = Channel.Role.PRIMARY
+            wb.settings = ChannelSettings.Builder().also { it.name = "Moved" }.build()
+        }.build()
+        val lora = Config.Builder().also { wb -> wb.lora = Config.LoRaConfig.Builder().build() }.build()
+        val before = transport.outboundPackets().size
+        val edit = backgroundScope.async {
+            client.admin.forNode(NodeId(REMOTE)).editSettings {
+                setChannel(primary)
+                setConfig(lora)
+            }
+        }
+        runCurrent()
+        val begin = transport.outboundPackets().last { adminOf(it)?.begin_edit_settings == true }
+        transport.injectRoutingAck(begin.id, fromNode = REMOTE)
+        runCurrent()
+
+        val sent = transport.outboundPackets().drop(before).mapNotNull(::adminOf)
+        assertEquals(listOf(primary), sent.mapNotNull { it.set_channel })
+        assertEquals(listOf(lora), sent.mapNotNull { it.set_config })
+        assertEquals(1, sent.count { it.commit_edit_settings == true })
+        edit.cancel()
+        client.disconnect()
+    }
+
     /** A read, an acked write, a transaction (begin, write, commit) and a fire-and-forget send to [node]. */
     private suspend fun TestScope.sendOneOfEachKind(
         transport: FakeRadioTransport,
@@ -199,6 +250,27 @@ class RemoteAdminDeliveryTest {
         client.connect()
         runCurrent()
         return transport to client
+    }
+
+    private fun adminPacket(hopLimit: Int, more: (MeshPacket.Builder) -> Unit = {}) = MeshPacket.Builder().also { wb ->
+        wb.to = REMOTE
+        wb.hop_limit = hopLimit
+        wb.decoded = Data.Builder().also { d ->
+            d.portnum = PortNum.ADMIN_APP
+            d.payload = AdminMessage.ADAPTER.encode(
+                AdminMessage.Builder().also { it.get_owner_request = true }.build(),
+            ).toByteString()
+        }.build()
+        more(wb)
+    }.build()
+
+    private suspend fun FakeRadioTransport.injectKey(num: Int) {
+        val user = User.Builder().also { it.public_key = ByteArray(32) { num.toByte() }.toByteString() }.build()
+        val info = NodeInfo.Builder().also { wb ->
+            wb.num = num
+            wb.user = user
+        }.build()
+        injectFrame(FromRadio.Builder().also { it.node_info = info }.build().toFrame())
     }
 
     private fun adminOf(packet: MeshPacket): AdminMessage? {

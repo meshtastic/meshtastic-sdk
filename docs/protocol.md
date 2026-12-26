@@ -944,10 +944,17 @@ Every `ADMIN_APP` packet to a node other than the connected one carries the SDK'
 when its `hop_limit` is 0, whether `AdminApi` or `send` built it (§11, Hop counting). Admin packets
 to the connected node are left as built.
 
-An `AdminApi` read of another node sets `want_ack`, so firmware resends a lost request and the reply
-asks for an ACK in turn. The reply completes the call; a `ROUTING_APP` ACK does not. A routing error
-from the target fails the call with that error. A `MAX_RETRANSMIT` from the connected node keeps the
-call waiting for a late reply, and becomes its result if none arrives before the RPC timeout.
+An `AdminApi` read of another node sets `want_ack`, so the connected node resends the request until it
+hears the packet relayed or acknowledged, and the reply asks for an ACK in turn. The reply completes
+the call; a `ROUTING_APP` ACK does not. A routing error from the target fails the call with that
+error. A `MAX_RETRANSMIT` from the connected node keeps the call waiting for a late reply, and becomes
+its result if none arrives before the RPC timeout.
+
+A write to another node inside `editSettings` or `batch` sets `want_ack` too, and nothing waits for
+its ACK: firmware applies a `set_channel` at once, open transaction or not, and acknowledges it on
+that channel, whose new key the connected node may not hold. A refused or lost write is not reported;
+the call reports `begin_edit_settings` and `commit_edit_settings`. A write to the connected node sets
+no `want_ack`.
 
 ### Storage lockdown (hardened builds)
 
