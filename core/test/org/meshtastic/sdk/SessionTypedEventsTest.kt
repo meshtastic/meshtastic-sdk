@@ -158,6 +158,18 @@ class SessionTypedEventsTest {
     }
 
     @Test
+    fun ignoringAnUnknownNodeAddsItAsIgnored() = runTest {
+        val (transport, client, events) = connected()
+
+        ackLastAdmin(transport) { client.admin.setIgnored(NodeId(PEER), ignored = true) }
+
+        val added = assertIs<NodeChange.Added>(assertIs<RadioSessionEvent.NodeChanged>(events.last()).change)
+        assertEquals(PEER, added.node.num)
+        assertTrue(added.node.is_ignored)
+        client.disconnect()
+    }
+
+    @Test
     fun anAckedFixedPositionMovesOurNodeAndSetsTheConfigFlag() = runTest {
         val (transport, client, events) = connected()
         val position = org.meshtastic.proto.Position.Builder().also { wb ->

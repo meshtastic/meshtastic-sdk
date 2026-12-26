@@ -52,6 +52,7 @@ import org.meshtastic.proto.NodeInfo
 import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.Position
 import org.meshtastic.proto.Routing
+import org.meshtastic.proto.SharedContact
 import org.meshtastic.proto.Telemetry
 import org.meshtastic.proto.ToRadio
 import org.meshtastic.proto.User
@@ -102,6 +103,7 @@ import org.meshtastic.sdk.debug
 import org.meshtastic.sdk.error
 import org.meshtastic.sdk.forLog
 import org.meshtastic.sdk.info
+import org.meshtastic.sdk.toDefaultId
 import org.meshtastic.sdk.transport
 import org.meshtastic.sdk.verbose
 import org.meshtastic.sdk.warn
@@ -4450,7 +4452,7 @@ internal class MeshEngine(
         }
     }
 
-    // Mirrors AdminModule: removeNodeByNum, the favorite and ignored flags, and handleSetOwner.
+    // Mirrors AdminModule's node writes: firmware acks them and sends no node_info back.
     private fun mergeNodeWrite(write: NodeWrite) {
         when (write) {
             is NodeWrite.Remove -> {
@@ -4474,17 +4476,8 @@ internal class MeshEngine(
 
             is NodeWrite.Flags -> {
                 // set_ignored_node creates an unknown node and erases its position and telemetry.
-                val nodeId = NodeId(write.node)
-                if (write.ignored == true && nodeId !in meshState.nodes && write.node != myNodeNum) {
-                    val created = NodeInfo.Builder().also { wb ->
-                        wb.num = write.node
-                        wb.is_ignored = true
-                    }.build()
-                    meshState = meshState.withNodes(meshState.nodes + (nodeId to created))
-                    emitNodeChangeOrLog(NodeChange.Added(created))
-                    return
-                }
-                replaceNode(write.node) { wb ->
+                val create = write.ignored == true && write.node != myNodeNum
+                replaceNode(write.node, create) { wb ->
                     write.favorite?.let { wb.is_favorite = it }
                     write.ignored?.let { wb.is_ignored = it }
                     if (write.ignored == true) {
@@ -4495,6 +4488,8 @@ internal class MeshEngine(
             }
 
             is NodeWrite.ToggleMuted -> replaceNode(write.node) { wb -> wb.is_muted = !wb.is_muted }
+
+            is NodeWrite.Contact -> mergeContact(write.contact)
 
             // set_fixed_position stores the position on our node and sets fixed_position;
             // remove_fixed_position only clears the flag.
@@ -4524,15 +4519,59 @@ internal class MeshEngine(
         }
     }
 
-    private fun replaceNode(nodeNum: Int, edit: (NodeInfo.Builder) -> Unit) {
+    // Mirrors NodeDB::addFromContact as of firmware 2.8.
+    private fun mergeContact(contact: SharedContact) {
+        val nodeId = NodeId(contact.node_num)
+        val held = meshState.nodes[nodeId]
+        val heldKey = held?.user?.public_key ?: ByteString.EMPTY
+        val offered = contact.user ?: return
+        if (held?.is_key_manually_verified == true && !contact.manually_verified &&
+            offered.public_key != heldKey
+        ) {
+            return
+        }
+
+        val bundle = configBundleState.value
+        val role = bundle?.configs?.firstNotNullOfOrNull { it.device }?.role ?: bundle?.metadata?.role
+        replaceNode(contact.node_num, create = true) { wb ->
+            wb.user = offered.newBuilder().also { user ->
+                user.id = nodeId.toDefaultId()
+                // Clients send a contact before each direct message, sometimes from an entry that has no key.
+                if (heldKey.size == 32 && offered.public_key.size != 32) user.public_key = heldKey
+            }.build()
+            when {
+                contact.should_ignore -> {
+                    wb.is_ignored = true
+                    wb.is_favorite = false
+                    wb.position = null
+                    wb.device_metrics = null
+                }
+
+                // A favorite changes what a CLIENT_BASE rebroadcasts, so a new heard time keeps the contact instead.
+                role == org.meshtastic.proto.Config.DeviceConfig.Role.CLIENT_BASE ->
+                    wb.last_heard = clock.now().epochSeconds.toInt()
+
+                else -> wb.is_favorite = true
+            }
+            if (contact.manually_verified && !contact.should_ignore) wb.is_key_manually_verified = true
+        }
+    }
+
+    private fun replaceNode(nodeNum: Int, create: Boolean = false, edit: (NodeInfo.Builder) -> Unit) {
         val nodeId = NodeId(nodeNum)
-        val existing = meshState.nodes[nodeId] ?: return
-        val updated = existing.newBuilder().also(edit).build()
-        val changed = diffNodeFields(existing, updated)
-        if (changed.isEmpty()) return
+        val existing = meshState.nodes[nodeId]
+        if (existing == null && !create) return
+        val updated = (existing?.newBuilder() ?: NodeInfo.Builder().also { it.num = nodeNum }).also(edit).build()
+        val change = if (existing == null) {
+            NodeChange.Added(updated)
+        } else {
+            val changed = diffNodeFields(existing, updated)
+            if (changed.isEmpty()) return
+            NodeChange.Updated(updated, changed)
+        }
         meshState = meshState.withNodes(meshState.nodes + (nodeId to updated))
         if (nodeNum == myNodeNum) ownNode.value = updated
-        emitNodeChangeOrLog(NodeChange.Updated(updated, changed))
+        emitNodeChangeOrLog(change)
     }
 
     // Actor only. The storage flush is best effort: the next handshake re-reads channels anyway.
