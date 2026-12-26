@@ -293,7 +293,7 @@ Each test gives the transport, steps, expected result, how to verify it, and any
 - **Steps:**
   1. Place a peer node two hops from the connected node, with a relay between them.
   2. `client.admin.forNode(<PEER_NODE_ID>).getOwner()`.
-  3. `client.admin.forNode(<PEER_NODE_ID>).editSettings { setOwner(u1) }`, then `getOwner()` again.
+  3. `client.admin.forNode(<PEER_NODE_ID>).editSettings { setOwner(u1) }`, where `u1` is that owner with a different `long_name`, then `getOwner()` again.
 - **Expected:** both reads answer, the edit returns `Success`, and the second read shows `u1`.
 
 ### E. Storage
