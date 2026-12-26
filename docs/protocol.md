@@ -944,6 +944,11 @@ Every `ADMIN_APP` packet to a node other than the connected one carries the SDK'
 when its `hop_limit` is 0, whether `AdminApi` or `send` built it (§11, Hop counting). Admin packets
 to the connected node are left as built.
 
+An `AdminApi` read of another node sets `want_ack`, so firmware resends a lost request and the reply
+asks for an ACK in turn. The reply completes the call; a `ROUTING_APP` ACK does not. A routing error
+from the target fails the call with that error. A `MAX_RETRANSMIT` from the connected node keeps the
+call waiting for a late reply, and becomes its result if none arrives before the RPC timeout.
+
 ### Storage lockdown (hardened builds)
 
 Firmware built with `MESHTASTIC_LOCKDOWN` encrypts on-flash storage behind a passphrase. Two protocol surfaces drive it.

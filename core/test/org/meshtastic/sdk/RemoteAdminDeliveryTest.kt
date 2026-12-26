@@ -19,10 +19,13 @@ import org.meshtastic.proto.Data
 import org.meshtastic.proto.FromRadio
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
+import org.meshtastic.proto.Routing
+import org.meshtastic.proto.User
 import org.meshtastic.sdk.testing.FakeRadioTransport
 import org.meshtastic.sdk.testing.toFrame
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 /**
  * How admin packets leave for another node. Firmware fills a zero `hop_limit` from the phone only on a
@@ -67,6 +70,68 @@ class RemoteAdminDeliveryTest {
         runCurrent()
 
         assertEquals(2, transport.outboundPackets().last { it.to == REMOTE }.hop_limit)
+        client.disconnect()
+    }
+
+    @Test
+    fun aReadAsksForAnAckFromAnotherNodeOnly() = runTest {
+        val (transport, client) = connectedClient()
+        val remote = sendOneOfEachKind(transport, client, NodeId(REMOTE))
+        val local = sendOneOfEachKind(transport, client, NodeId(LOCAL))
+
+        assertEquals(true, remote.getValue("read").want_ack)
+        assertEquals(false, local.getValue("read").want_ack)
+        client.disconnect()
+    }
+
+    @Test
+    fun aRoutingAckAheadOfTheReplyDoesNotSettleARemoteRead() = runTest {
+        val (transport, client) = connectedClient()
+        val read = async { client.admin.forNode(NodeId(REMOTE)).getOwner() }
+        runCurrent()
+        val request = transport.outboundPackets().last { it.to == REMOTE }
+
+        // The connected node's implicit ACK, then the target's own.
+        transport.injectRoutingAck(request.id, fromNode = LOCAL)
+        transport.injectRoutingAck(request.id, fromNode = REMOTE)
+        runCurrent()
+        assertFalse(read.isCompleted, "an ACK carries no owner")
+
+        transport.injectAdminResponse(request.id, ownerReply, fromNode = REMOTE)
+        assertEquals(AdminResult.Success(owner), read.await())
+        client.disconnect()
+    }
+
+    @Test
+    fun aReadTheConnectedNodeGivesUpOnStillTakesALateReply() = runTest {
+        val (transport, client) = connectedClient()
+        val answered = async { client.admin.forNode(NodeId(REMOTE)).getOwner() }
+        runCurrent()
+        val first = transport.outboundPackets().last { it.to == REMOTE }
+        transport.injectRoutingError(first.id, Routing.Error.MAX_RETRANSMIT, fromNode = LOCAL)
+        runCurrent()
+        transport.injectAdminResponse(first.id, ownerReply, fromNode = REMOTE)
+        assertEquals(AdminResult.Success(owner), answered.await())
+
+        val unanswered = async { client.admin.forNode(NodeId(REMOTE)).getOwner() }
+        runCurrent()
+        val second = transport.outboundPackets().last { it.to == REMOTE }
+        transport.injectRoutingError(second.id, Routing.Error.MAX_RETRANSMIT, fromNode = LOCAL)
+        assertEquals(AdminResult.Failed(Routing.Error.MAX_RETRANSMIT), unanswered.await())
+        client.disconnect()
+    }
+
+    // Firmware NAKs a want_ack packet it cannot decrypt (`ReliableRouter::sniffReceived`).
+    @Test
+    fun aRoutingErrorFromTheTargetFailsARemoteRead() = runTest {
+        val (transport, client) = connectedClient()
+        val read = async { client.admin.forNode(NodeId(REMOTE)).getOwner() }
+        runCurrent()
+        val request = transport.outboundPackets().last { it.to == REMOTE }
+
+        transport.injectRoutingError(request.id, Routing.Error.NO_CHANNEL, fromNode = REMOTE)
+
+        assertEquals(AdminResult.Failed(Routing.Error.NO_CHANNEL), read.await())
         client.disconnect()
     }
 
@@ -141,6 +206,9 @@ class RemoteAdminDeliveryTest {
         if (decoded.portnum != PortNum.ADMIN_APP) return null
         return AdminMessage.ADAPTER.decode(decoded.payload)
     }
+
+    private val owner = User.Builder().also { it.long_name = "Remote" }.build()
+    private val ownerReply = AdminMessage.Builder().also { it.get_owner_response = owner }.build()
 
     private companion object {
         const val LOCAL = 1

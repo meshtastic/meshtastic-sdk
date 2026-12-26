@@ -548,6 +548,8 @@ internal class AdminApiImpl(
         val packet = MeshPacket.Builder().also { wb ->
             wb.from = engine.myNodeNumOrNull() ?: 0
             wb.to = to.raw
+            // Over the mesh a lost request is resent only with want_ack. The reply, not the ACK, completes the read.
+            wb.want_ack = !engine.isConnectedNodeNum(to.raw)
             wb.decoded = Data.Builder().also { wb ->
                 wb.portnum = PortNum.ADMIN_APP
                 wb.payload = payload
