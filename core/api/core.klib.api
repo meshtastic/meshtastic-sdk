@@ -2180,6 +2180,31 @@ final class org.meshtastic.sdk/Frame { // org.meshtastic.sdk/Frame|null[0]
     final fun toString(): kotlin/String // org.meshtastic.sdk/Frame.toString|toString(){}[0]
 }
 
+final class org.meshtastic.sdk/HandshakeProgress { // org.meshtastic.sdk/HandshakeProgress|null[0]
+    constructor <init>(kotlin/Int, kotlin/Int, kotlin/Int, kotlin/Int, kotlin/Int?) // org.meshtastic.sdk/HandshakeProgress.<init>|<init>(kotlin.Int;kotlin.Int;kotlin.Int;kotlin.Int;kotlin.Int?){}[0]
+
+    final val channels // org.meshtastic.sdk/HandshakeProgress.channels|{}channels[0]
+        final fun <get-channels>(): kotlin/Int // org.meshtastic.sdk/HandshakeProgress.channels.<get-channels>|<get-channels>(){}[0]
+    final val configs // org.meshtastic.sdk/HandshakeProgress.configs|{}configs[0]
+        final fun <get-configs>(): kotlin/Int // org.meshtastic.sdk/HandshakeProgress.configs.<get-configs>|<get-configs>(){}[0]
+    final val expectedNodes // org.meshtastic.sdk/HandshakeProgress.expectedNodes|{}expectedNodes[0]
+        final fun <get-expectedNodes>(): kotlin/Int? // org.meshtastic.sdk/HandshakeProgress.expectedNodes.<get-expectedNodes>|<get-expectedNodes>(){}[0]
+    final val moduleConfigs // org.meshtastic.sdk/HandshakeProgress.moduleConfigs|{}moduleConfigs[0]
+        final fun <get-moduleConfigs>(): kotlin/Int // org.meshtastic.sdk/HandshakeProgress.moduleConfigs.<get-moduleConfigs>|<get-moduleConfigs>(){}[0]
+    final val nodes // org.meshtastic.sdk/HandshakeProgress.nodes|{}nodes[0]
+        final fun <get-nodes>(): kotlin/Int // org.meshtastic.sdk/HandshakeProgress.nodes.<get-nodes>|<get-nodes>(){}[0]
+
+    final fun component1(): kotlin/Int // org.meshtastic.sdk/HandshakeProgress.component1|component1(){}[0]
+    final fun component2(): kotlin/Int // org.meshtastic.sdk/HandshakeProgress.component2|component2(){}[0]
+    final fun component3(): kotlin/Int // org.meshtastic.sdk/HandshakeProgress.component3|component3(){}[0]
+    final fun component4(): kotlin/Int // org.meshtastic.sdk/HandshakeProgress.component4|component4(){}[0]
+    final fun component5(): kotlin/Int? // org.meshtastic.sdk/HandshakeProgress.component5|component5(){}[0]
+    final fun copy(kotlin/Int = ..., kotlin/Int = ..., kotlin/Int = ..., kotlin/Int = ..., kotlin/Int? = ...): org.meshtastic.sdk/HandshakeProgress // org.meshtastic.sdk/HandshakeProgress.copy|copy(kotlin.Int;kotlin.Int;kotlin.Int;kotlin.Int;kotlin.Int?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/HandshakeProgress.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // org.meshtastic.sdk/HandshakeProgress.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // org.meshtastic.sdk/HandshakeProgress.toString|toString(){}[0]
+}
+
 final class org.meshtastic.sdk/InMemoryStorage : org.meshtastic.sdk/DeviceStorage { // org.meshtastic.sdk/InMemoryStorage|null[0]
     constructor <init>() // org.meshtastic.sdk/InMemoryStorage.<init>|<init>(){}[0]
 
@@ -2533,6 +2558,8 @@ final class org.meshtastic.sdk/RadioClient { // org.meshtastic.sdk/RadioClient|n
         final fun <get-files>(): org.meshtastic.sdk/FileTransferApi // org.meshtastic.sdk/RadioClient.files.<get-files>|<get-files>(){}[0]
     final val fromRadio // org.meshtastic.sdk/RadioClient.fromRadio|{}fromRadio[0]
         final fun <get-fromRadio>(): kotlinx.coroutines.flow/Flow<org.meshtastic.proto/FromRadio> // org.meshtastic.sdk/RadioClient.fromRadio.<get-fromRadio>|<get-fromRadio>(){}[0]
+    final val handshakeProgress // org.meshtastic.sdk/RadioClient.handshakeProgress|{}handshakeProgress[0]
+        final fun <get-handshakeProgress>(): kotlinx.coroutines.flow/StateFlow<org.meshtastic.sdk/HandshakeProgress?> // org.meshtastic.sdk/RadioClient.handshakeProgress.<get-handshakeProgress>|<get-handshakeProgress>(){}[0]
     final val mqttProxy // org.meshtastic.sdk/RadioClient.mqttProxy|{}mqttProxy[0]
         final fun <get-mqttProxy>(): org.meshtastic.sdk/MqttProxyApi // org.meshtastic.sdk/RadioClient.mqttProxy.<get-mqttProxy>|<get-mqttProxy>(){}[0]
     final val nodes // org.meshtastic.sdk/RadioClient.nodes|{}nodes[0]

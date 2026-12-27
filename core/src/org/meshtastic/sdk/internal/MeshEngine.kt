@@ -73,6 +73,7 @@ import org.meshtastic.sdk.DroppedFlow
 import org.meshtastic.sdk.DroppedPacket
 import org.meshtastic.sdk.ExternalChangeKind
 import org.meshtastic.sdk.Frame
+import org.meshtastic.sdk.HandshakeProgress
 import org.meshtastic.sdk.KeyVerificationPrompt
 import org.meshtastic.sdk.LinkKind
 import org.meshtastic.sdk.LogLevel
@@ -144,6 +145,7 @@ internal class MeshEngine(
 ) {
 
     val connectionState = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
+    val handshakeProgressState = MutableStateFlow<HandshakeProgress?>(null)
     val ownNode = MutableStateFlow<NodeInfo?>(null)
 
     /**
@@ -1481,6 +1483,8 @@ internal class MeshEngine(
         stage1DumpStarted = false
         lockdownLink.value = null
         handshakeStage = HandshakeStage.Stage1Draining
+        // Before Configuring, so its collectors already read this attempt's progress.
+        publishHandshakeProgress()
         publishState(ConnectionState.Configuring(ConfigPhase.Stage1, 0f))
         // Sent once per session: firmware's handleStartConfig has no re-entry guard (protocol.md §6),
         // so a silent Stage 1 ends in HandshakeTimeout and a fresh session, never an in-session resend.
@@ -1820,6 +1824,7 @@ internal class MeshEngine(
             LockdownStatus.State.LOCKED, LockdownStatus.State.NEEDS_PROVISION -> {
                 val entering = handshakeStage != HandshakeStage.AwaitingLockdown
                 handshakeStage = HandshakeStage.AwaitingLockdown
+                publishHandshakeProgress()
                 lockdownLink.value = pendingMyInfo?.my_node_num?.takeIf { it != 0 }?.let {
                     LockdownLink(receiveGeneration, it)
                 }
@@ -1861,6 +1866,25 @@ internal class MeshEngine(
         if (!keepHeldPackets) handshakePacketBuffer.clear()
         clearSessionSeed()
         clearStage1Timers()
+        publishHandshakeProgress()
+    }
+
+    /** Publishes what the accumulators hold while a stage is running, `null` in any other stage. */
+    private fun publishHandshakeProgress() {
+        handshakeProgressState.value = when (handshakeStage) {
+            HandshakeStage.Stage1Draining,
+            HandshakeStage.Stage1Settling,
+            HandshakeStage.Stage2Draining,
+            -> HandshakeProgress(
+                configs = pendingConfigs.size,
+                moduleConfigs = pendingModuleConfigs.size,
+                channels = pendingChannels.size,
+                nodes = pendingNodes.size,
+                expectedNodes = pendingMyInfo?.nodedb_count?.takeIf { it > 0 && !skipNodeDb },
+            )
+
+            HandshakeStage.Idle, HandshakeStage.AwaitingLockdown, HandshakeStage.Ready -> null
+        }
     }
 
     private fun processStage1Envelope(fromRadio: org.meshtastic.proto.FromRadio, receivedAt: Instant = clock.now()) {
@@ -1943,6 +1967,7 @@ internal class MeshEngine(
             // Python client, which skips bytes it can't frame/parse.
             else -> logger.debug(TAG) { "Stage 1: ignoring unrecognized FromRadio" }
         }
+        publishHandshakeProgress()
     }
 
     /**
@@ -2251,6 +2276,7 @@ internal class MeshEngine(
 
             else -> logger.debug(TAG) { "Stage 2: ignoring unrecognized FromRadio" }
         }
+        publishHandshakeProgress()
     }
 
     /** Local admin needs no passkey (firmware checks it only when `from != 0`); remote keys are seeded on demand. */
@@ -2433,6 +2459,7 @@ internal class MeshEngine(
 
     private fun transitionToReady() {
         handshakeStage = HandshakeStage.Ready
+        publishHandshakeProgress()
         lockdownLink.value = myNodeNum.takeIf { it != 0 }?.let { LockdownLink(receiveGeneration, it) }
 
         // The backoff starts over once the session proves stable; the restart count when it ends without an overflow.
@@ -3471,6 +3498,7 @@ internal class MeshEngine(
         handshakeStage = HandshakeStage.Idle
         readySendGeneration.value = null
         lockdownLink.value = null
+        publishHandshakeProgress()
         val failed = ConnectionState.Failed(cause)
         terminalState = failed
         // Published before connect() is released, so a caller that catches its throw already reads Failed.

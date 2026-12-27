@@ -232,7 +232,8 @@ public sealed interface ConnectionState {
      * Transport is up; completing handshake configuration.
      *
      * @param phase the current handshake phase (Stage1/Stage2/etc.)
-     * @param progress estimated completion (0.0 to 1.0)
+     * @param progress a fixed value per phase: 0 for [ConfigPhase.Stage1], 0.5 for the others.
+     *   [RadioClient.handshakeProgress] counts what has arrived.
      */
     public data class Configuring(val phase: ConfigPhase, val progress: Float) : ConnectionState
 

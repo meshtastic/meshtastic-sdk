@@ -120,6 +120,16 @@ public class RadioClient internal constructor(
     public val connection: StateFlow<ConnectionState> = engine.connectionState.asStateFlow()
 
     /**
+     * Counts of what the device has sent in the running handshake, updated as it arrives.
+     *
+     * Starts from zero with each attempt's [ConnectionState.Configuring]. `null` outside a handshake, and while a
+     * locked device waits to be unlocked; the handshake starts over after the unlock.
+     *
+     * @since 0.11.0
+     */
+    public val handshakeProgress: StateFlow<HandshakeProgress?> = engine.handshakeProgressState.asStateFlow()
+
+    /**
      * The local node's [NodeInfo], populated after handshake completes.
      *
      * `null` until [ConnectionState.Connected] is reached; remains non-null while connected.
