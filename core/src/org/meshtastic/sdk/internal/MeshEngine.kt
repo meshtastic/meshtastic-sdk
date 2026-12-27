@@ -65,6 +65,7 @@ import org.meshtastic.sdk.ConfigPhase
 import org.meshtastic.sdk.CongestionLevel
 import org.meshtastic.sdk.CongestionMetrics
 import org.meshtastic.sdk.ConnectionState
+import org.meshtastic.sdk.DeviceCapabilities
 import org.meshtastic.sdk.DeviceStorage
 import org.meshtastic.sdk.DeviceVersion
 import org.meshtastic.sdk.DisplayImage
@@ -151,6 +152,8 @@ internal class MeshEngine(
         host = object : KeyVerificationHost {
             override val scope: CoroutineScope? get() = engineScope
             override val nodeNum: Int get() = myNodeNum
+            override val supported: Boolean
+                get() = DeviceCapabilities(configBundleState.value?.metadata?.firmware_version).supportsKeyVerification
             override fun post(step: () -> Unit): Boolean {
                 val link = readySendGeneration.value ?: return false
                 return inbox.trySend(EngineMessage.KeyVerification(link, step)).isSuccess

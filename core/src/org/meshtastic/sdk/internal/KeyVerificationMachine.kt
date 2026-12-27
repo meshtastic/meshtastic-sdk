@@ -40,6 +40,9 @@ internal interface KeyVerificationHost {
     val scope: CoroutineScope?
     val nodeNum: Int
 
+    /** Readable from any thread. */
+    val supported: Boolean
+
     /** Runs [step] on the actor. False when no session is ready. */
     fun post(step: () -> Unit): Boolean
 
@@ -74,7 +77,6 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
         val startedHere: Boolean,
     ) {
         var claimedBy: NodeId? = null
-        var disputed = false
 
         /** When the radio heard the request. */
         var heardAt: Instant? = null
@@ -104,7 +106,9 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
 
     // ── KeyVerifier, called from any thread ─────────────────────────────────
 
-    override fun start(peer: NodeId): Boolean = host.post {
+    override val isSupported: Boolean get() = host.supported
+
+    override fun start(peer: NodeId): Boolean = host.supported && host.post {
         if ((session?.hidden == false && result == null) || peer == NodeId.BROADCAST || peer.raw == host.nodeNum) return@post
         session?.let(::drop)
         result = null
@@ -203,7 +207,8 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
     }
 
     fun onPrompt(prompt: KeyVerificationPrompt) {
-        if (prompt.nonce in ended) return
+        // Older firmware leaves the code out of the prompt, so its own screen has to finish what it started.
+        if (!host.supported || prompt.nonce in ended) return
         if (cancelingUnnamed > 0 && prompt is KeyVerificationPrompt.EnterSecurityNumber) {
             remember(prompt.nonce)
             return
@@ -338,7 +343,7 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
     private fun cancelOnRadio(current: Session) {
         val unnamed = current.nonce == null
         if (unnamed) cancelingUnnamed++
-        request(MessageType.DO_NOT_VERIFY, current.nonce ?: 0) { if (unnamed) cancelingUnnamed-- }
+        request(MessageType.DO_NOT_VERIFY, current.nonce ?: 0) { if (unnamed && cancelingUnnamed > 0) cancelingUnnamed-- }
     }
 
     private fun finish(current: Session, outcome: KeyVerificationOutcome) {
@@ -391,8 +396,6 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
     }
 
     private fun rename(current: Session, node: NodeId?) {
-        if (current.disputed) return
-        current.disputed = node == null
         val peer = current.peer.copy(node = node)
         current.peer = peer
         current.step = when (val step = current.step) {

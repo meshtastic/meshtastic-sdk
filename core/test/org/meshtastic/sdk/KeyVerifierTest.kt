@@ -17,6 +17,7 @@ import org.meshtastic.proto.AdminMessage
 import org.meshtastic.proto.ClientNotification
 import org.meshtastic.proto.ClientNotification.NotificationType
 import org.meshtastic.proto.Data
+import org.meshtastic.proto.DeviceMetadata
 import org.meshtastic.proto.FromRadio
 import org.meshtastic.proto.KeyVerification
 import org.meshtastic.proto.KeyVerificationAdmin
@@ -25,6 +26,7 @@ import org.meshtastic.proto.KeyVerificationFinal
 import org.meshtastic.proto.KeyVerificationNumberInform
 import org.meshtastic.proto.KeyVerificationNumberRequest
 import org.meshtastic.proto.MeshPacket
+import org.meshtastic.proto.MyNodeInfo
 import org.meshtastic.proto.NodeInfo
 import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.Routing
@@ -272,6 +274,16 @@ class KeyVerifierTest {
         assertEquals(KeyVerificationState.Idle, verifier.state.value)
     }
 
+    // v2.8.3 sends the responder's code only as text in the notification, and never prompts the initiator.
+    @Test
+    fun firmwareBeforeTheCodeIsLeftToItsOwnScreen() = verification(firmware = "2.8.3.65961e2") {
+        radio.informNumber()
+        radio.finalPrompt(isSender = false, code = "")
+        assertEquals(KeyVerificationState.Idle, verifier.state.value)
+        assertFalse(verifier.start(PEER))
+        assertEquals(emptyList(), radio.steps())
+    }
+
     private inner class Rig(val scope: TestScope, val radio: ScriptedRadio, val client: RadioClient) {
         val verifier = client.keyVerifier
 
@@ -332,8 +344,8 @@ class KeyVerifierTest {
 
     private var now = NOW
 
-    private fun verification(block: suspend Rig.() -> Unit) = runTest {
-        val radio = ScriptedRadio()
+    private fun verification(firmware: String = "2.8.4.518d1da", block: suspend Rig.() -> Unit) = runTest {
+        val radio = ScriptedRadio(firmware)
         val client = RadioClient.Builder()
             .transport(radio)
             .storage(InMemoryStorageProvider())
@@ -354,6 +366,7 @@ class KeyVerifierTest {
      * over notifications before packets.
      */
     private class ScriptedRadio(
+        private val firmware: String,
         private val fake: FakeRadioTransport = FakeRadioTransport(
             TransportIdentity("fake:key-verifier"),
             autoHandshake = true,
@@ -369,6 +382,7 @@ class KeyVerifierTest {
 
         override suspend fun send(frame: Frame) {
             val sent = ToRadio.ADAPTER.decode(frame.bytes.substring(FRAME_HEADER))
+            if (sent.want_config_id == CONFIG_ONLY) return sendConfig()
             if (sent.want_config_id == NODES_ONLY && handshakes++ > 0) return refreshNodes()
             fake.send(frame)
             val packet = sent.packet ?: return
@@ -377,6 +391,13 @@ class KeyVerifierTest {
             requests += request
             onRequest(request)
             fake.injectRoutingAck(packet.id)
+        }
+
+        private fun sendConfig() {
+            val metadata = DeviceMetadata.Builder().firmware_version(firmware).build()
+            fake.injectFrame(FromRadio.Builder().my_info(MyNodeInfo.Builder().my_node_num(SELF).build()).build().toFrame())
+            fake.injectFrame(FromRadio.Builder().metadata(metadata).build().toFrame())
+            fake.injectFrame(FromRadio.Builder().config_complete_id(CONFIG_ONLY).build().toFrame())
         }
 
         private fun refreshNodes() {
@@ -405,6 +426,7 @@ class KeyVerifierTest {
         const val NONCE = 77L
         const val REQUEST = 4_242
         const val CODE = "`:MV PGZf"
+        const val CONFIG_ONLY = 69_420
         const val NODES_ONLY = 69_421
         const val FRAME_HEADER = 4
         val NOW = Instant.fromEpochSeconds(1_798_000_000)

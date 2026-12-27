@@ -20,11 +20,18 @@ import org.meshtastic.proto.Routing
  * Calls return at once and [state] shows their effect. Each returns whether the request was queued while
  * connected. A call that does not fit the current state does nothing.
  *
- * Needs firmware 2.8.4 ([DeviceCapabilities.supportsKeyVerification]). See `docs/protocol.md` section 10.
+ * Needs firmware 2.8.4 ([isSupported]). See `docs/protocol.md` section 10.
  */
 public interface KeyVerifier {
     /** The session in progress, or the result of the last one until [close]. */
     public val state: StateFlow<KeyVerificationState>
+
+    /**
+     * Whether the connected radio reports firmware that can run this ([DeviceCapabilities.supportsKeyVerification]).
+     * While false, [start] is refused and a verification begun on the radio's own screen is left to it: [state]
+     * does not follow, and [MeshEvent.KeyVerification] still carries the prompts.
+     */
+    public val isSupported: Boolean
 
     /**
      * Asks [peer] to verify. Ignored while a session is active. The radio drops any session of its own that
