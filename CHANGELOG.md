@@ -8,6 +8,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-27
+
+### Added
+
+- `RadioClient.handshakeProgress` counts the configs, module configs, channels and nodes the device
+  has sent in the running handshake, with the node total the device reports in
+  `MyNodeInfo.nodedb_count` as `expectedNodes`, so a host can show "47 of 120 nodes" while it
+  connects. It is `null` outside a handshake.
+
 ## [0.10.0] - 2026-12-26
 
 ### Added
