@@ -1,0 +1,25 @@
+# Spike, not security reviewed: pairing two phones with a hybrid post-quantum exchange. JVM only. It applies common.module-template.yaml
+# directly, not library.module-template.yaml, so a release does not publish it.
+product:
+  type: kmp/lib
+  platforms: [jvm]
+
+apply:
+  - //common.module-template.yaml
+  - //tests.module-template.yaml
+
+dependencies:
+  - //core: exported
+
+dependencies@jvm:
+  - $libs.bouncyCastle
+
+settings:
+  kotlin:
+    explicitApi: strict
+  jvm:
+    release: 17
+
+settings@jvm:
+  kotlin:
+    allWarningsAsErrors: true

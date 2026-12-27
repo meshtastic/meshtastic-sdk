@@ -25,6 +25,7 @@ kable                       = "0.46.1"           # tracks Kotlin; klib ABI must 
 ktor                        = "3.6.2"            # matches Meshtastic-Android
 jSerialComm                 = "2.11.4"
 jmdns                       = "3.6.5"            # Apache-2.0; JVM mDNS discovery in transport-tcp, matches Meshtastic-Android
+bouncyCastle                = "1.87"             # secure-sessions on the JVM: X25519, ML-KEM-768, AES-GCM
 usbSerialForAndroid         = "3.12.0"           # JitPack only; compileOnly in transport-serial, matches Meshtastic-Android
 
 # --- TUI (samples/cli) ---
@@ -81,6 +82,7 @@ ktorServerCio               = { module = "io.ktor:ktor-server-cio",             
 ktorServerWebsockets        = { module = "io.ktor:ktor-server-websockets",                       version.ref = "ktor" }
 jSerialComm                 = { module = "com.fazecast:jSerialComm",                             version.ref = "jSerialComm" }
 jmdns                       = { module = "org.jmdns:jmdns",                                      version.ref = "jmdns" }
+bouncyCastle                = { module = "org.bouncycastle:bcprov-jdk18on",                         version.ref = "bouncyCastle" }
 usbSerialForAndroid         = { module = "com.github.mik3y:usb-serial-for-android",             version.ref = "usbSerialForAndroid" }
 
 mosaicRuntime               = { module = "com.jakewharton.mosaic:mosaic-runtime",                 version.ref = "mosaic" }
