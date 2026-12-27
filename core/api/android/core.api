@@ -1163,8 +1163,8 @@ public abstract interface class org/meshtastic/sdk/KeyVerificationState$WithPeer
 
 public abstract interface class org/meshtastic/sdk/KeyVerifier {
 	public static final field Companion Lorg/meshtastic/sdk/KeyVerifier$Companion;
-	public abstract fun close ()Z
 	public abstract fun confirm (Lorg/meshtastic/sdk/KeyVerificationState$Compare;Z)Z
+	public abstract fun dismiss ()Z
 	public abstract fun getState ()Lkotlinx/coroutines/flow/StateFlow;
 	public abstract fun isSupported ()Z
 	public abstract fun start-LO_6HKw (I)Z

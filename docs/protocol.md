@@ -744,13 +744,14 @@ Firmware's `KeyVerificationModule` runs a security-number exchange between two n
 
 The host starts the exchange with `INITIATE_VERIFICATION` and the peer's `remote_nodenum`.
 
-`RadioClient.keyVerifier` runs the host's side for both roles, so an app draws its `state` and calls `submitNumber`, `confirm` and `close`. The firmware (2.8.4) leaves several things for the host to work out:
+`RadioClient.keyVerifier` runs the host's side for both roles, so an app draws its `state` and calls `submitNumber`, `confirm` and `dismiss`. The firmware (2.8.4) leaves several things for the host to work out:
 
 - **A wrong number** gets a routing ACK and nothing else. The radio delivers notifications before packets, so an ACK for `PROVIDE_SECURITY_NUMBER` with no `key_verification_final` before it means the number was wrong.
 - **`DO_VERIFY`** is acknowledged whether or not anything was recorded. The verifier then rereads the node list and reports success only when the peer has `is_key_manually_verified`.
-- **`INITIATE_VERIFICATION`** is acknowledged and dropped while the radio holds a session, so the verifier sends `DO_NOT_VERIFY` first. A peer that finished a session less than a minute ago ignores the request.
+- **`INITIATE_VERIFICATION`** is acknowledged and dropped while the radio holds a session, so the verifier sends `DO_NOT_VERIFY` first. For a minute after a session another node started, a radio ignores new requests from the mesh.
 - **The peer's node number** is not in the prompts, only the name it claims. The radio forwards the request packet to the responder's host after the notification; its `from` and `nonce` name the peer. Any node that overhears the nonce can send it too, so the verifier takes a sender only within 10 seconds of the prompt, gives up on naming the peer once a second one appears, and never replaces the peer passed to `start`.
-- **The radio gives up** after 60 seconds without a step and 3 minutes in total, without telling the host. The verifier keeps the same limits.
+- **The radio gives up** after 60 seconds without a step and 3 minutes in total, without telling the host. The verifier stops after 55 seconds without a step, because the radio acknowledges a number for an expired session as if it were wrong, and keeps the 3 minute limit.
+- **Accepting on the radio's own screen** is not reported either. When the code goes unanswered, the verifier rereads the node list and reports success if the peer has become verified.
 - **A code** reaches the initiator's host from firmware 2.8.4 on, which `KeyVerifier.isSupported` checks. On older firmware the verifier stays passive, because the radio's own screen may be running the exchange.
 
 `ClientNotification` payload variants beyond these (`duplicated_public_key`, `low_entropy_key`) surface as `MeshEvent.SecurityWarning`.

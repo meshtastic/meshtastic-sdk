@@ -143,6 +143,45 @@ class KeyVerifierTest {
     }
 
     @Test
+    fun aSecondClaimantWhileTheAnswerIsCheckedDoesNotLeaveItSaving() = verification {
+        val current = compare()
+        radio.onRefresh = { radio.requestFrom(OTHER) }
+        verifier.confirm(current, matches = true)
+        runCurrent()
+        assertEquals(KeyVerificationOutcome.Unconfirmed, outcome())
+    }
+
+    // The radio's screen can start one too, and its prompt for the number names no node.
+    @Test
+    fun aSessionTheRadioStartedTakesNoPeerFromTheMesh() = verification {
+        radio.promptForNumber()
+        radio.requestFrom(OTHER)
+        assertEquals(null, assertIs<KeyVerificationState.EnterNumber>(verifier.state.value).peer.node)
+    }
+
+    // The banner on the radio's screen commits the key without a notification.
+    @Test
+    fun acceptingOnTheRadiosScreenIsReportedOnceTheCodeGoesUnanswered() = verification {
+        compare()
+        // As late as the radio allows: just before the cancel.
+        radio.onRequest = { radio.verified = true }
+        advanceTimeBy(56.seconds)
+        assertEquals(KeyVerificationOutcome.Verified, outcome())
+    }
+
+    @Test
+    fun anEarlierVerificationDoesNotAnswerForOneThatTimedOut() = verification {
+        radio.verified = true
+        verifier.confirm(compare(), matches = true)
+        runCurrent()
+        verifier.dismiss()
+        runCurrent()
+        assertEquals(PEER, compare(nonce = NONCE + 1).peer.node)
+        advanceTimeBy(56.seconds)
+        assertEquals(KeyVerificationOutcome.TimedOut, outcome())
+    }
+
+    @Test
     fun aRequestArrivingWhileTheAnswerIsSavedLeavesTheAnswerReported() = verification {
         val current = compare()
         radio.onRequest = { radio.informNumber(nonce = NONCE + 1) }
@@ -162,9 +201,9 @@ class KeyVerifierTest {
     }
 
     @Test
-    fun closingCancelsOnTheRadioAndIgnoresPromptsStillOnTheirWay() = verification {
+    fun dismissingCancelsOnTheRadioAndIgnoresPromptsStillOnTheirWay() = verification {
         enterNumber()
-        verifier.close()
+        verifier.dismiss()
         runCurrent()
         assertEquals(KeyVerificationState.Idle, verifier.state.value)
         assertEquals(MessageType.DO_NOT_VERIFY, radio.steps().last())
@@ -177,15 +216,15 @@ class KeyVerifierTest {
         verifier.start(PEER)
         runCurrent()
         radio.onRequest = { radio.promptForNumber() }
-        verifier.close()
+        verifier.dismiss()
         runCurrent()
         assertEquals(KeyVerificationState.Idle, verifier.state.value)
     }
 
     @Test
-    fun aSilentPeerEndsTheSessionAfterSixtySeconds() = verification {
+    fun aSilentPeerEndsTheSessionBeforeTheRadioGivesUp() = verification {
         verifier.start(PEER)
-        advanceTimeBy(59.seconds)
+        advanceTimeBy(54.seconds)
         assertIs<KeyVerificationState.WaitingForPeer>(verifier.state.value)
         advanceTimeBy(2.seconds)
         assertEquals(KeyVerificationOutcome.NoAnswer, outcome())
@@ -251,7 +290,7 @@ class KeyVerifierTest {
         runCurrent()
         radio.informNumber(nonce = NONCE + 1)
         assertEquals(KeyVerificationOutcome.CodesDiffer, outcome())
-        verifier.close()
+        verifier.dismiss()
         runCurrent()
         assertEquals(NONCE + 1, assertIs<KeyVerificationState.ShowNumber>(verifier.state.value).nonce)
         assertEquals(1, radio.steps().count { it == MessageType.DO_NOT_VERIFY }, "the waiting request is not canceled")
@@ -274,7 +313,7 @@ class KeyVerifierTest {
         assertEquals(KeyVerificationState.Idle, verifier.state.value)
     }
 
-    // v2.8.3 sends the responder's code only as text in the notification, and never prompts the initiator.
+    // v2.8.3 leaves verification_characters empty and puts the responder's code only in the notification's text.
     @Test
     fun firmwareBeforeTheCodeIsLeftToItsOwnScreen() = verification(firmware = "2.8.3.65961e2") {
         radio.informNumber()
@@ -304,10 +343,10 @@ class KeyVerifierTest {
         }
 
         /** A session the peer started, which adds no request of this side's to [ScriptedRadio.requests]. */
-        fun compare(): KeyVerificationState.Compare {
-            radio.informNumber()
-            radio.requestFrom(PEER)
-            radio.finalPrompt(isSender = false)
+        fun compare(nonce: Long = NONCE): KeyVerificationState.Compare {
+            radio.informNumber(nonce = nonce)
+            radio.requestFrom(PEER, nonce = nonce)
+            radio.finalPrompt(isSender = false, nonce = nonce)
             return assertIs(verifier.state.value)
         }
 
@@ -328,10 +367,10 @@ class KeyVerifierTest {
                     .nonce(nonce).remote_longname("Peer").isSender(isSender).verification_characters(code).build()
             }.also { runCurrent() }
 
-        fun ScriptedRadio.requestFrom(node: NodeId, heardAt: Instant? = null) {
-            val message = KeyVerification.Builder().nonce(NONCE).hash1(ByteArray(32).toByteString()).build()
+        fun ScriptedRadio.requestFrom(node: NodeId, heardAt: Instant? = null, nonce: Long = NONCE) {
+            val message = KeyVerification.Builder().nonce(nonce).hash1(ByteArray(32).toByteString()).build()
             packet(
-                MeshPacket.Builder().from(node.raw).to(SELF).id(node.raw)
+                MeshPacket.Builder().from(node.raw).to(SELF).id(node.raw + nonce.toInt())
                     .rx_time(heardAt?.epochSeconds?.toInt() ?: 0)
                     .decoded(
                         Data.Builder().portnum(PortNum.KEY_VERIFICATION_APP).want_response(true)
@@ -375,6 +414,7 @@ class KeyVerifierTest {
     ) : RadioTransport by fake {
         val requests = mutableListOf<KeyVerificationAdmin>()
         var onRequest: (KeyVerificationAdmin) -> Unit = {}
+        var onRefresh: () -> Unit = {}
         var verified = false
         private var handshakes = 0
 
@@ -403,6 +443,7 @@ class KeyVerifierTest {
         }
 
         private fun refreshNodes() {
+            onRefresh()
             node(NodeInfo.Builder().num(SELF).build())
             node(NodeInfo.Builder().num(PEER.raw).is_key_manually_verified(verified).build())
             fake.injectFrame(FromRadio.Builder().config_complete_id(NODES_ONLY).build().toFrame())

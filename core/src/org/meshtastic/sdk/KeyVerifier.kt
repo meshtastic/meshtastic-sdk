@@ -23,7 +23,7 @@ import org.meshtastic.proto.Routing
  * Needs firmware 2.8.4 ([isSupported]). See `docs/protocol.md` section 10.
  */
 public interface KeyVerifier {
-    /** The session in progress, or the result of the last one until [close]. */
+    /** The session in progress, or the result of the last one until [dismiss]. */
     public val state: StateFlow<KeyVerificationState>
 
     /**
@@ -52,7 +52,7 @@ public interface KeyVerifier {
      * Returns [state] to [KeyVerificationState.Idle], canceling an active session on the radio. An answer
      * already given by [confirm] still completes.
      */
-    public fun close(): Boolean
+    public fun dismiss(): Boolean
 
     public companion object {
         /** Every security number firmware can draw. */
@@ -121,10 +121,10 @@ public sealed interface KeyVerificationState {
         val nonce: Long,
     ) : WithPeer
 
-    /** The codes matched, and the radio is being asked whether it recorded that. */
+    /** Reading whether the radio lists the peer as verified, after [KeyVerifier.confirm] or an unanswered [Compare]. */
     public data class Saving(override val peer: KeyVerificationPeer) : WithPeer
 
-    /** The session ended with [outcome]. Stays until [KeyVerifier.close] or [KeyVerifier.start]. */
+    /** The session ended with [outcome]. Stays until [KeyVerifier.dismiss] or [KeyVerifier.start]. */
     public data class Finished(override val peer: KeyVerificationPeer, val outcome: KeyVerificationOutcome) : WithPeer
 }
 
@@ -140,7 +140,7 @@ public enum class NumberCheck {
     Wrong,
 }
 
-/** How a [KeyVerifier] session ended. A session ended by [KeyVerifier.close] has no outcome. */
+/** How a [KeyVerifier] session ended. A session ended by [KeyVerifier.dismiss] has no outcome. */
 public sealed interface KeyVerificationOutcome {
 
     /**

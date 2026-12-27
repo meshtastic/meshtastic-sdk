@@ -341,8 +341,8 @@ abstract interface org.meshtastic.sdk/KeyVerifier { // org.meshtastic.sdk/KeyVer
     abstract val state // org.meshtastic.sdk/KeyVerifier.state|{}state[0]
         abstract fun <get-state>(): kotlinx.coroutines.flow/StateFlow<org.meshtastic.sdk/KeyVerificationState> // org.meshtastic.sdk/KeyVerifier.state.<get-state>|<get-state>(){}[0]
 
-    abstract fun close(): kotlin/Boolean // org.meshtastic.sdk/KeyVerifier.close|close(){}[0]
     abstract fun confirm(org.meshtastic.sdk/KeyVerificationState.Compare, kotlin/Boolean): kotlin/Boolean // org.meshtastic.sdk/KeyVerifier.confirm|confirm(org.meshtastic.sdk.KeyVerificationState.Compare;kotlin.Boolean){}[0]
+    abstract fun dismiss(): kotlin/Boolean // org.meshtastic.sdk/KeyVerifier.dismiss|dismiss(){}[0]
     abstract fun start(org.meshtastic.sdk/NodeId): kotlin/Boolean // org.meshtastic.sdk/KeyVerifier.start|start(org.meshtastic.sdk.NodeId){}[0]
     abstract fun submitNumber(org.meshtastic.sdk/KeyVerificationState.EnterNumber, kotlin/Int): kotlin/Boolean // org.meshtastic.sdk/KeyVerifier.submitNumber|submitNumber(org.meshtastic.sdk.KeyVerificationState.EnterNumber;kotlin.Int){}[0]
 

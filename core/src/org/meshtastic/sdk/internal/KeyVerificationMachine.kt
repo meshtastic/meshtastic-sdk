@@ -11,6 +11,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.meshtastic.proto.ClientNotification
 import org.meshtastic.proto.KeyVerificationAdmin
@@ -52,6 +54,8 @@ internal interface KeyVerificationHost {
     /** Reads the radio's node list; [KeyVerificationMachine.onNodesRefreshed] gets it. */
     fun refreshNodes()
 
+    fun isVerified(node: NodeId): Boolean
+
     /** Copies a verified flag the radio reported into the session's own node list. */
     fun markVerified(node: NodeId)
 }
@@ -65,7 +69,8 @@ internal interface KeyVerificationHost {
  */
 internal class KeyVerificationMachine(private val host: KeyVerificationHost, private val clock: Clock) : KeyVerifier {
 
-    override val state = MutableStateFlow<KeyVerificationState>(KeyVerificationState.Idle)
+    private val shown = MutableStateFlow<KeyVerificationState>(KeyVerificationState.Idle)
+    override val state: StateFlow<KeyVerificationState> = shown.asStateFlow()
 
     /** Set once by the client, whose admin API needs the engine that owns this. */
     lateinit var send: suspend (KeyVerificationAdmin) -> AdminResult<Unit>
@@ -74,7 +79,8 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
         var peer: KeyVerificationPeer,
         var nonce: Long?,
         val openedAt: Instant,
-        val startedHere: Boolean,
+        /** Opened by the peer's request, the only kind whose packet names the peer. */
+        val answering: Boolean,
     ) {
         var claimedBy: NodeId? = null
 
@@ -86,10 +92,15 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
         var step: KeyVerificationState = KeyVerificationState.Idle
         var refreshing = false
 
+        /** Ran out of time with the code on screen, so the node list only tells whether the radio's user accepted. */
+        var expired = false
+
         /** Closed by the user while the radio's answer was pending: finish without showing it. */
         var hidden = false
         var idle: Job? = null
         var cap: Job? = null
+
+        fun outcomeOr(saving: KeyVerificationOutcome) = if (expired) KeyVerificationOutcome.TimedOut else saving
     }
 
     private var session: Session? = null
@@ -113,7 +124,7 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
         if (busy || peer == NodeId.BROADCAST || peer.raw == host.nodeNum) return@post
         session?.let(::drop)
         result = null
-        val opened = open(KeyVerificationPeer(peer, null), nonce = null, startedHere = true)
+        val opened = open(KeyVerificationPeer(peer, null), nonce = null, answering = false)
         opened.step = KeyVerificationState.WaitingForPeer(opened.peer)
         // Firmware ignores a request while it holds a session and restarts that session's timer, so one this
         // client does not know about would keep blocking every retry.
@@ -149,39 +160,31 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
             finish(current, KeyVerificationOutcome.CodesDiffer)
             return@post
         }
-        current.step = KeyVerificationState.Saving(current.peer)
-        current.idle?.cancel()
-        current.cap?.cancel()
+        save(current)
         // Firmware acks this even when it records nothing, so only its node list can tell.
         request(MessageType.DO_VERIFY, step.nonce) { answer ->
             when {
                 session !== current -> Unit
-
                 answer !is AdminResult.Success -> finish(current, KeyVerificationOutcome.RadioRefused(answer))
-
                 current.peer.node == null -> finish(current, KeyVerificationOutcome.Unconfirmed)
-
-                else -> {
-                    current.refreshing = true
-                    host.refreshNodes()
-                }
+                else -> readNodes(current)
             }
         }
         publish()
     }
 
-    override fun close(): Boolean {
-        val closing = host.post(::closeNow)
+    override fun dismiss(): Boolean {
+        val dismissing = host.post(::dismissNow)
         // With no radio there is only the last result to clear.
-        if (!closing) {
+        if (!dismissing) {
             state.value.let {
-                if (it is KeyVerificationState.Finished) state.compareAndSet(it, KeyVerificationState.Idle)
+                if (it is KeyVerificationState.Finished) shown.compareAndSet(it, KeyVerificationState.Idle)
             }
         }
-        return closing
+        return dismissing
     }
 
-    private fun closeNow() {
+    private fun dismissNow() {
         val current = session
         when {
             result != null -> result = null
@@ -276,12 +279,13 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
     /** [nodes] is the radio's whole list. [final] is false when a newer read is already on its way. */
     fun onNodesRefreshed(nodes: Map<NodeId, NodeInfo>, final: Boolean) {
         val current = session?.takeIf { it.refreshing } ?: return
-        val node = current.peer.node ?: return
+        val node = current.peer.node
+            ?: return finish(current, current.outcomeOr(KeyVerificationOutcome.Unconfirmed))
         if (nodes[node]?.is_key_manually_verified == true) {
             host.markVerified(node)
             finish(current, KeyVerificationOutcome.Verified)
         } else if (final) {
-            finish(current, KeyVerificationOutcome.NotSaved)
+            finish(current, current.outcomeOr(KeyVerificationOutcome.NotSaved))
         }
     }
 
@@ -306,16 +310,16 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
             if (current.nonce == prompt.nonce) return current
             // The radio has let go of it, with the answer already sent.
             if (current.step is KeyVerificationState.Saving) {
-                finish(current, KeyVerificationOutcome.Unconfirmed)
+                finish(current, current.outcomeOr(KeyVerificationOutcome.Unconfirmed))
             } else {
                 drop(current)
             }
         }
-        return open(KeyVerificationPeer(null, null), prompt.nonce, startedHere = false)
+        return open(KeyVerificationPeer(null, null), prompt.nonce, prompt is KeyVerificationPrompt.ShowSecurityNumber)
     }
 
-    private fun open(peer: KeyVerificationPeer, nonce: Long?, startedHere: Boolean): Session {
-        val opened = Session(peer, nonce, clock.now(), startedHere)
+    private fun open(peer: KeyVerificationPeer, nonce: Long?, answering: Boolean): Session {
+        val opened = Session(peer, nonce, clock.now(), answering)
         session = opened
         opened.cap = after(MAX_SESSION) { timeOut(opened) }
         progressed(opened)
@@ -341,16 +345,39 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
     private fun timeOut(current: Session) {
         if (session !== current) return
         val waiting = current.step is KeyVerificationState.WaitingForPeer
+        // Accepting on the radio's own screen tells the client nothing. A flag set by an earlier session can't
+        // answer for this one.
+        val node = current.peer.node?.takeIf { current.step is KeyVerificationState.Compare && !host.isVerified(it) }
+        if (node != null) {
+            current.expired = true
+            save(current)
+            // Read after the cancel, which is what ends the user's chance to accept.
+            cancelOnRadio(current) { if (session === current) readNodes(current) }
+            publish()
+            return
+        }
         // The radio's clock may be a moment behind; left alone it would refuse a retry made right away.
         cancelOnRadio(current)
         finish(current, if (waiting) KeyVerificationOutcome.NoAnswer else KeyVerificationOutcome.TimedOut)
     }
 
-    private fun cancelOnRadio(current: Session) {
+    private fun save(current: Session) {
+        current.step = KeyVerificationState.Saving(current.peer)
+        current.idle?.cancel()
+        current.cap?.cancel()
+    }
+
+    private fun readNodes(current: Session) {
+        current.refreshing = true
+        host.refreshNodes()
+    }
+
+    private fun cancelOnRadio(current: Session, onAnswer: () -> Unit = {}) {
         val unnamed = current.nonce == null
         if (unnamed) cancelingUnnamed++
         request(MessageType.DO_NOT_VERIFY, current.nonce ?: 0) {
             if (unnamed && cancelingUnnamed > 0) cancelingUnnamed--
+            onAnswer()
         }
     }
 
@@ -376,7 +403,7 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
 
     private fun publish() {
         val current = session?.takeUnless { it.hidden }
-        state.value = result ?: current?.step ?: KeyVerificationState.Idle
+        shown.value = result ?: current?.step ?: KeyVerificationState.Idle
     }
 
     // ── Who is asking ───────────────────────────────────────────────────────
@@ -387,7 +414,7 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
      * unknown for good, and one that turns up later is no request the radio acted on.
      */
     private fun claim(current: Session, packet: MeshPacket) {
-        if (current.startedHere) return
+        if (!current.answering) return
         val from = NodeId(packet.from)
         val claimed = current.claimedBy
         when {
@@ -470,8 +497,8 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
     }
 
     private companion object {
-        /** `KEY_VERIFICATION_TIMEOUT_SECS`. */
-        val IDLE_TIMEOUT = 60.seconds
+        /** Just inside `KEY_VERIFICATION_TIMEOUT_SECS`, after which the radio acks a right number like a wrong one. */
+        val IDLE_TIMEOUT = 55.seconds
 
         /** `KEY_VERIFICATION_MAX_SESSION_MS`. */
         val MAX_SESSION = 3.minutes
