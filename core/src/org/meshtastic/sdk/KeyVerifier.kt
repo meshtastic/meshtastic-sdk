@@ -91,11 +91,8 @@ public sealed interface KeyVerificationState {
      *
      * @property nonce identifies the session
      */
-    public data class ShowNumber(
-        override val peer: KeyVerificationPeer,
-        val securityNumber: Int,
-        val nonce: Long,
-    ) : WithPeer {
+    public data class ShowNumber(override val peer: KeyVerificationPeer, val securityNumber: Int, val nonce: Long) :
+        WithPeer {
         /** [securityNumber] as firmware's own screen writes it: six digits in two groups, zeros kept. */
         public val formattedNumber: String
             get() = securityNumber.toString().padStart(6, '0').let { "${it.take(3)} ${it.drop(3)}" }
@@ -107,11 +104,8 @@ public sealed interface KeyVerificationState {
      * @property check what became of the last number given
      * @property nonce identifies the session
      */
-    public data class EnterNumber(
-        override val peer: KeyVerificationPeer,
-        val check: NumberCheck,
-        val nonce: Long,
-    ) : WithPeer
+    public data class EnterNumber(override val peer: KeyVerificationPeer, val check: NumberCheck, val nonce: Long) :
+        WithPeer
 
     /**
      * Show [code] for the users to compare, and pass the answer to [KeyVerifier.confirm].

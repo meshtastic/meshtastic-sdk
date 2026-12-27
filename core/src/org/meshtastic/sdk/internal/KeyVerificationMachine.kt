@@ -109,7 +109,8 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
     override val isSupported: Boolean get() = host.supported
 
     override fun start(peer: NodeId): Boolean = host.supported && host.post {
-        if ((session?.hidden == false && result == null) || peer == NodeId.BROADCAST || peer.raw == host.nodeNum) return@post
+        val busy = session?.hidden == false && result == null
+        if (busy || peer == NodeId.BROADCAST || peer.raw == host.nodeNum) return@post
         session?.let(::drop)
         result = null
         val opened = open(KeyVerificationPeer(peer, null), nonce = null, startedHere = true)
@@ -172,7 +173,11 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
     override fun close(): Boolean {
         val closing = host.post(::closeNow)
         // With no radio there is only the last result to clear.
-        if (!closing) state.value.let { if (it is KeyVerificationState.Finished) state.compareAndSet(it, KeyVerificationState.Idle) }
+        if (!closing) {
+            state.value.let {
+                if (it is KeyVerificationState.Finished) state.compareAndSet(it, KeyVerificationState.Idle)
+            }
+        }
         return closing
     }
 
@@ -247,7 +252,8 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
         if (ours) {
             // The radio's copy of its own request is readable only when it went out on the channel key.
             val request = packet.asKeyVerification()
-            if (waiting != null && packet.to == waiting.peer.node?.raw && (request != null || packet.decoded == null)) {
+            val isRequest = request != null || packet.decoded == null
+            if (isRequest && waiting != null && packet.to == waiting.peer.node?.raw) {
                 waiting.requestId = waiting.requestId ?: packet.id
                 waiting.nonce = waiting.nonce ?: request?.nonce
             }
@@ -343,7 +349,9 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
     private fun cancelOnRadio(current: Session) {
         val unnamed = current.nonce == null
         if (unnamed) cancelingUnnamed++
-        request(MessageType.DO_NOT_VERIFY, current.nonce ?: 0) { if (unnamed && cancelingUnnamed > 0) cancelingUnnamed-- }
+        request(MessageType.DO_NOT_VERIFY, current.nonce ?: 0) {
+            if (unnamed && cancelingUnnamed > 0) cancelingUnnamed--
+        }
     }
 
     private fun finish(current: Session, outcome: KeyVerificationOutcome) {

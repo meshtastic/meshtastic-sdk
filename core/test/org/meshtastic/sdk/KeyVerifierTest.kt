@@ -395,7 +395,9 @@ class KeyVerifierTest {
 
         private fun sendConfig() {
             val metadata = DeviceMetadata.Builder().firmware_version(firmware).build()
-            fake.injectFrame(FromRadio.Builder().my_info(MyNodeInfo.Builder().my_node_num(SELF).build()).build().toFrame())
+            fake.injectFrame(
+                FromRadio.Builder().my_info(MyNodeInfo.Builder().my_node_num(SELF).build()).build().toFrame(),
+            )
             fake.injectFrame(FromRadio.Builder().metadata(metadata).build().toFrame())
             fake.injectFrame(FromRadio.Builder().config_complete_id(CONFIG_ONLY).build().toFrame())
         }
