@@ -749,7 +749,7 @@ The host starts the exchange with `INITIATE_VERIFICATION` and the peer's `remote
 - **A wrong number** gets a routing ACK and nothing else. The radio delivers notifications before packets, so an ACK for `PROVIDE_SECURITY_NUMBER` with no `key_verification_final` before it means the number was wrong.
 - **`DO_VERIFY`** is acknowledged whether or not anything was recorded. The verifier then rereads the node list and reports success only when the peer has `is_key_manually_verified`.
 - **`INITIATE_VERIFICATION`** is acknowledged and dropped while the radio holds a session, so the verifier sends `DO_NOT_VERIFY` first. A peer that finished a session less than a minute ago ignores the request.
-- **The peer's node number** is not in the prompts, only the name it claims. The radio forwards the request packet to the responder's host after the notification; its `from` and `nonce` name the peer. If two nodes use one nonce the peer stays unknown.
+- **The peer's node number** is not in the prompts, only the name it claims. The radio forwards the request packet to the responder's host after the notification; its `from` and `nonce` name the peer. Any node that overhears the nonce can send it too, so the verifier takes a sender only within 10 seconds of the prompt, gives up on naming the peer once a second one appears, and never replaces the peer passed to `start`.
 - **The radio gives up** after 60 seconds without a step and 3 minutes in total, without telling the host. The verifier keeps the same limits.
 - **A code** reaches the initiator's host from firmware 2.8.4 on, which `DeviceCapabilities.supportsKeyVerification` checks.
 

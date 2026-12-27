@@ -67,7 +67,18 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
     /** Set once by the client, whose admin API needs the engine that owns this. */
     lateinit var send: suspend (KeyVerificationAdmin) -> AdminResult<Unit>
 
-    private class Session(var peer: KeyVerificationPeer, var nonce: Long?, val openedAt: Instant) {
+    private class Session(
+        var peer: KeyVerificationPeer,
+        var nonce: Long?,
+        val openedAt: Instant,
+        val startedHere: Boolean,
+    ) {
+        var claimedBy: NodeId? = null
+        var disputed = false
+
+        /** When the radio heard the request. */
+        var heardAt: Instant? = null
+
         /** Wire id of the radio's own request to the peer, which a refusal quotes. */
         var requestId: Int? = null
         var step: KeyVerificationState = KeyVerificationState.Idle
@@ -79,29 +90,25 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
         var cap: Job? = null
     }
 
-    /** Who sent the request with a nonce, `null` once two nodes have, and when the radio heard it. */
-    private class Claim(val nonce: Long, val node: NodeId?, val heardAt: Instant?)
-
     private var session: Session? = null
 
     /** Held in front of any newer session, so a request from the mesh cannot replace a result unread. */
     private var result: KeyVerificationState.Finished? = null
-    private val claims = ArrayDeque<Claim>()
     private val ended = ArrayDeque<Long>()
     private var readyAt: Instant? = null
     private var lastSend: Job? = null
     private val sends = mutableListOf<Job>()
 
-    /** Canceled before the radio named the session, so a number request still on its way belongs to it. */
-    private var cancelingUnnamed = false
+    /** Canceled before the radio named the session, so a number request still on its way belongs to one of these. */
+    private var cancelingUnnamed = 0
 
     // ── KeyVerifier, called from any thread ─────────────────────────────────
 
     override fun start(peer: NodeId): Boolean = host.post {
-        if (session?.hidden == false || peer == NodeId.BROADCAST || peer.raw == host.nodeNum) return@post
+        if ((session?.hidden == false && result == null) || peer == NodeId.BROADCAST || peer.raw == host.nodeNum) return@post
         session?.let(::drop)
         result = null
-        val opened = open(KeyVerificationPeer(peer, null), nonce = null)
+        val opened = open(KeyVerificationPeer(peer, null), nonce = null, startedHere = true)
         opened.step = KeyVerificationState.WaitingForPeer(opened.peer)
         // Firmware ignores a request while it holds a session and restarts that session's timer, so one this
         // client does not know about would keep blocking every retry.
@@ -197,13 +204,12 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
 
     fun onPrompt(prompt: KeyVerificationPrompt) {
         if (prompt.nonce in ended) return
-        if (cancelingUnnamed && prompt is KeyVerificationPrompt.EnterSecurityNumber) {
+        if (cancelingUnnamed > 0 && prompt is KeyVerificationPrompt.EnterSecurityNumber) {
             remember(prompt.nonce)
             return
         }
         val current = sessionFor(prompt)
         current.peer = current.peer.copy(reportedName = prompt.remoteLongName)
-        applyClaim(current)
         when (prompt) {
             is KeyVerificationPrompt.ShowSecurityNumber ->
                 current.step = KeyVerificationState.ShowNumber(current.peer, prompt.securityNumber, prompt.nonce)
@@ -227,7 +233,6 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
             }
         }
         progressed(current)
-        if (isStale(current)) drop(current)
         publish()
     }
 
@@ -243,12 +248,16 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
             }
             return
         }
-        if (waiting != null) refusal(packet, waiting)?.let { finish(waiting, KeyVerificationOutcome.PeerRefused(it)) }
+        if (waiting != null) {
+            refusal(packet, waiting)?.let {
+                cancelOnRadio(waiting)
+                finish(waiting, KeyVerificationOutcome.PeerRefused(it))
+            }
+        }
         if (packet.to != host.nodeNum || packet.decoded?.want_response != true) return
         val request = packet.asKeyVerification() ?: return
-        recordClaim(request.nonce, packet)
         val current = session?.takeIf { it.nonce == request.nonce } ?: return
-        applyClaim(current)
+        claim(current, packet)
         if (isStale(current)) drop(current)
         publish()
     }
@@ -270,7 +279,7 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
         sends.forEach { it.cancel() }
         sends.clear()
         lastSend = null
-        cancelingUnnamed = false
+        cancelingUnnamed = 0
         readyAt = null
         session?.let { finish(it, KeyVerificationOutcome.Disconnected) }
     }
@@ -284,13 +293,18 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
             val answersRequest = current.nonce == null && prompt is KeyVerificationPrompt.EnterSecurityNumber
             if (answersRequest) current.nonce = prompt.nonce
             if (current.nonce == prompt.nonce) return current
-            drop(current)
+            // The radio has let go of it, with the answer already sent.
+            if (current.step is KeyVerificationState.Saving) {
+                finish(current, KeyVerificationOutcome.Unconfirmed)
+            } else {
+                drop(current)
+            }
         }
-        return open(KeyVerificationPeer(null, null), prompt.nonce)
+        return open(KeyVerificationPeer(null, null), prompt.nonce, startedHere = false)
     }
 
-    private fun open(peer: KeyVerificationPeer, nonce: Long?): Session {
-        val opened = Session(peer, nonce, clock.now())
+    private fun open(peer: KeyVerificationPeer, nonce: Long?, startedHere: Boolean): Session {
+        val opened = Session(peer, nonce, clock.now(), startedHere)
         session = opened
         opened.cap = after(MAX_SESSION) { timeOut(opened) }
         progressed(opened)
@@ -323,8 +337,8 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
 
     private fun cancelOnRadio(current: Session) {
         val unnamed = current.nonce == null
-        if (unnamed) cancelingUnnamed = true
-        request(MessageType.DO_NOT_VERIFY, current.nonce ?: 0) { if (unnamed) cancelingUnnamed = false }
+        if (unnamed) cancelingUnnamed++
+        request(MessageType.DO_NOT_VERIFY, current.nonce ?: 0) { if (unnamed) cancelingUnnamed-- }
     }
 
     private fun finish(current: Session, outcome: KeyVerificationOutcome) {
@@ -354,22 +368,32 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
 
     // ── Who is asking ───────────────────────────────────────────────────────
 
-    private fun recordClaim(nonce: Long, packet: MeshPacket) {
+    /**
+     * The radio hands over the request that opened a session right behind its prompt, and names the sender only
+     * there. Any node can send another packet with the nonce it overheard, so a second sender leaves the peer
+     * unknown for good, and one that turns up later is no request the radio acted on.
+     */
+    private fun claim(current: Session, packet: MeshPacket) {
+        if (current.startedHere) return
         val from = NodeId(packet.from)
-        val index = claims.indexOfFirst { it.nonce == nonce }
-        if (index >= 0) {
-            // The nonce is the sender's to choose, so a second sender with it could pass for the first.
-            if (claims[index].node != from) claims[index] = Claim(nonce, null, claims[index].heardAt)
-            return
+        val claimed = current.claimedBy
+        when {
+            claimed == null -> {
+                if (clock.now() - current.openedAt > CLAIM_WINDOW) return
+                current.claimedBy = from
+                current.heardAt =
+                    packet.rx_time.takeIf { it != 0 }?.let { Instant.fromEpochSeconds(it.toUInt().toLong()) }
+                rename(current, from)
+            }
+
+            claimed != from -> rename(current, null)
         }
-        val heardAt = packet.rx_time.takeIf { it != 0 }?.let { Instant.fromEpochSeconds(it.toUInt().toLong()) }
-        claims.addLast(Claim(nonce, from, heardAt))
-        if (claims.size > REMEMBERED) claims.removeFirst()
     }
 
-    private fun applyClaim(current: Session) {
-        val claim = claims.firstOrNull { it.nonce == current.nonce } ?: return
-        val peer = current.peer.copy(node = claim.node)
+    private fun rename(current: Session, node: NodeId?) {
+        if (current.disputed) return
+        current.disputed = node == null
+        val peer = current.peer.copy(node = node)
         current.peer = peer
         current.step = when (val step = current.step) {
             is KeyVerificationState.ShowNumber -> step.copy(peer = peer)
@@ -386,7 +410,7 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
      */
     private fun isStale(current: Session): Boolean {
         val ready = readyAt ?: return false
-        val heardAt = claims.firstOrNull { it.nonce == current.nonce }?.heardAt ?: return false
+        val heardAt = current.heardAt ?: return false
         return current.openedAt - ready < BACKLOG_WINDOW && current.openedAt - heardAt > MAX_SESSION
     }
 
@@ -441,6 +465,7 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
         /** `KEY_VERIFICATION_MAX_SESSION_MS`. */
         val MAX_SESSION = 3.minutes
         val BACKLOG_WINDOW = 10.seconds
+        val CLAIM_WINDOW = 10.seconds
         const val REMEMBERED = 8
     }
 }

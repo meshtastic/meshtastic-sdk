@@ -117,10 +117,46 @@ class KeyVerifierTest {
 
     @Test
     fun twoNodesClaimingOneSessionLeaveThePeerUnknown() = verification {
-        radio.requestFrom(PEER)
         radio.informNumber()
+        radio.requestFrom(PEER)
+        radio.requestFrom(OTHER)
+        radio.requestFrom(PEER)
+        assertEquals(null, assertIs<KeyVerificationState.ShowNumber>(verifier.state.value).peer.node)
+    }
+
+    // A first request to a node whose key the radio lacks goes out on the channel key, nonce readable by all.
+    @Test
+    fun anotherNodeCannotTakeThePlaceOfThePeerThisSideChose() = verification {
+        enterNumber()
+        radio.requestFrom(OTHER)
+        assertEquals(PEER, assertIs<KeyVerificationState.EnterNumber>(verifier.state.value).peer.node)
+    }
+
+    @Test
+    fun aNodeThatTurnsUpAfterThePromptIsNotTakenForThePeer() = verification {
+        radio.informNumber()
+        now += 11.seconds
         radio.requestFrom(OTHER)
         assertEquals(null, assertIs<KeyVerificationState.ShowNumber>(verifier.state.value).peer.node)
+    }
+
+    @Test
+    fun aRequestArrivingWhileTheAnswerIsSavedLeavesTheAnswerReported() = verification {
+        val current = compare()
+        radio.onRequest = { radio.informNumber(nonce = NONCE + 1) }
+        verifier.confirm(current, matches = true)
+        runCurrent()
+        assertEquals(KeyVerificationOutcome.Unconfirmed, outcome())
+    }
+
+    @Test
+    fun startingFromAnUnreadResultIsNotBlockedByARequestBehindIt() = verification {
+        verifier.confirm(compare(), matches = false)
+        runCurrent()
+        radio.informNumber(nonce = NONCE + 1)
+        verifier.start(PEER)
+        runCurrent()
+        assertIs<KeyVerificationState.WaitingForPeer>(verifier.state.value)
     }
 
     @Test
@@ -177,6 +213,7 @@ class KeyVerifierTest {
         radio.injectRoutingError(REQUEST, Routing.Error.NO_RESPONSE, fromNode = PEER.raw)
         runCurrent()
         assertEquals(KeyVerificationOutcome.PeerRefused(Routing.Error.NO_RESPONSE), outcome())
+        assertEquals(MessageType.DO_NOT_VERIFY, radio.steps().last())
     }
 
     @Test
@@ -293,6 +330,8 @@ class KeyVerifierTest {
         }
     }
 
+    private var now = NOW
+
     private fun verification(block: suspend Rig.() -> Unit) = runTest {
         val radio = ScriptedRadio()
         val client = RadioClient.Builder()
@@ -300,7 +339,7 @@ class KeyVerifierTest {
             .storage(InMemoryStorageProvider())
             .coroutineContext(backgroundScope.coroutineContext)
             .clock(object : Clock {
-                override fun now() = NOW
+                override fun now() = now
             })
             .autoSyncTimeOnConnect(false)
             .build()

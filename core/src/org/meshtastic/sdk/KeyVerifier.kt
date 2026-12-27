@@ -142,10 +142,16 @@ public enum class NumberCheck {
 /** How a [KeyVerifier] session ended. A session ended by [KeyVerifier.close] has no outcome. */
 public sealed interface KeyVerificationOutcome {
 
-    /** The radio lists the peer's key as verified. This covers the connected radio, not the peer's. */
+    /**
+     * The radio lists the peer's key as verified, which it may have done before this session too. This covers
+     * the connected radio, not the peer's.
+     */
     public data object Verified : KeyVerificationOutcome
 
-    /** The user confirmed the codes but the peer's node number is unknown, so the result was not checked. */
+    /**
+     * The user confirmed the codes but the result was not checked: the peer's node number is unknown, or the
+     * radio had moved on to another request.
+     */
     public data object Unconfirmed : KeyVerificationOutcome
 
     /** The user confirmed the codes but the radio does not list the peer's key as verified. */
