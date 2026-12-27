@@ -562,6 +562,7 @@ public final class org/meshtastic/sdk/DeviceCapabilities {
 	public final fun getExcludedModules ()I
 	public final fun getFirmwareVersion ()Ljava/lang/String;
 	public final fun getSupportsEsp32Ota ()Z
+	public final fun getSupportsKeyVerification ()Z
 	public final fun getSupportsQrCodeSharing ()Z
 	public final fun getSupportsSecondaryChannelLocation ()Z
 	public final fun getSupportsStatusMessage ()Z
@@ -908,6 +909,111 @@ public final class org/meshtastic/sdk/InMemoryStorageProvider : org/meshtastic/s
 	public fun activate-153iwNM (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public abstract interface class org/meshtastic/sdk/KeyVerificationOutcome {
+}
+
+public final class org/meshtastic/sdk/KeyVerificationOutcome$CodesDiffer : org/meshtastic/sdk/KeyVerificationOutcome {
+	public static final field INSTANCE Lorg/meshtastic/sdk/KeyVerificationOutcome$CodesDiffer;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/KeyVerificationOutcome$Disconnected : org/meshtastic/sdk/KeyVerificationOutcome {
+	public static final field INSTANCE Lorg/meshtastic/sdk/KeyVerificationOutcome$Disconnected;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/KeyVerificationOutcome$LicensedRadio : org/meshtastic/sdk/KeyVerificationOutcome {
+	public static final field INSTANCE Lorg/meshtastic/sdk/KeyVerificationOutcome$LicensedRadio;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/KeyVerificationOutcome$NoAnswer : org/meshtastic/sdk/KeyVerificationOutcome {
+	public static final field INSTANCE Lorg/meshtastic/sdk/KeyVerificationOutcome$NoAnswer;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/KeyVerificationOutcome$NoCode : org/meshtastic/sdk/KeyVerificationOutcome {
+	public static final field INSTANCE Lorg/meshtastic/sdk/KeyVerificationOutcome$NoCode;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/KeyVerificationOutcome$NotSaved : org/meshtastic/sdk/KeyVerificationOutcome {
+	public static final field INSTANCE Lorg/meshtastic/sdk/KeyVerificationOutcome$NotSaved;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/KeyVerificationOutcome$PeerRefused : org/meshtastic/sdk/KeyVerificationOutcome {
+	public fun <init> (Lorg/meshtastic/proto/Routing$Error;)V
+	public final fun component1 ()Lorg/meshtastic/proto/Routing$Error;
+	public final fun copy (Lorg/meshtastic/proto/Routing$Error;)Lorg/meshtastic/sdk/KeyVerificationOutcome$PeerRefused;
+	public static synthetic fun copy$default (Lorg/meshtastic/sdk/KeyVerificationOutcome$PeerRefused;Lorg/meshtastic/proto/Routing$Error;ILjava/lang/Object;)Lorg/meshtastic/sdk/KeyVerificationOutcome$PeerRefused;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getError ()Lorg/meshtastic/proto/Routing$Error;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/KeyVerificationOutcome$RadioRefused : org/meshtastic/sdk/KeyVerificationOutcome {
+	public fun <init> (Lorg/meshtastic/sdk/AdminResult;)V
+	public final fun component1 ()Lorg/meshtastic/sdk/AdminResult;
+	public final fun copy (Lorg/meshtastic/sdk/AdminResult;)Lorg/meshtastic/sdk/KeyVerificationOutcome$RadioRefused;
+	public static synthetic fun copy$default (Lorg/meshtastic/sdk/KeyVerificationOutcome$RadioRefused;Lorg/meshtastic/sdk/AdminResult;ILjava/lang/Object;)Lorg/meshtastic/sdk/KeyVerificationOutcome$RadioRefused;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getResult ()Lorg/meshtastic/sdk/AdminResult;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/KeyVerificationOutcome$TimedOut : org/meshtastic/sdk/KeyVerificationOutcome {
+	public static final field INSTANCE Lorg/meshtastic/sdk/KeyVerificationOutcome$TimedOut;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/KeyVerificationOutcome$Unconfirmed : org/meshtastic/sdk/KeyVerificationOutcome {
+	public static final field INSTANCE Lorg/meshtastic/sdk/KeyVerificationOutcome$Unconfirmed;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/KeyVerificationOutcome$Verified : org/meshtastic/sdk/KeyVerificationOutcome {
+	public static final field INSTANCE Lorg/meshtastic/sdk/KeyVerificationOutcome$Verified;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/KeyVerificationPeer {
+	public fun <init> (Lorg/meshtastic/sdk/NodeId;Ljava/lang/String;)V
+	public synthetic fun <init> (Lorg/meshtastic/sdk/NodeId;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lorg/meshtastic/sdk/NodeId;
+	public final fun component1-oQQ55gI ()Lorg/meshtastic/sdk/NodeId;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Lorg/meshtastic/sdk/NodeId;Ljava/lang/String;)Lorg/meshtastic/sdk/KeyVerificationPeer;
+	public final fun copy-J5zNcmc (Lorg/meshtastic/sdk/NodeId;Ljava/lang/String;)Lorg/meshtastic/sdk/KeyVerificationPeer;
+	public static synthetic fun copy-J5zNcmc$default (Lorg/meshtastic/sdk/KeyVerificationPeer;Lorg/meshtastic/sdk/NodeId;Ljava/lang/String;ILjava/lang/Object;)Lorg/meshtastic/sdk/KeyVerificationPeer;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getNode ()Lorg/meshtastic/sdk/NodeId;
+	public final fun getNode-oQQ55gI ()Lorg/meshtastic/sdk/NodeId;
+	public final fun getReportedName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public abstract interface class org/meshtastic/sdk/KeyVerificationPrompt {
 	public abstract fun getNonce ()J
 	public abstract fun getRemoteLongName ()Ljava/lang/String;
@@ -956,6 +1062,117 @@ public final class org/meshtastic/sdk/KeyVerificationPrompt$ShowSecurityNumber :
 	public final fun getSecurityNumber ()I
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class org/meshtastic/sdk/KeyVerificationState {
+}
+
+public final class org/meshtastic/sdk/KeyVerificationState$Compare : org/meshtastic/sdk/KeyVerificationState$WithPeer {
+	public fun <init> (Lorg/meshtastic/sdk/KeyVerificationPeer;Ljava/lang/String;ZJ)V
+	public final fun component1 ()Lorg/meshtastic/sdk/KeyVerificationPeer;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Z
+	public final fun component4 ()J
+	public final fun copy (Lorg/meshtastic/sdk/KeyVerificationPeer;Ljava/lang/String;ZJ)Lorg/meshtastic/sdk/KeyVerificationState$Compare;
+	public static synthetic fun copy$default (Lorg/meshtastic/sdk/KeyVerificationState$Compare;Lorg/meshtastic/sdk/KeyVerificationPeer;Ljava/lang/String;ZJILjava/lang/Object;)Lorg/meshtastic/sdk/KeyVerificationState$Compare;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCode ()Ljava/lang/String;
+	public final fun getNonce ()J
+	public fun getPeer ()Lorg/meshtastic/sdk/KeyVerificationPeer;
+	public fun hashCode ()I
+	public final fun isInitiator ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/KeyVerificationState$EnterNumber : org/meshtastic/sdk/KeyVerificationState$WithPeer {
+	public fun <init> (Lorg/meshtastic/sdk/KeyVerificationPeer;Lorg/meshtastic/sdk/NumberCheck;J)V
+	public final fun component1 ()Lorg/meshtastic/sdk/KeyVerificationPeer;
+	public final fun component2 ()Lorg/meshtastic/sdk/NumberCheck;
+	public final fun component3 ()J
+	public final fun copy (Lorg/meshtastic/sdk/KeyVerificationPeer;Lorg/meshtastic/sdk/NumberCheck;J)Lorg/meshtastic/sdk/KeyVerificationState$EnterNumber;
+	public static synthetic fun copy$default (Lorg/meshtastic/sdk/KeyVerificationState$EnterNumber;Lorg/meshtastic/sdk/KeyVerificationPeer;Lorg/meshtastic/sdk/NumberCheck;JILjava/lang/Object;)Lorg/meshtastic/sdk/KeyVerificationState$EnterNumber;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCheck ()Lorg/meshtastic/sdk/NumberCheck;
+	public final fun getNonce ()J
+	public fun getPeer ()Lorg/meshtastic/sdk/KeyVerificationPeer;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/KeyVerificationState$Finished : org/meshtastic/sdk/KeyVerificationState$WithPeer {
+	public fun <init> (Lorg/meshtastic/sdk/KeyVerificationPeer;Lorg/meshtastic/sdk/KeyVerificationOutcome;)V
+	public final fun component1 ()Lorg/meshtastic/sdk/KeyVerificationPeer;
+	public final fun component2 ()Lorg/meshtastic/sdk/KeyVerificationOutcome;
+	public final fun copy (Lorg/meshtastic/sdk/KeyVerificationPeer;Lorg/meshtastic/sdk/KeyVerificationOutcome;)Lorg/meshtastic/sdk/KeyVerificationState$Finished;
+	public static synthetic fun copy$default (Lorg/meshtastic/sdk/KeyVerificationState$Finished;Lorg/meshtastic/sdk/KeyVerificationPeer;Lorg/meshtastic/sdk/KeyVerificationOutcome;ILjava/lang/Object;)Lorg/meshtastic/sdk/KeyVerificationState$Finished;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getOutcome ()Lorg/meshtastic/sdk/KeyVerificationOutcome;
+	public fun getPeer ()Lorg/meshtastic/sdk/KeyVerificationPeer;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/KeyVerificationState$Idle : org/meshtastic/sdk/KeyVerificationState {
+	public static final field INSTANCE Lorg/meshtastic/sdk/KeyVerificationState$Idle;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/KeyVerificationState$Saving : org/meshtastic/sdk/KeyVerificationState$WithPeer {
+	public fun <init> (Lorg/meshtastic/sdk/KeyVerificationPeer;)V
+	public final fun component1 ()Lorg/meshtastic/sdk/KeyVerificationPeer;
+	public final fun copy (Lorg/meshtastic/sdk/KeyVerificationPeer;)Lorg/meshtastic/sdk/KeyVerificationState$Saving;
+	public static synthetic fun copy$default (Lorg/meshtastic/sdk/KeyVerificationState$Saving;Lorg/meshtastic/sdk/KeyVerificationPeer;ILjava/lang/Object;)Lorg/meshtastic/sdk/KeyVerificationState$Saving;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getPeer ()Lorg/meshtastic/sdk/KeyVerificationPeer;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/KeyVerificationState$ShowNumber : org/meshtastic/sdk/KeyVerificationState$WithPeer {
+	public fun <init> (Lorg/meshtastic/sdk/KeyVerificationPeer;IJ)V
+	public final fun component1 ()Lorg/meshtastic/sdk/KeyVerificationPeer;
+	public final fun component2 ()I
+	public final fun component3 ()J
+	public final fun copy (Lorg/meshtastic/sdk/KeyVerificationPeer;IJ)Lorg/meshtastic/sdk/KeyVerificationState$ShowNumber;
+	public static synthetic fun copy$default (Lorg/meshtastic/sdk/KeyVerificationState$ShowNumber;Lorg/meshtastic/sdk/KeyVerificationPeer;IJILjava/lang/Object;)Lorg/meshtastic/sdk/KeyVerificationState$ShowNumber;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFormattedNumber ()Ljava/lang/String;
+	public final fun getNonce ()J
+	public fun getPeer ()Lorg/meshtastic/sdk/KeyVerificationPeer;
+	public final fun getSecurityNumber ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/sdk/KeyVerificationState$WaitingForPeer : org/meshtastic/sdk/KeyVerificationState$WithPeer {
+	public fun <init> (Lorg/meshtastic/sdk/KeyVerificationPeer;)V
+	public final fun component1 ()Lorg/meshtastic/sdk/KeyVerificationPeer;
+	public final fun copy (Lorg/meshtastic/sdk/KeyVerificationPeer;)Lorg/meshtastic/sdk/KeyVerificationState$WaitingForPeer;
+	public static synthetic fun copy$default (Lorg/meshtastic/sdk/KeyVerificationState$WaitingForPeer;Lorg/meshtastic/sdk/KeyVerificationPeer;ILjava/lang/Object;)Lorg/meshtastic/sdk/KeyVerificationState$WaitingForPeer;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getPeer ()Lorg/meshtastic/sdk/KeyVerificationPeer;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class org/meshtastic/sdk/KeyVerificationState$WithPeer : org/meshtastic/sdk/KeyVerificationState {
+	public abstract fun getPeer ()Lorg/meshtastic/sdk/KeyVerificationPeer;
+}
+
+public abstract interface class org/meshtastic/sdk/KeyVerifier {
+	public static final field Companion Lorg/meshtastic/sdk/KeyVerifier$Companion;
+	public abstract fun close ()Z
+	public abstract fun confirm (Lorg/meshtastic/sdk/KeyVerificationState$Compare;Z)Z
+	public abstract fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public abstract fun isSupported ()Z
+	public abstract fun start-LO_6HKw (I)Z
+	public abstract fun submitNumber (Lorg/meshtastic/sdk/KeyVerificationState$EnterNumber;I)Z
+}
+
+public final class org/meshtastic/sdk/KeyVerifier$Companion {
+	public final fun getSECURITY_NUMBERS ()Lkotlin/ranges/IntRange;
 }
 
 public final class org/meshtastic/sdk/LatLng {
@@ -1890,6 +2107,15 @@ public final class org/meshtastic/sdk/NodeStatusKt {
 	public static synthetic fun isOnline-SxA4cEA$default (Lorg/meshtastic/proto/NodeInfo;IJILjava/lang/Object;)Z
 }
 
+public final class org/meshtastic/sdk/NumberCheck : java/lang/Enum {
+	public static final field Checking Lorg/meshtastic/sdk/NumberCheck;
+	public static final field None Lorg/meshtastic/sdk/NumberCheck;
+	public static final field Wrong Lorg/meshtastic/sdk/NumberCheck;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lorg/meshtastic/sdk/NumberCheck;
+	public static fun values ()[Lorg/meshtastic/sdk/NumberCheck;
+}
+
 public final class org/meshtastic/sdk/PacedMessageHandle {
 	public final fun awaitAdmission (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun awaitDispatch (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -2038,6 +2264,7 @@ public final class org/meshtastic/sdk/RadioClient {
 	public final fun getFiles ()Lorg/meshtastic/sdk/FileTransferApi;
 	public final fun getFromRadio ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getHandshakeProgress ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getKeyVerifier ()Lorg/meshtastic/sdk/KeyVerifier;
 	public final fun getMqttProxy ()Lorg/meshtastic/sdk/MqttProxyApi;
 	public final fun getNodes ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getOutboundPackets ()Lkotlinx/coroutines/flow/Flow;
