@@ -93,6 +93,9 @@ public data class DeviceCapabilities(val firmwareVersion: String?, val excludedM
     /** ESP32 unified OTA. Since 2.7.18. */
     public val supportsEsp32Ota: Boolean get() = atLeast(V2_7_18)
 
+    /** Key verification through [KeyVerifier]; 2.8.4 is the first to send a client the code to compare. */
+    public val supportsKeyVerification: Boolean get() = atLeast(V2_8_4)
+
     private companion object {
         val V2_6_8: DeviceVersion = DeviceVersion("2.6.8")
         val V2_6_9: DeviceVersion = DeviceVersion("2.6.9")
@@ -101,5 +104,6 @@ public data class DeviceCapabilities(val firmwareVersion: String?, val excludedM
         val V2_7_18: DeviceVersion = DeviceVersion("2.7.18")
         val V2_7_20: DeviceVersion = DeviceVersion("2.7.20")
         val V2_8_0: DeviceVersion = DeviceVersion("2.8.0")
+        val V2_8_4: DeviceVersion = DeviceVersion("2.8.4")
     }
 }

@@ -75,6 +75,9 @@ internal sealed interface EngineMessage {
 
     data class RefreshNodeDb(val generation: Long) : EngineMessage
 
+    /** Run a [KeyVerificationMachine] step; a null [generation] runs on whatever connection is current. */
+    class KeyVerification(val generation: Long?, val step: () -> Unit) : EngineMessage
+
     data class NodeDbRefreshTimeout(val request: Long) : EngineMessage
 
     // ── Inbound ────────────────────────────────────────────────────────────

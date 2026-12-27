@@ -146,6 +146,23 @@ internal class MeshEngine(
 
     val connectionState = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
     val handshakeProgressState = MutableStateFlow<HandshakeProgress?>(null)
+
+    val keyVerification = KeyVerificationMachine(
+        host = object : KeyVerificationHost {
+            override val scope: CoroutineScope? get() = engineScope
+            override val nodeNum: Int get() = myNodeNum
+            override fun post(step: () -> Unit): Boolean {
+                val link = readySendGeneration.value ?: return false
+                return inbox.trySend(EngineMessage.KeyVerification(link, step)).isSuccess
+            }
+            override fun postAlways(step: () -> Unit) {
+                inbox.trySend(EngineMessage.KeyVerification(null, step))
+            }
+            override fun refreshNodes() = startNodeDbRefresh()
+            override fun markVerified(node: NodeId) = replaceNode(node.raw) { it.is_key_manually_verified = true }
+        },
+        clock = clock,
+    )
     val ownNode = MutableStateFlow<NodeInfo?>(null)
 
     /**
@@ -884,6 +901,7 @@ internal class MeshEngine(
      */
     private suspend fun cleanup(run: RunHandles) {
         clearNodeDbRefresh()
+        keyVerification.reset()
         sessionReceive?.finish()
         // stop the liveness watchdog before any other work so it cannot race with the
         // already disconnecting).
@@ -1065,6 +1083,10 @@ internal class MeshEngine(
                 ) {
                     startNodeDbRefresh()
                 }
+            }
+
+            is EngineMessage.KeyVerification -> {
+                if (msg.generation == null || msg.generation == readySendGeneration.value) msg.step()
             }
 
             is EngineMessage.NodeDbRefreshTimeout -> {
@@ -2494,6 +2516,7 @@ internal class MeshEngine(
         preSendQueue.clear()
 
         readySendGeneration.value = receiveGeneration
+        keyVerification.onReady()
         publishState(ConnectionState.Connected)
         sessionReceive?.let { receive ->
             receive.ready(
@@ -2629,6 +2652,7 @@ internal class MeshEngine(
         val followUp = nodeDbRefreshQueued
         clearNodeDbRefresh()
         sessionReceive?.nodeDbRefreshed(refresh)
+        keyVerification.onNodesRefreshed(refresh, final = !followUp)
         if (followUp) startNodeDbRefresh()
         return true
     }
@@ -2867,6 +2891,7 @@ internal class MeshEngine(
             reportDropped(packet, DroppedPacket.Reason.Duplicate, receivedAt)
             return heard()
         }
+        keyVerification.onPacket(packet)
         val decoded = packet.decoded
         if (decoded == null) {
             reportDropped(packet, DroppedPacket.Reason.Undecryptable, receivedAt)
@@ -2967,6 +2992,7 @@ internal class MeshEngine(
             // sub-events so hosts can react without string-matching the message field.
             val cn = fromRadio.clientNotification!!
             emitEvent(MeshEvent.Notification(cn))
+            keyVerification.onNotification(cn)
             when {
                 cn.duplicated_public_key != null ->
                     emitEvent(MeshEvent.SecurityWarning.DuplicatedPublicKey)
@@ -2975,34 +3001,22 @@ internal class MeshEngine(
                     emitEvent(MeshEvent.SecurityWarning.LowEntropyKey)
 
                 cn.key_verification_number_request != null -> cn.key_verification_number_request!!.let { r ->
-                    emitEvent(
-                        MeshEvent.KeyVerification(
-                            KeyVerificationPrompt.EnterSecurityNumber(r.nonce, r.remote_longname),
-                        ),
-                    )
+                    emitKeyVerification(KeyVerificationPrompt.EnterSecurityNumber(r.nonce, r.remote_longname))
                 }
 
                 cn.key_verification_number_inform != null -> cn.key_verification_number_inform!!.let { i ->
-                    emitEvent(
-                        MeshEvent.KeyVerification(
-                            KeyVerificationPrompt.ShowSecurityNumber(
-                                i.nonce,
-                                i.remote_longname,
-                                i.security_number,
-                            ),
-                        ),
+                    emitKeyVerification(
+                        KeyVerificationPrompt.ShowSecurityNumber(i.nonce, i.remote_longname, i.security_number),
                     )
                 }
 
                 cn.key_verification_final != null -> cn.key_verification_final!!.let { f ->
-                    emitEvent(
-                        MeshEvent.KeyVerification(
-                            KeyVerificationPrompt.ConfirmVerification(
-                                f.nonce,
-                                f.remote_longname,
-                                f.isSender,
-                                f.verification_characters,
-                            ),
+                    emitKeyVerification(
+                        KeyVerificationPrompt.ConfirmVerification(
+                            f.nonce,
+                            f.remote_longname,
+                            f.isSender,
+                            f.verification_characters,
                         ),
                     )
                 }
@@ -3554,6 +3568,7 @@ internal class MeshEngine(
     // Session state a new handshake must not inherit. Engine scope, storage, the supervisor and
     // channels survive it.
     private fun resetSessionState() {
+        keyVerification.reset()
         handshakeStage = HandshakeStage.Idle
         lockdownLink.value = null
         readySendGeneration.value = null
@@ -4437,6 +4452,12 @@ internal class MeshEngine(
 
             else -> sessionReceive?.event(event)
         }
+    }
+
+    private fun emitKeyVerification(prompt: KeyVerificationPrompt) {
+        // First, so a collector of the event finds the verifier already on it.
+        keyVerification.onPrompt(prompt)
+        emitEvent(MeshEvent.KeyVerification(prompt))
     }
 
     // Every post-Ready config bundle change goes through here.

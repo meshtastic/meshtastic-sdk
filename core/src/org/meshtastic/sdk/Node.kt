@@ -302,9 +302,8 @@ public sealed interface MeshEvent {
     public data class StorageDegraded(val reason: String) : MeshEvent
 
     /**
-     * Key verification prompt (e.g., "confirm the radio's public key").
-     *
-     * Emitted when encryption setup requires user confirmation.
+     * One step of the connected radio's key verification with another node. [KeyVerifier] follows the whole
+     * session, so a host that uses it can ignore these.
      *
      * @param prompt the verification details
      */

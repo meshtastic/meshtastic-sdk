@@ -107,6 +107,10 @@ public class RadioClient internal constructor(
     // Shared by every AdminApi of this client, so edit envelopes to one node never interleave.
     private val adminEditLocks = AdminEditLocks()
 
+    init {
+        engine.keyVerification.send = { admin.keyVerification(it) }
+    }
+
     // ── Observable state ────────────────────────────────────────────────────
 
     /**
@@ -867,6 +871,13 @@ public class RadioClient internal constructor(
     public val remoteShell: RemoteShellApi by lazy(LazyThreadSafetyMode.PUBLICATION) {
         RemoteShellApiImpl(client = this)
     }
+
+    /**
+     * Key verification with another node, run by the connected radio. Takes part while connected.
+     *
+     * @since 0.11.0
+     */
+    public val keyVerifier: KeyVerifier get() = engine.keyVerification
 
     /**
      * MQTT client proxy messages between the device and a host-side broker connection. Available while connected.
