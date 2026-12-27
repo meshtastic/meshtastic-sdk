@@ -742,7 +742,18 @@ Firmware's `KeyVerificationModule` runs a security-number exchange between two n
 | Initiator receives the response | `key_verification_number_request` | `EnterSecurityNumber` | `PROVIDE_SECURITY_NUMBER` with the `nonce` and the typed number |
 | Both receive the final hash | `key_verification_final` (`isSender` tells the side) | `ConfirmVerification` | `DO_VERIFY` or `DO_NOT_VERIFY` with the `nonce` |
 
-The host starts the exchange with `INITIATE_VERIFICATION` and the peer's `remote_nodenum`. `ClientNotification` payload variants beyond these (`duplicated_public_key`, `low_entropy_key`) surface as `MeshEvent.SecurityWarning`.
+The host starts the exchange with `INITIATE_VERIFICATION` and the peer's `remote_nodenum`.
+
+`RadioClient.keyVerifier` runs the host's side for both roles, so an app draws its `state` and calls `submitNumber`, `confirm` and `close`. The firmware (2.8.4) leaves several things for the host to work out:
+
+- **A wrong number** gets a routing ACK and nothing else. The radio delivers notifications before packets, so an ACK for `PROVIDE_SECURITY_NUMBER` with no `key_verification_final` before it means the number was wrong.
+- **`DO_VERIFY`** is acknowledged whether or not anything was recorded. The verifier then rereads the node list and reports success only when the peer has `is_key_manually_verified`.
+- **`INITIATE_VERIFICATION`** is acknowledged and dropped while the radio holds a session, so the verifier sends `DO_NOT_VERIFY` first. A peer that finished a session less than a minute ago ignores the request.
+- **The peer's node number** is not in the prompts, only the name it claims. The radio forwards the request packet to the responder's host after the notification; its `from` and `nonce` name the peer. If two nodes use one nonce the peer stays unknown.
+- **The radio gives up** after 60 seconds without a step and 3 minutes in total, without telling the host. The verifier keeps the same limits.
+- **A code** reaches the initiator's host from firmware 2.8.4 on, which `DeviceCapabilities.supportsKeyVerification` checks.
+
+`ClientNotification` payload variants beyond these (`duplicated_public_key`, `low_entropy_key`) surface as `MeshEvent.SecurityWarning`.
 
 ### Public key in outbound DMs
 

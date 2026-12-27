@@ -143,6 +143,7 @@ Suggested policy for an app: `initialBackoff` 1 s (3 s for BLE, which needs the 
 | `connection: StateFlow<ConnectionState>` | `Disconnected → Connecting → Configuring → Connected`; after a drop with auto-reconnect on, `Reconnecting → Configuring → …`, and `Failed` when retrying cannot help. A power-saving device that drops its BLE link by design goes to `DeviceSleeping` instead (see [`DeviceSleeping`](#devicesleeping)). |
 | `handshakeProgress: StateFlow<HandshakeProgress?>` | What the device has sent in the running handshake: `configs`, `moduleConfigs`, `channels`, `nodes`, and `expectedNodes`, the device's own estimate of the node total (`null` when it reports none, and with `skipNodeDb`). `null` outside a handshake and while a locked device waits for its unlock. |
 | `ownNode: StateFlow<NodeInfo?>` | `null` until `Connected`, then the local node. |
+| `keyVerifier: KeyVerifier` | Runs a key verification for either side: draw `state: StateFlow<KeyVerificationState>`, call `start(peer)`, `submitNumber`, `confirm` and `close`. Each returns `false` with no radio ready ([protocol.md](./protocol.md#key-verification)). |
 | `configBundle: StateFlow<ConfigBundle?>` | `null` until `Connected`; cleared on disconnect. `MyNodeInfo`, `DeviceMetadata`, configs, module configs, and `DeviceUIConfig`. Updated by unsolicited config pushes, successful local admin writes, and the connected node's answers to `getConfig` and `getModuleConfig`. |
 | `fileManifest: StateFlow<List<FileInfo>>` | Empty until `Connected` and after the session ends; the device's `FileInfo` list from the handshake, in the order sent. |
 | `channels: StateFlow<List<Channel>?>` | `null` until `Connected`. Updated when `setChannel` succeeds and when the connected node answers `getChannel`, so `admin.listChannels()` re-reads into it every slot up to and including the first disabled one. |
@@ -542,7 +543,7 @@ public interface AdminApi {
     public suspend fun removeFixedPosition(): AdminResult<Unit>
     public suspend fun setHamMode(params: HamParameters): AdminResult<Unit>
     public suspend fun addContact(contact: SharedContact): AdminResult<Unit>
-    public suspend fun keyVerification(verification: KeyVerificationAdmin): AdminResult<Unit>
+    public suspend fun keyVerification(verification: KeyVerificationAdmin): AdminResult<Unit>   // one raw step; RadioClient.keyVerifier runs them all
     public suspend fun lockdown(auth: LockdownAuth): AdminResult<Unit>          // local node only
     public suspend fun setDisplayMirror(enabled: Boolean): AdminResult<Unit>    // local node only; frames on displayFrames
     public suspend fun requestDisplayFrame(): AdminResult<Unit>                 // local node only
