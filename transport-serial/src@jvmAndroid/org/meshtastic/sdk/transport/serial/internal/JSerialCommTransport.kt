@@ -47,13 +47,46 @@ import kotlin.coroutines.EmptyCoroutineContext
  * [disconnect] is idempotent and joins the reader before closing the port.
  */
 internal class JSerialCommTransport(
-    private val port: SerialPort,
+    private val handle: PortHandle,
     override val identity: TransportIdentity,
     private val baudRate: Int,
     private val logger: LogSink = LogSink.Silent,
     private val parentContext: CoroutineContext = EmptyCoroutineContext,
     private val onTextLine: ((String) -> Unit)? = null,
 ) : RadioTransport {
+
+    constructor(
+        port: SerialPort,
+        identity: TransportIdentity,
+        baudRate: Int,
+        logger: LogSink = LogSink.Silent,
+        parentContext: CoroutineContext = EmptyCoroutineContext,
+        onTextLine: ((String) -> Unit)? = null,
+    ) : this(NativePort(port), identity, baudRate, logger, parentContext, onTextLine)
+
+    // jSerialComm has final control methods. Only configuration and data transfer need the raw port.
+    internal interface PortHandle {
+        val io: SerialPort
+        val osName: String?
+        val vendorId: Int
+        val productId: Int
+        val isOpen: Boolean
+
+        fun clearRts(): Boolean
+        fun clearDtr(): Boolean
+        fun closePort(): Boolean
+    }
+
+    private class NativePort(override val io: SerialPort) : PortHandle {
+        override val osName: String? get() = System.getProperty("os.name")
+        override val vendorId: Int get() = io.vendorID
+        override val productId: Int get() = io.productID
+        override val isOpen: Boolean get() = io.isOpen
+
+        override fun clearRts(): Boolean = io.clearRTS()
+        override fun clearDtr(): Boolean = io.clearDTR()
+        override fun closePort(): Boolean = io.closePort()
+    }
 
     private val _state: MutableStateFlow<TransportState> =
         MutableStateFlow(TransportState.Disconnected)
@@ -81,6 +114,7 @@ internal class JSerialCommTransport(
         _state.value = TransportState.Connecting
         logger.log(LogLevel.DEBUG, TAG, "Connecting to ${identity.forLog()} at $baudRate baud", null)
         try {
+            val port = handle.io
             port.baudRate = baudRate
             port.numDataBits = DATA_BITS_8
             port.parity = SerialPort.NO_PARITY
@@ -158,6 +192,7 @@ internal class JSerialCommTransport(
         val reader = SerialFrameReader(frameChannel, onTextLine)
         val buf = ByteArray(READ_CHUNK_BYTES)
         try {
+            val port = handle.io
             while (!cleanedUp.get()) {
                 // Use port.readBytes() not InputStream: in SEMI_BLOCKING mode the
                 // InputStream wrapper throws on timeout; readBytes() returns 0.
@@ -192,19 +227,19 @@ internal class JSerialCommTransport(
             scope?.cancel()
             // Keep cleanup independent of line control failures, e.g. after unplugging the radio.
             val _ = runCatching {
-                if (port.isOpen) {
+                if (handle.isOpen) {
                     releaseEspUsbLines(
-                        System.getProperty("os.name"),
-                        port.vendorID,
-                        port.productID,
-                        port::clearRTS,
-                        port::clearDTR,
+                        handle.osName,
+                        handle.vendorId,
+                        handle.productId,
+                        handle::clearRts,
+                        handle::clearDtr,
                     )
                 }
             }
             val _ = runCatching { input?.close() }
             val _ = runCatching { output?.close() }
-            val _ = runCatching { if (port.isOpen) port.closePort() }
+            val _ = runCatching { if (handle.isOpen) handle.closePort() }
             input = null
             output = null
             frameChannel.close()
