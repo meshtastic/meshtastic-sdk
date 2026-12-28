@@ -35,14 +35,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Check the changelog tooling
-        uses: meshtastic/kmp-toolchain/actions/changelog@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        uses: meshtastic/kmp-toolchain/actions/changelog@53c80d8035758f7148a6372a5a5d983dd4bcfcc9 # main
 
       - name: Kotlin Toolchain setup
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@53c80d8035758f7148a6372a5a5d983dd4bcfcc9 # main
 
       - name: Restore build/
         id: build-cache
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-build-cache-restore@4e9b473ba65855ef538a41a11acee45b2f196acd # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-build-cache-restore@53c80d8035758f7148a6372a5a5d983dd4bcfcc9 # main
 
       - name: Build every module
         run: ./kotlin build
@@ -69,55 +69,55 @@ jobs:
           ./kotlin do koverAgent
 
       - name: Tests, JVM (core)
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@53c80d8035758f7148a6372a5a5d983dd4bcfcc9 # main
         with:
           title: "JVM: core"
           args: -m core -p jvm --jvm-args="$(cat build/kover/core.jvm-args)"
 
       - name: Tests, JVM (firmware-update)
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@53c80d8035758f7148a6372a5a5d983dd4bcfcc9 # main
         with:
           title: "JVM: firmware-update"
           args: -m firmware-update -p jvm --jvm-args="$(cat build/kover/firmware-update.jvm-args)"
 
       - name: Tests, JVM (transport-tcp)
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@53c80d8035758f7148a6372a5a5d983dd4bcfcc9 # main
         with:
           title: "JVM: transport-tcp"
           args: -m transport-tcp -p jvm --jvm-args="$(cat build/kover/transport-tcp.jvm-args)"
 
       - name: Tests, JVM (transport-ble)
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@53c80d8035758f7148a6372a5a5d983dd4bcfcc9 # main
         with:
           title: "JVM: transport-ble"
           args: -m transport-ble -p jvm --jvm-args="$(cat build/kover/transport-ble.jvm-args)"
 
       - name: Tests, JVM (transport-serial)
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@53c80d8035758f7148a6372a5a5d983dd4bcfcc9 # main
         with:
           title: "JVM: transport-serial"
           args: -m transport-serial -p jvm --jvm-args="$(cat build/kover/transport-serial.jvm-args)"
 
       - name: Tests, JVM (transport-websocket)
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@53c80d8035758f7148a6372a5a5d983dd4bcfcc9 # main
         with:
           title: "JVM: transport-websocket"
           args: -m transport-websocket -p jvm --jvm-args="$(cat build/kover/transport-websocket.jvm-args)"
 
       - name: Tests, JVM (storage-sqldelight)
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@53c80d8035758f7148a6372a5a5d983dd4bcfcc9 # main
         with:
           title: "JVM: storage-sqldelight"
           args: -m storage-sqldelight -p jvm --jvm-args="$(cat build/kover/storage-sqldelight.jvm-args)"
 
       - name: Tests, JVM (samples)
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@53c80d8035758f7148a6372a5a5d983dd4bcfcc9 # main
         with:
           title: "JVM: samples/cli"
           args: -m cli -p jvm
 
       - name: Tests, Android host and Wasm
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@53c80d8035758f7148a6372a5a5d983dd4bcfcc9 # main
         with:
           title: "Android host, wasmJs"
           args: -p android -p wasmJs
@@ -140,7 +140,7 @@ jobs:
 
       # build/kover holds this run's coverage data, which a later run's report must not merge.
       - name: Save build/
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-build-cache-save@4e9b473ba65855ef538a41a11acee45b2f196acd # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-build-cache-save@53c80d8035758f7148a6372a5a5d983dd4bcfcc9 # main
         with:
           key: ${{ steps.build-cache.outputs.key }}
           cache-hit: ${{ steps.build-cache.outputs.cache-hit }}
@@ -163,7 +163,7 @@ jobs:
 
       - name: Decide
         id: scope
-        uses: meshtastic/kmp-toolchain/actions/ci-scope@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        uses: meshtastic/kmp-toolchain/actions/ci-scope@53c80d8035758f7148a6372a5a5d983dd4bcfcc9 # main
         with:
           checks: Build, iOS tests & API check (all KMP targets)
 
@@ -181,14 +181,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Kotlin Toolchain setup
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@53c80d8035758f7148a6372a5a5d983dd4bcfcc9 # main
 
       - name: Restore build/
         id: build-cache
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-build-cache-restore@4e9b473ba65855ef538a41a11acee45b2f196acd # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-build-cache-restore@53c80d8035758f7148a6372a5a5d983dd4bcfcc9 # main
 
       - name: Tests (iOS simulator)
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@53c80d8035758f7148a6372a5a5d983dd4bcfcc9 # main
         with:
           title: "iOS simulator"
           args: -p iosSimulatorArm64
@@ -202,7 +202,7 @@ jobs:
 
       # Compiles every target's jars and klibs, without the native test links a full build adds, then checks them.
       - name: API check
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-abi@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-abi@53c80d8035758f7148a6372a5a5d983dd4bcfcc9 # main
         with:
           modules: ${{ steps.libraries.outputs.modules }}
 
@@ -210,7 +210,7 @@ jobs:
         run: ./kotlin build -m parity-ios-app -p iosSimulatorArm64
 
       - name: Save build/
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-build-cache-save@4e9b473ba65855ef538a41a11acee45b2f196acd # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-build-cache-save@53c80d8035758f7148a6372a5a5d983dd4bcfcc9 # main
         with:
           key: ${{ steps.build-cache.outputs.key }}
           cache-hit: ${{ steps.build-cache.outputs.cache-hit }}
@@ -226,4 +226,4 @@ jobs:
       actions: write
     steps:
       - name: Keep the newest main entry of each Toolchain cache
-        uses: meshtastic/kmp-toolchain/actions/prune-caches@4e9b473ba65855ef538a41a11acee45b2f196acd # main
+        uses: meshtastic/kmp-toolchain/actions/prune-caches@53c80d8035758f7148a6372a5a5d983dd4bcfcc9 # main
