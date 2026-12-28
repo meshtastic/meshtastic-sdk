@@ -145,6 +145,18 @@ final enum class org.meshtastic.sdk/NodeField : kotlin/Enum<org.meshtastic.sdk/N
     final fun values(): kotlin/Array<org.meshtastic.sdk/NodeField> // org.meshtastic.sdk/NodeField.values|values#static(){}[0]
 }
 
+final enum class org.meshtastic.sdk/NumberCheck : kotlin/Enum<org.meshtastic.sdk/NumberCheck> { // org.meshtastic.sdk/NumberCheck|null[0]
+    enum entry Checking // org.meshtastic.sdk/NumberCheck.Checking|null[0]
+    enum entry None // org.meshtastic.sdk/NumberCheck.None|null[0]
+    enum entry Wrong // org.meshtastic.sdk/NumberCheck.Wrong|null[0]
+
+    final val entries // org.meshtastic.sdk/NumberCheck.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<org.meshtastic.sdk/NumberCheck> // org.meshtastic.sdk/NumberCheck.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): org.meshtastic.sdk/NumberCheck // org.meshtastic.sdk/NumberCheck.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<org.meshtastic.sdk/NumberCheck> // org.meshtastic.sdk/NumberCheck.values|values#static(){}[0]
+}
+
 final enum class org.meshtastic.sdk/PacketSignature : kotlin/Enum<org.meshtastic.sdk/PacketSignature> { // org.meshtastic.sdk/PacketSignature|null[0]
     enum entry CarriedUnchecked // org.meshtastic.sdk/PacketSignature.CarriedUnchecked|null[0]
     enum entry CheckedByDevice // org.meshtastic.sdk/PacketSignature.CheckedByDevice|null[0]
@@ -320,6 +332,23 @@ abstract interface org.meshtastic.sdk/FileTransferApi { // org.meshtastic.sdk/Fi
             final fun <get-MAX_FILE_BYTES>(): kotlin/Int // org.meshtastic.sdk/FileTransferApi.Companion.MAX_FILE_BYTES.<get-MAX_FILE_BYTES>|<get-MAX_FILE_BYTES>(){}[0]
         final const val MAX_PATH_BYTES // org.meshtastic.sdk/FileTransferApi.Companion.MAX_PATH_BYTES|{}MAX_PATH_BYTES[0]
             final fun <get-MAX_PATH_BYTES>(): kotlin/Int // org.meshtastic.sdk/FileTransferApi.Companion.MAX_PATH_BYTES.<get-MAX_PATH_BYTES>|<get-MAX_PATH_BYTES>(){}[0]
+    }
+}
+
+abstract interface org.meshtastic.sdk/KeyVerifier { // org.meshtastic.sdk/KeyVerifier|null[0]
+    abstract val isSupported // org.meshtastic.sdk/KeyVerifier.isSupported|{}isSupported[0]
+        abstract fun <get-isSupported>(): kotlin/Boolean // org.meshtastic.sdk/KeyVerifier.isSupported.<get-isSupported>|<get-isSupported>(){}[0]
+    abstract val state // org.meshtastic.sdk/KeyVerifier.state|{}state[0]
+        abstract fun <get-state>(): kotlinx.coroutines.flow/StateFlow<org.meshtastic.sdk/KeyVerificationState> // org.meshtastic.sdk/KeyVerifier.state.<get-state>|<get-state>(){}[0]
+
+    abstract fun confirm(org.meshtastic.sdk/KeyVerificationState.Compare, kotlin/Boolean): kotlin/Boolean // org.meshtastic.sdk/KeyVerifier.confirm|confirm(org.meshtastic.sdk.KeyVerificationState.Compare;kotlin.Boolean){}[0]
+    abstract fun dismiss(): kotlin/Boolean // org.meshtastic.sdk/KeyVerifier.dismiss|dismiss(){}[0]
+    abstract fun start(org.meshtastic.sdk/NodeId): kotlin/Boolean // org.meshtastic.sdk/KeyVerifier.start|start(org.meshtastic.sdk.NodeId){}[0]
+    abstract fun submitNumber(org.meshtastic.sdk/KeyVerificationState.EnterNumber, kotlin/Int): kotlin/Boolean // org.meshtastic.sdk/KeyVerifier.submitNumber|submitNumber(org.meshtastic.sdk.KeyVerificationState.EnterNumber;kotlin.Int){}[0]
+
+    final object Companion { // org.meshtastic.sdk/KeyVerifier.Companion|null[0]
+        final val SECURITY_NUMBERS // org.meshtastic.sdk/KeyVerifier.Companion.SECURITY_NUMBERS|{}SECURITY_NUMBERS[0]
+            final fun <get-SECURITY_NUMBERS>(): kotlin.ranges/IntRange // org.meshtastic.sdk/KeyVerifier.Companion.SECURITY_NUMBERS.<get-SECURITY_NUMBERS>|<get-SECURITY_NUMBERS>(){}[0]
     }
 }
 
@@ -707,6 +736,88 @@ sealed interface org.meshtastic.sdk/FileTransferFailure { // org.meshtastic.sdk/
     }
 }
 
+sealed interface org.meshtastic.sdk/KeyVerificationOutcome { // org.meshtastic.sdk/KeyVerificationOutcome|null[0]
+    final class PeerRefused : org.meshtastic.sdk/KeyVerificationOutcome { // org.meshtastic.sdk/KeyVerificationOutcome.PeerRefused|null[0]
+        constructor <init>(org.meshtastic.proto/Routing.Error) // org.meshtastic.sdk/KeyVerificationOutcome.PeerRefused.<init>|<init>(org.meshtastic.proto.Routing.Error){}[0]
+
+        final val error // org.meshtastic.sdk/KeyVerificationOutcome.PeerRefused.error|{}error[0]
+            final fun <get-error>(): org.meshtastic.proto/Routing.Error // org.meshtastic.sdk/KeyVerificationOutcome.PeerRefused.error.<get-error>|<get-error>(){}[0]
+
+        final fun component1(): org.meshtastic.proto/Routing.Error // org.meshtastic.sdk/KeyVerificationOutcome.PeerRefused.component1|component1(){}[0]
+        final fun copy(org.meshtastic.proto/Routing.Error = ...): org.meshtastic.sdk/KeyVerificationOutcome.PeerRefused // org.meshtastic.sdk/KeyVerificationOutcome.PeerRefused.copy|copy(org.meshtastic.proto.Routing.Error){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/KeyVerificationOutcome.PeerRefused.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk/KeyVerificationOutcome.PeerRefused.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk/KeyVerificationOutcome.PeerRefused.toString|toString(){}[0]
+    }
+
+    final class RadioRefused : org.meshtastic.sdk/KeyVerificationOutcome { // org.meshtastic.sdk/KeyVerificationOutcome.RadioRefused|null[0]
+        constructor <init>(org.meshtastic.sdk/AdminResult<kotlin/Unit>) // org.meshtastic.sdk/KeyVerificationOutcome.RadioRefused.<init>|<init>(org.meshtastic.sdk.AdminResult<kotlin.Unit>){}[0]
+
+        final val result // org.meshtastic.sdk/KeyVerificationOutcome.RadioRefused.result|{}result[0]
+            final fun <get-result>(): org.meshtastic.sdk/AdminResult<kotlin/Unit> // org.meshtastic.sdk/KeyVerificationOutcome.RadioRefused.result.<get-result>|<get-result>(){}[0]
+
+        final fun component1(): org.meshtastic.sdk/AdminResult<kotlin/Unit> // org.meshtastic.sdk/KeyVerificationOutcome.RadioRefused.component1|component1(){}[0]
+        final fun copy(org.meshtastic.sdk/AdminResult<kotlin/Unit> = ...): org.meshtastic.sdk/KeyVerificationOutcome.RadioRefused // org.meshtastic.sdk/KeyVerificationOutcome.RadioRefused.copy|copy(org.meshtastic.sdk.AdminResult<kotlin.Unit>){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/KeyVerificationOutcome.RadioRefused.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk/KeyVerificationOutcome.RadioRefused.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk/KeyVerificationOutcome.RadioRefused.toString|toString(){}[0]
+    }
+
+    final object CodesDiffer : org.meshtastic.sdk/KeyVerificationOutcome { // org.meshtastic.sdk/KeyVerificationOutcome.CodesDiffer|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/KeyVerificationOutcome.CodesDiffer.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk/KeyVerificationOutcome.CodesDiffer.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk/KeyVerificationOutcome.CodesDiffer.toString|toString(){}[0]
+    }
+
+    final object Disconnected : org.meshtastic.sdk/KeyVerificationOutcome { // org.meshtastic.sdk/KeyVerificationOutcome.Disconnected|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/KeyVerificationOutcome.Disconnected.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk/KeyVerificationOutcome.Disconnected.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk/KeyVerificationOutcome.Disconnected.toString|toString(){}[0]
+    }
+
+    final object LicensedRadio : org.meshtastic.sdk/KeyVerificationOutcome { // org.meshtastic.sdk/KeyVerificationOutcome.LicensedRadio|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/KeyVerificationOutcome.LicensedRadio.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk/KeyVerificationOutcome.LicensedRadio.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk/KeyVerificationOutcome.LicensedRadio.toString|toString(){}[0]
+    }
+
+    final object NoAnswer : org.meshtastic.sdk/KeyVerificationOutcome { // org.meshtastic.sdk/KeyVerificationOutcome.NoAnswer|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/KeyVerificationOutcome.NoAnswer.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk/KeyVerificationOutcome.NoAnswer.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk/KeyVerificationOutcome.NoAnswer.toString|toString(){}[0]
+    }
+
+    final object NoCode : org.meshtastic.sdk/KeyVerificationOutcome { // org.meshtastic.sdk/KeyVerificationOutcome.NoCode|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/KeyVerificationOutcome.NoCode.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk/KeyVerificationOutcome.NoCode.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk/KeyVerificationOutcome.NoCode.toString|toString(){}[0]
+    }
+
+    final object NotSaved : org.meshtastic.sdk/KeyVerificationOutcome { // org.meshtastic.sdk/KeyVerificationOutcome.NotSaved|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/KeyVerificationOutcome.NotSaved.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk/KeyVerificationOutcome.NotSaved.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk/KeyVerificationOutcome.NotSaved.toString|toString(){}[0]
+    }
+
+    final object TimedOut : org.meshtastic.sdk/KeyVerificationOutcome { // org.meshtastic.sdk/KeyVerificationOutcome.TimedOut|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/KeyVerificationOutcome.TimedOut.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk/KeyVerificationOutcome.TimedOut.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk/KeyVerificationOutcome.TimedOut.toString|toString(){}[0]
+    }
+
+    final object Unconfirmed : org.meshtastic.sdk/KeyVerificationOutcome { // org.meshtastic.sdk/KeyVerificationOutcome.Unconfirmed|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/KeyVerificationOutcome.Unconfirmed.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk/KeyVerificationOutcome.Unconfirmed.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk/KeyVerificationOutcome.Unconfirmed.toString|toString(){}[0]
+    }
+
+    final object Verified : org.meshtastic.sdk/KeyVerificationOutcome { // org.meshtastic.sdk/KeyVerificationOutcome.Verified|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/KeyVerificationOutcome.Verified.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk/KeyVerificationOutcome.Verified.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk/KeyVerificationOutcome.Verified.toString|toString(){}[0]
+    }
+}
+
 sealed interface org.meshtastic.sdk/KeyVerificationPrompt { // org.meshtastic.sdk/KeyVerificationPrompt|null[0]
     abstract val nonce // org.meshtastic.sdk/KeyVerificationPrompt.nonce|{}nonce[0]
         abstract fun <get-nonce>(): kotlin/Long // org.meshtastic.sdk/KeyVerificationPrompt.nonce.<get-nonce>|<get-nonce>(){}[0]
@@ -768,6 +879,123 @@ sealed interface org.meshtastic.sdk/KeyVerificationPrompt { // org.meshtastic.sd
         final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/KeyVerificationPrompt.ShowSecurityNumber.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // org.meshtastic.sdk/KeyVerificationPrompt.ShowSecurityNumber.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // org.meshtastic.sdk/KeyVerificationPrompt.ShowSecurityNumber.toString|toString(){}[0]
+    }
+}
+
+sealed interface org.meshtastic.sdk/KeyVerificationState { // org.meshtastic.sdk/KeyVerificationState|null[0]
+    sealed interface WithPeer : org.meshtastic.sdk/KeyVerificationState { // org.meshtastic.sdk/KeyVerificationState.WithPeer|null[0]
+        abstract val peer // org.meshtastic.sdk/KeyVerificationState.WithPeer.peer|{}peer[0]
+            abstract fun <get-peer>(): org.meshtastic.sdk/KeyVerificationPeer // org.meshtastic.sdk/KeyVerificationState.WithPeer.peer.<get-peer>|<get-peer>(){}[0]
+    }
+
+    final class Compare : org.meshtastic.sdk/KeyVerificationState.WithPeer { // org.meshtastic.sdk/KeyVerificationState.Compare|null[0]
+        constructor <init>(org.meshtastic.sdk/KeyVerificationPeer, kotlin/String, kotlin/Boolean, kotlin/Long) // org.meshtastic.sdk/KeyVerificationState.Compare.<init>|<init>(org.meshtastic.sdk.KeyVerificationPeer;kotlin.String;kotlin.Boolean;kotlin.Long){}[0]
+
+        final val code // org.meshtastic.sdk/KeyVerificationState.Compare.code|{}code[0]
+            final fun <get-code>(): kotlin/String // org.meshtastic.sdk/KeyVerificationState.Compare.code.<get-code>|<get-code>(){}[0]
+        final val isInitiator // org.meshtastic.sdk/KeyVerificationState.Compare.isInitiator|{}isInitiator[0]
+            final fun <get-isInitiator>(): kotlin/Boolean // org.meshtastic.sdk/KeyVerificationState.Compare.isInitiator.<get-isInitiator>|<get-isInitiator>(){}[0]
+        final val nonce // org.meshtastic.sdk/KeyVerificationState.Compare.nonce|{}nonce[0]
+            final fun <get-nonce>(): kotlin/Long // org.meshtastic.sdk/KeyVerificationState.Compare.nonce.<get-nonce>|<get-nonce>(){}[0]
+        final val peer // org.meshtastic.sdk/KeyVerificationState.Compare.peer|{}peer[0]
+            final fun <get-peer>(): org.meshtastic.sdk/KeyVerificationPeer // org.meshtastic.sdk/KeyVerificationState.Compare.peer.<get-peer>|<get-peer>(){}[0]
+
+        final fun component1(): org.meshtastic.sdk/KeyVerificationPeer // org.meshtastic.sdk/KeyVerificationState.Compare.component1|component1(){}[0]
+        final fun component2(): kotlin/String // org.meshtastic.sdk/KeyVerificationState.Compare.component2|component2(){}[0]
+        final fun component3(): kotlin/Boolean // org.meshtastic.sdk/KeyVerificationState.Compare.component3|component3(){}[0]
+        final fun component4(): kotlin/Long // org.meshtastic.sdk/KeyVerificationState.Compare.component4|component4(){}[0]
+        final fun copy(org.meshtastic.sdk/KeyVerificationPeer = ..., kotlin/String = ..., kotlin/Boolean = ..., kotlin/Long = ...): org.meshtastic.sdk/KeyVerificationState.Compare // org.meshtastic.sdk/KeyVerificationState.Compare.copy|copy(org.meshtastic.sdk.KeyVerificationPeer;kotlin.String;kotlin.Boolean;kotlin.Long){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/KeyVerificationState.Compare.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk/KeyVerificationState.Compare.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk/KeyVerificationState.Compare.toString|toString(){}[0]
+    }
+
+    final class EnterNumber : org.meshtastic.sdk/KeyVerificationState.WithPeer { // org.meshtastic.sdk/KeyVerificationState.EnterNumber|null[0]
+        constructor <init>(org.meshtastic.sdk/KeyVerificationPeer, org.meshtastic.sdk/NumberCheck, kotlin/Long) // org.meshtastic.sdk/KeyVerificationState.EnterNumber.<init>|<init>(org.meshtastic.sdk.KeyVerificationPeer;org.meshtastic.sdk.NumberCheck;kotlin.Long){}[0]
+
+        final val check // org.meshtastic.sdk/KeyVerificationState.EnterNumber.check|{}check[0]
+            final fun <get-check>(): org.meshtastic.sdk/NumberCheck // org.meshtastic.sdk/KeyVerificationState.EnterNumber.check.<get-check>|<get-check>(){}[0]
+        final val nonce // org.meshtastic.sdk/KeyVerificationState.EnterNumber.nonce|{}nonce[0]
+            final fun <get-nonce>(): kotlin/Long // org.meshtastic.sdk/KeyVerificationState.EnterNumber.nonce.<get-nonce>|<get-nonce>(){}[0]
+        final val peer // org.meshtastic.sdk/KeyVerificationState.EnterNumber.peer|{}peer[0]
+            final fun <get-peer>(): org.meshtastic.sdk/KeyVerificationPeer // org.meshtastic.sdk/KeyVerificationState.EnterNumber.peer.<get-peer>|<get-peer>(){}[0]
+
+        final fun component1(): org.meshtastic.sdk/KeyVerificationPeer // org.meshtastic.sdk/KeyVerificationState.EnterNumber.component1|component1(){}[0]
+        final fun component2(): org.meshtastic.sdk/NumberCheck // org.meshtastic.sdk/KeyVerificationState.EnterNumber.component2|component2(){}[0]
+        final fun component3(): kotlin/Long // org.meshtastic.sdk/KeyVerificationState.EnterNumber.component3|component3(){}[0]
+        final fun copy(org.meshtastic.sdk/KeyVerificationPeer = ..., org.meshtastic.sdk/NumberCheck = ..., kotlin/Long = ...): org.meshtastic.sdk/KeyVerificationState.EnterNumber // org.meshtastic.sdk/KeyVerificationState.EnterNumber.copy|copy(org.meshtastic.sdk.KeyVerificationPeer;org.meshtastic.sdk.NumberCheck;kotlin.Long){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/KeyVerificationState.EnterNumber.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk/KeyVerificationState.EnterNumber.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk/KeyVerificationState.EnterNumber.toString|toString(){}[0]
+    }
+
+    final class Finished : org.meshtastic.sdk/KeyVerificationState.WithPeer { // org.meshtastic.sdk/KeyVerificationState.Finished|null[0]
+        constructor <init>(org.meshtastic.sdk/KeyVerificationPeer, org.meshtastic.sdk/KeyVerificationOutcome) // org.meshtastic.sdk/KeyVerificationState.Finished.<init>|<init>(org.meshtastic.sdk.KeyVerificationPeer;org.meshtastic.sdk.KeyVerificationOutcome){}[0]
+
+        final val outcome // org.meshtastic.sdk/KeyVerificationState.Finished.outcome|{}outcome[0]
+            final fun <get-outcome>(): org.meshtastic.sdk/KeyVerificationOutcome // org.meshtastic.sdk/KeyVerificationState.Finished.outcome.<get-outcome>|<get-outcome>(){}[0]
+        final val peer // org.meshtastic.sdk/KeyVerificationState.Finished.peer|{}peer[0]
+            final fun <get-peer>(): org.meshtastic.sdk/KeyVerificationPeer // org.meshtastic.sdk/KeyVerificationState.Finished.peer.<get-peer>|<get-peer>(){}[0]
+
+        final fun component1(): org.meshtastic.sdk/KeyVerificationPeer // org.meshtastic.sdk/KeyVerificationState.Finished.component1|component1(){}[0]
+        final fun component2(): org.meshtastic.sdk/KeyVerificationOutcome // org.meshtastic.sdk/KeyVerificationState.Finished.component2|component2(){}[0]
+        final fun copy(org.meshtastic.sdk/KeyVerificationPeer = ..., org.meshtastic.sdk/KeyVerificationOutcome = ...): org.meshtastic.sdk/KeyVerificationState.Finished // org.meshtastic.sdk/KeyVerificationState.Finished.copy|copy(org.meshtastic.sdk.KeyVerificationPeer;org.meshtastic.sdk.KeyVerificationOutcome){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/KeyVerificationState.Finished.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk/KeyVerificationState.Finished.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk/KeyVerificationState.Finished.toString|toString(){}[0]
+    }
+
+    final class Saving : org.meshtastic.sdk/KeyVerificationState.WithPeer { // org.meshtastic.sdk/KeyVerificationState.Saving|null[0]
+        constructor <init>(org.meshtastic.sdk/KeyVerificationPeer) // org.meshtastic.sdk/KeyVerificationState.Saving.<init>|<init>(org.meshtastic.sdk.KeyVerificationPeer){}[0]
+
+        final val peer // org.meshtastic.sdk/KeyVerificationState.Saving.peer|{}peer[0]
+            final fun <get-peer>(): org.meshtastic.sdk/KeyVerificationPeer // org.meshtastic.sdk/KeyVerificationState.Saving.peer.<get-peer>|<get-peer>(){}[0]
+
+        final fun component1(): org.meshtastic.sdk/KeyVerificationPeer // org.meshtastic.sdk/KeyVerificationState.Saving.component1|component1(){}[0]
+        final fun copy(org.meshtastic.sdk/KeyVerificationPeer = ...): org.meshtastic.sdk/KeyVerificationState.Saving // org.meshtastic.sdk/KeyVerificationState.Saving.copy|copy(org.meshtastic.sdk.KeyVerificationPeer){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/KeyVerificationState.Saving.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk/KeyVerificationState.Saving.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk/KeyVerificationState.Saving.toString|toString(){}[0]
+    }
+
+    final class ShowNumber : org.meshtastic.sdk/KeyVerificationState.WithPeer { // org.meshtastic.sdk/KeyVerificationState.ShowNumber|null[0]
+        constructor <init>(org.meshtastic.sdk/KeyVerificationPeer, kotlin/Int, kotlin/Long) // org.meshtastic.sdk/KeyVerificationState.ShowNumber.<init>|<init>(org.meshtastic.sdk.KeyVerificationPeer;kotlin.Int;kotlin.Long){}[0]
+
+        final val formattedNumber // org.meshtastic.sdk/KeyVerificationState.ShowNumber.formattedNumber|{}formattedNumber[0]
+            final fun <get-formattedNumber>(): kotlin/String // org.meshtastic.sdk/KeyVerificationState.ShowNumber.formattedNumber.<get-formattedNumber>|<get-formattedNumber>(){}[0]
+        final val nonce // org.meshtastic.sdk/KeyVerificationState.ShowNumber.nonce|{}nonce[0]
+            final fun <get-nonce>(): kotlin/Long // org.meshtastic.sdk/KeyVerificationState.ShowNumber.nonce.<get-nonce>|<get-nonce>(){}[0]
+        final val peer // org.meshtastic.sdk/KeyVerificationState.ShowNumber.peer|{}peer[0]
+            final fun <get-peer>(): org.meshtastic.sdk/KeyVerificationPeer // org.meshtastic.sdk/KeyVerificationState.ShowNumber.peer.<get-peer>|<get-peer>(){}[0]
+        final val securityNumber // org.meshtastic.sdk/KeyVerificationState.ShowNumber.securityNumber|{}securityNumber[0]
+            final fun <get-securityNumber>(): kotlin/Int // org.meshtastic.sdk/KeyVerificationState.ShowNumber.securityNumber.<get-securityNumber>|<get-securityNumber>(){}[0]
+
+        final fun component1(): org.meshtastic.sdk/KeyVerificationPeer // org.meshtastic.sdk/KeyVerificationState.ShowNumber.component1|component1(){}[0]
+        final fun component2(): kotlin/Int // org.meshtastic.sdk/KeyVerificationState.ShowNumber.component2|component2(){}[0]
+        final fun component3(): kotlin/Long // org.meshtastic.sdk/KeyVerificationState.ShowNumber.component3|component3(){}[0]
+        final fun copy(org.meshtastic.sdk/KeyVerificationPeer = ..., kotlin/Int = ..., kotlin/Long = ...): org.meshtastic.sdk/KeyVerificationState.ShowNumber // org.meshtastic.sdk/KeyVerificationState.ShowNumber.copy|copy(org.meshtastic.sdk.KeyVerificationPeer;kotlin.Int;kotlin.Long){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/KeyVerificationState.ShowNumber.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk/KeyVerificationState.ShowNumber.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk/KeyVerificationState.ShowNumber.toString|toString(){}[0]
+    }
+
+    final class WaitingForPeer : org.meshtastic.sdk/KeyVerificationState.WithPeer { // org.meshtastic.sdk/KeyVerificationState.WaitingForPeer|null[0]
+        constructor <init>(org.meshtastic.sdk/KeyVerificationPeer) // org.meshtastic.sdk/KeyVerificationState.WaitingForPeer.<init>|<init>(org.meshtastic.sdk.KeyVerificationPeer){}[0]
+
+        final val peer // org.meshtastic.sdk/KeyVerificationState.WaitingForPeer.peer|{}peer[0]
+            final fun <get-peer>(): org.meshtastic.sdk/KeyVerificationPeer // org.meshtastic.sdk/KeyVerificationState.WaitingForPeer.peer.<get-peer>|<get-peer>(){}[0]
+
+        final fun component1(): org.meshtastic.sdk/KeyVerificationPeer // org.meshtastic.sdk/KeyVerificationState.WaitingForPeer.component1|component1(){}[0]
+        final fun copy(org.meshtastic.sdk/KeyVerificationPeer = ...): org.meshtastic.sdk/KeyVerificationState.WaitingForPeer // org.meshtastic.sdk/KeyVerificationState.WaitingForPeer.copy|copy(org.meshtastic.sdk.KeyVerificationPeer){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/KeyVerificationState.WaitingForPeer.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk/KeyVerificationState.WaitingForPeer.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk/KeyVerificationState.WaitingForPeer.toString|toString(){}[0]
+    }
+
+    final object Idle : org.meshtastic.sdk/KeyVerificationState { // org.meshtastic.sdk/KeyVerificationState.Idle|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/KeyVerificationState.Idle.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.meshtastic.sdk/KeyVerificationState.Idle.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.sdk/KeyVerificationState.Idle.toString|toString(){}[0]
     }
 }
 
@@ -2011,6 +2239,8 @@ final class org.meshtastic.sdk/DeviceCapabilities { // org.meshtastic.sdk/Device
         final fun <get-firmwareVersion>(): kotlin/String? // org.meshtastic.sdk/DeviceCapabilities.firmwareVersion.<get-firmwareVersion>|<get-firmwareVersion>(){}[0]
     final val supportsEsp32Ota // org.meshtastic.sdk/DeviceCapabilities.supportsEsp32Ota|{}supportsEsp32Ota[0]
         final fun <get-supportsEsp32Ota>(): kotlin/Boolean // org.meshtastic.sdk/DeviceCapabilities.supportsEsp32Ota.<get-supportsEsp32Ota>|<get-supportsEsp32Ota>(){}[0]
+    final val supportsKeyVerification // org.meshtastic.sdk/DeviceCapabilities.supportsKeyVerification|{}supportsKeyVerification[0]
+        final fun <get-supportsKeyVerification>(): kotlin/Boolean // org.meshtastic.sdk/DeviceCapabilities.supportsKeyVerification.<get-supportsKeyVerification>|<get-supportsKeyVerification>(){}[0]
     final val supportsQrCodeSharing // org.meshtastic.sdk/DeviceCapabilities.supportsQrCodeSharing|{}supportsQrCodeSharing[0]
         final fun <get-supportsQrCodeSharing>(): kotlin/Boolean // org.meshtastic.sdk/DeviceCapabilities.supportsQrCodeSharing.<get-supportsQrCodeSharing>|<get-supportsQrCodeSharing>(){}[0]
     final val supportsSecondaryChannelLocation // org.meshtastic.sdk/DeviceCapabilities.supportsSecondaryChannelLocation|{}supportsSecondaryChannelLocation[0]
@@ -2230,6 +2460,22 @@ final class org.meshtastic.sdk/InMemoryStorageProvider : org.meshtastic.sdk/Stor
     constructor <init>() // org.meshtastic.sdk/InMemoryStorageProvider.<init>|<init>(){}[0]
 
     final suspend fun activate(org.meshtastic.sdk/TransportIdentity): org.meshtastic.sdk/DeviceStorage // org.meshtastic.sdk/InMemoryStorageProvider.activate|activate(org.meshtastic.sdk.TransportIdentity){}[0]
+}
+
+final class org.meshtastic.sdk/KeyVerificationPeer { // org.meshtastic.sdk/KeyVerificationPeer|null[0]
+    constructor <init>(org.meshtastic.sdk/NodeId?, kotlin/String?) // org.meshtastic.sdk/KeyVerificationPeer.<init>|<init>(org.meshtastic.sdk.NodeId?;kotlin.String?){}[0]
+
+    final val node // org.meshtastic.sdk/KeyVerificationPeer.node|{}node[0]
+        final fun <get-node>(): org.meshtastic.sdk/NodeId? // org.meshtastic.sdk/KeyVerificationPeer.node.<get-node>|<get-node>(){}[0]
+    final val reportedName // org.meshtastic.sdk/KeyVerificationPeer.reportedName|{}reportedName[0]
+        final fun <get-reportedName>(): kotlin/String? // org.meshtastic.sdk/KeyVerificationPeer.reportedName.<get-reportedName>|<get-reportedName>(){}[0]
+
+    final fun component1(): org.meshtastic.sdk/NodeId? // org.meshtastic.sdk/KeyVerificationPeer.component1|component1(){}[0]
+    final fun component2(): kotlin/String? // org.meshtastic.sdk/KeyVerificationPeer.component2|component2(){}[0]
+    final fun copy(org.meshtastic.sdk/NodeId? = ..., kotlin/String? = ...): org.meshtastic.sdk/KeyVerificationPeer // org.meshtastic.sdk/KeyVerificationPeer.copy|copy(org.meshtastic.sdk.NodeId?;kotlin.String?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.sdk/KeyVerificationPeer.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // org.meshtastic.sdk/KeyVerificationPeer.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // org.meshtastic.sdk/KeyVerificationPeer.toString|toString(){}[0]
 }
 
 final class org.meshtastic.sdk/LatLng { // org.meshtastic.sdk/LatLng|null[0]
@@ -2560,6 +2806,8 @@ final class org.meshtastic.sdk/RadioClient { // org.meshtastic.sdk/RadioClient|n
         final fun <get-fromRadio>(): kotlinx.coroutines.flow/Flow<org.meshtastic.proto/FromRadio> // org.meshtastic.sdk/RadioClient.fromRadio.<get-fromRadio>|<get-fromRadio>(){}[0]
     final val handshakeProgress // org.meshtastic.sdk/RadioClient.handshakeProgress|{}handshakeProgress[0]
         final fun <get-handshakeProgress>(): kotlinx.coroutines.flow/StateFlow<org.meshtastic.sdk/HandshakeProgress?> // org.meshtastic.sdk/RadioClient.handshakeProgress.<get-handshakeProgress>|<get-handshakeProgress>(){}[0]
+    final val keyVerifier // org.meshtastic.sdk/RadioClient.keyVerifier|{}keyVerifier[0]
+        final fun <get-keyVerifier>(): org.meshtastic.sdk/KeyVerifier // org.meshtastic.sdk/RadioClient.keyVerifier.<get-keyVerifier>|<get-keyVerifier>(){}[0]
     final val mqttProxy // org.meshtastic.sdk/RadioClient.mqttProxy|{}mqttProxy[0]
         final fun <get-mqttProxy>(): org.meshtastic.sdk/MqttProxyApi // org.meshtastic.sdk/RadioClient.mqttProxy.<get-mqttProxy>|<get-mqttProxy>(){}[0]
     final val nodes // org.meshtastic.sdk/RadioClient.nodes|{}nodes[0]

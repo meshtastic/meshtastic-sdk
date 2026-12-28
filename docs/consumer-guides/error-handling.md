@@ -113,7 +113,7 @@ when (val result = client.admin.getOwner()) {
 | `ProtocolWarning(message, details)` | A non-fatal anomaly, such as an undecodable envelope. | Log it. |
 | `SecurityWarning.DuplicatedPublicKey`, `SecurityWarning.LowEntropyKey` | Suspect key material. | Surface prominently. |
 | `SecurityWarning.PublicKeyMismatch` | A contact offered a different key; the stored key still applies. | Warn that the key changed. |
-| `KeyVerification` | One step of the device's key-verification exchange. | Show the number or confirm UI; reply with `AdminApi.keyVerification`. |
+| `KeyVerification` | One step of the device's key-verification exchange. | Draw `RadioClient.keyVerifier`'s `state` instead of answering it by hand. |
 | `Notification(notification)` | A `ClientNotification` from the device. | Show it if relevant. |
 
 ### Example: collecting events
