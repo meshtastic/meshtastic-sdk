@@ -49,8 +49,9 @@ public interface KeyVerifier {
     public fun confirm(step: KeyVerificationState.Compare, matches: Boolean): Boolean
 
     /**
-     * Returns [state] to [KeyVerificationState.Idle], canceling an active session on the radio. An answer
-     * already given by [confirm] still completes.
+     * Closes what [state] shows. An active session is canceled on the radio, though an answer already given by
+     * [confirm] still completes. Closing a [KeyVerificationState.Finished] shows a request that arrived behind it,
+     * if there is one, and [KeyVerificationState.Idle] otherwise.
      */
     public fun dismiss(): Boolean
 

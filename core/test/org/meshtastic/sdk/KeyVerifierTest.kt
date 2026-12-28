@@ -323,6 +323,27 @@ class KeyVerifierTest {
         assertEquals(emptyList(), radio.steps())
     }
 
+    // The flag the radio lists may be from an earlier session, and nothing read on connecting says otherwise.
+    @Test
+    fun withoutANodeListAnUnansweredCodeIsNotReportedAsVerified() = verification(skipNodeDb = true) {
+        radio.verified = true
+        compare()
+        advanceTimeBy(56.seconds)
+        assertEquals(KeyVerificationOutcome.TimedOut, outcome())
+    }
+
+    @Test
+    fun aRequestThatArrivesWhileConnectingIsShownOnceReady() = verification(
+        whileConnecting = {
+            notify(NotificationType.KEY_VERIFICATION_NUMBER_INFORM) {
+                it.key_verification_number_inform = KeyVerificationNumberInform.Builder()
+                    .nonce(NONCE).remote_longname("Peer").security_number(1).build()
+            }
+        },
+    ) {
+        assertIs<KeyVerificationState.ShowNumber>(verifier.state.value)
+    }
+
     private inner class Rig(val scope: TestScope, val radio: ScriptedRadio, val client: RadioClient) {
         val verifier = client.keyVerifier
 
@@ -383,8 +404,15 @@ class KeyVerifierTest {
 
     private var now = NOW
 
-    private fun verification(firmware: String = "2.8.4.518d1da", block: suspend Rig.() -> Unit) = runTest {
+    private fun verification(
+        firmware: String = "2.8.4.518d1da",
+        skipNodeDb: Boolean = false,
+        whileConnecting: ScriptedRadio.() -> Unit = {},
+        block: suspend Rig.() -> Unit,
+    ) = runTest {
         val radio = ScriptedRadio(firmware)
+        radio.listsRead = if (skipNodeDb) 1 else 0
+        radio.whileConnecting = whileConnecting
         val client = RadioClient.Builder()
             .transport(radio)
             .storage(InMemoryStorageProvider())
@@ -393,6 +421,7 @@ class KeyVerifierTest {
                 override fun now() = now
             })
             .autoSyncTimeOnConnect(false)
+            .also { if (skipNodeDb) it.skipNodeDb() }
             .build()
         client.connect()
         runCurrent()
@@ -416,14 +445,16 @@ class KeyVerifierTest {
         var onRequest: (KeyVerificationAdmin) -> Unit = {}
         var onRefresh: () -> Unit = {}
         var verified = false
-        private var handshakes = 0
+        var whileConnecting: ScriptedRadio.() -> Unit = {}
+        var listsRead = 0
 
         fun steps() = requests.map { it.message_type }
 
         override suspend fun send(frame: Frame) {
             val sent = ToRadio.ADAPTER.decode(frame.bytes.substring(FRAME_HEADER))
             if (sent.want_config_id == CONFIG_ONLY) return sendConfig()
-            if (sent.want_config_id == NODES_ONLY && handshakes++ > 0) return refreshNodes()
+            if (sent.want_config_id == NODES_ONLY && listsRead++ > 0) return refreshNodes()
+            if (sent.want_config_id == NODES_ONLY) whileConnecting()
             fake.send(frame)
             val packet = sent.packet ?: return
             val admin = packet.decoded?.takeIf { it.portnum == PortNum.ADMIN_APP } ?: return

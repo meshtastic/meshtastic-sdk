@@ -162,7 +162,8 @@ internal class MeshEngine(
                 inbox.trySend(EngineMessage.KeyVerification(null, step))
             }
             override fun refreshNodes() = startNodeDbRefresh()
-            override fun isVerified(node: NodeId) = nodeMapSnapshot()[node]?.is_key_manually_verified == true
+            override fun isUnverified(node: NodeId): Boolean =
+                !skipNodeDb && nodeMapSnapshot()[node]?.is_key_manually_verified != true
             override fun markVerified(node: NodeId) = replaceNode(node.raw) { it.is_key_manually_verified = true }
         },
         clock = clock,

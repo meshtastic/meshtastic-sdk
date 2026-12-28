@@ -31,6 +31,7 @@ import org.meshtastic.sdk.MeshtasticException
 import org.meshtastic.sdk.NodeId
 import org.meshtastic.sdk.NumberCheck
 import org.meshtastic.sdk.asKeyVerification
+import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -54,7 +55,8 @@ internal interface KeyVerificationHost {
     /** Reads the radio's node list; [KeyVerificationMachine.onNodesRefreshed] gets it. */
     fun refreshNodes()
 
-    fun isVerified(node: NodeId): Boolean
+    /** Whether the radio is known to list [node] as not verified; false when its list was never read. */
+    fun isUnverified(node: NodeId): Boolean
 
     /** Copies a verified flag the radio reported into the session's own node list. */
     fun markVerified(node: NodeId)
@@ -98,6 +100,9 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
         /** Closed by the user while the radio's answer was pending: finish without showing it. */
         var hidden = false
         var idle: Job? = null
+
+        /** Counts steps: an idle timeout already queued when the next step came must not end that one. */
+        var steps = 0
         var cap: Job? = null
 
         fun outcomeOr(saving: KeyVerificationOutcome) = if (expired) KeyVerificationOutcome.TimedOut else saving
@@ -107,6 +112,13 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
 
     /** Held in front of any newer session, so a request from the mesh cannot replace a result unread. */
     private var result: KeyVerificationState.Finished? = null
+
+    /** Closed while no radio was connected. Compared by identity: a later result may look the same. */
+    @Volatile
+    private var dismissed: KeyVerificationState.Finished? = null
+
+    /** Prompts from before the session was ready, when the firmware version is still unknown. */
+    private val early = mutableListOf<KeyVerificationPrompt>()
     private val ended = ArrayDeque<Long>()
     private var readyAt: Instant? = null
     private var lastSend: Job? = null
@@ -177,8 +189,9 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
         val dismissing = host.post(::dismissNow)
         // With no radio there is only the last result to clear.
         if (!dismissing) {
-            state.value.let {
-                if (it is KeyVerificationState.Finished) shown.compareAndSet(it, KeyVerificationState.Idle)
+            (shown.value as? KeyVerificationState.Finished)?.let {
+                dismissed = it
+                shown.compareAndSet(it, KeyVerificationState.Idle)
             }
         }
         return dismissing
@@ -203,8 +216,9 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
 
     fun onReady() {
         readyAt = clock.now()
-        // Shown by an earlier connection and closed while there was none.
-        if (state.value == KeyVerificationState.Idle) result = null
+        val held = early.toList()
+        early.clear()
+        held.forEach(::onPrompt)
     }
 
     fun onNotification(notification: ClientNotification) {
@@ -215,6 +229,10 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
     }
 
     fun onPrompt(prompt: KeyVerificationPrompt) {
+        if (readyAt == null) {
+            early += prompt
+            return
+        }
         // Older firmware leaves the code out of the prompt, so its own screen has to finish what it started.
         if (!host.supported || prompt.nonce in ended) return
         if (cancelingUnnamed > 0 && prompt is KeyVerificationPrompt.EnterSecurityNumber) {
@@ -296,6 +314,7 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
         lastSend = null
         cancelingUnnamed = 0
         readyAt = null
+        early.clear()
         session?.let { finish(it, KeyVerificationOutcome.Disconnected) }
     }
 
@@ -328,7 +347,9 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
 
     private fun progressed(current: Session) {
         current.idle?.cancel()
-        if (current.step !is KeyVerificationState.Saving) current.idle = after(IDLE_TIMEOUT) { timeOut(current) }
+        val step = ++current.steps
+        if (current.step is KeyVerificationState.Saving) return
+        current.idle = after(IDLE_TIMEOUT) { if (current.steps == step) timeOut(current) }
     }
 
     /** Takes the radio's answer to a step of [current]; true when it accepted and the session is still on. */
@@ -343,11 +364,11 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
     }
 
     private fun timeOut(current: Session) {
-        if (session !== current) return
+        if (session !== current || current.step is KeyVerificationState.Saving) return
         val waiting = current.step is KeyVerificationState.WaitingForPeer
         // Accepting on the radio's own screen tells the client nothing. A flag set by an earlier session can't
         // answer for this one.
-        val node = current.peer.node?.takeIf { current.step is KeyVerificationState.Compare && !host.isVerified(it) }
+        val node = current.peer.node?.takeIf { current.step is KeyVerificationState.Compare && host.isUnverified(it) }
         if (node != null) {
             current.expired = true
             save(current)
@@ -402,6 +423,7 @@ internal class KeyVerificationMachine(private val host: KeyVerificationHost, pri
     private fun currentAt(nonce: Long): Session? = session?.takeIf { it.nonce == nonce && !it.hidden && result == null }
 
     private fun publish() {
+        if (result === dismissed) result = null
         val current = session?.takeUnless { it.hidden }
         shown.value = result ?: current?.step ?: KeyVerificationState.Idle
     }
