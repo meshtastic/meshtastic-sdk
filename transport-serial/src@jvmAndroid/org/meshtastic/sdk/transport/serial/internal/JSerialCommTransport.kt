@@ -190,6 +190,18 @@ internal class JSerialCommTransport(
             if (job != null) withTimeoutOrNull(READER_JOIN_TIMEOUT_MS) { job.join() }
         } finally {
             scope?.cancel()
+            // Keep cleanup independent of line control failures, e.g. after unplugging the radio.
+            val _ = runCatching {
+                if (port.isOpen) {
+                    releaseEspUsbLines(
+                        System.getProperty("os.name"),
+                        port.vendorID,
+                        port.productID,
+                        port::clearRTS,
+                        port::clearDTR,
+                    )
+                }
+            }
             val _ = runCatching { input?.close() }
             val _ = runCatching { output?.close() }
             val _ = runCatching { if (port.isOpen) port.closePort() }
@@ -216,5 +228,24 @@ internal class JSerialCommTransport(
             WireFraming.MAGIC_0,
             WireFraming.MAGIC_0,
         )
+    }
+}
+
+private const val ESPRESSIF_VID = 0x303A
+private const val USB_SERIAL_JTAG_PID = 0x1001
+
+// On Windows, closing with both lines asserted can reset ESP USB Serial/JTAG into download mode.
+// Release RTS first. If that fails, do not explicitly drop DTR while RTS may still be asserted.
+internal inline fun releaseEspUsbLines(
+    osName: String?,
+    vendorId: Int,
+    productId: Int,
+    clearRts: () -> Boolean,
+    clearDtr: () -> Boolean,
+) {
+    if (osName?.startsWith("Windows", ignoreCase = true) != true) return
+    if (vendorId != ESPRESSIF_VID || productId != USB_SERIAL_JTAG_PID) return
+    if (clearRts()) {
+        val _ = clearDtr()
     }
 }

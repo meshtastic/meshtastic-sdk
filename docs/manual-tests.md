@@ -79,6 +79,14 @@ Each test gives the transport, steps, expected result, how to verify it, and any
 - **Expected:** `list(context)` shows the node; `Connected` within 30 s; `configBundle` set; a text to the own node resolves `Success`; `Disconnected` after.
 - **Note:** a Seeed T1000-E reports its USB product name as `T1000-E-BOOT` while running firmware. That is the descriptor, not DFU mode.
 
+#### A3c: Disconnect on Windows leaves an Espressif USB Serial/JTAG radio running
+- **Transport:** Serial (JVM), Windows, USB VID:PID `303A:1001` (e.g. Heltec V4)
+- **Steps:**
+  1. Connect over USB and wait for the radio configuration. Record the device uptime if available.
+  2. Disconnect in the client. Leave USB plugged in and wait 15 seconds.
+  3. Reconnect without pressing reset. Repeat the cycle three times.
+- **Expected:** No boot logo or drop in uptime. The client reads the configuration after each reconnect.
+
 #### A4: Disconnect and reconnect cycle is clean
 - **Transport:** any
 - **Steps:**
