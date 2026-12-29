@@ -71,6 +71,20 @@ internal fun parseBootloaderVersion(firmwareRevision: String): KotlinVersion? {
     return if (valid) KotlinVersion(numbers[0], numbers[1], numbers[2]) else null
 }
 
+/** First stock Adafruit bootloader that takes DFU packets over 20 bytes and waits for room in its flash queue. */
+private val BOOTLOADER_FULL_SPEED_STREAM = KotlinVersion(0, 10, 0)
+
+/**
+ * True for a stock Adafruit bootloader before 0.10.0. Its Packet characteristic holds 20 bytes whatever MTU it
+ * negotiates, so it drops longer writes without an error, and it acknowledges packets before they are in flash with
+ * room for only 8. OTAFIX builds carry the same 0.9.2 version but take full-size packets, so they are named apart. An
+ * unreadable version is false.
+ */
+internal fun needsSlowStream(firmwareRevision: String): Boolean {
+    val version = parseBootloaderVersion(firmwareRevision) ?: return false
+    return version < BOOTLOADER_FULL_SPEED_STREAM && !firmwareRevision.contains("OTAFIX", ignoreCase = true)
+}
+
 // ---------------------------------------------------------------------------
 // Protocol opcodes (Nordic SDK 11/12 / Adafruit BLEDfu)
 // ---------------------------------------------------------------------------
@@ -239,6 +253,9 @@ internal const val PRN_INTERVAL_PACKETS = 10
  * recovery heuristic; it does not by itself prevent a bootloader-side stall.
  */
 internal const val RECOVERY_PRN_INTERVAL_PACKETS = 5
+
+/** PRN interval for a [needsSlowStream] bootloader: two unsaved windows fit the 8 packets it can hold. */
+internal const val SLOW_STREAM_PRN_INTERVAL_PACKETS = 4
 
 /**
  * Legacy upload profile. Selects the PRN interval used in BOTH the `PACKET_RECEIPT_NOTIF_REQ` request and the
