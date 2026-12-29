@@ -69,7 +69,7 @@ internal class DfuControlPointSession(
     suspend fun connect(
         onNotification: (ByteArray) -> Unit,
         notFoundHint: String = "",
-        ready: suspend CoroutineScope.(LinkService) -> Unit = {},
+        verify: suspend CoroutineScope.(LinkService) -> Unit = {},
     ): LinkPeripheral = connection.connectToDfuControlPoint(
         log = log,
         address = address,
@@ -86,7 +86,7 @@ internal class DfuControlPointSession(
         onNotification = onNotification,
         notFoundHint = notFoundHint,
         timings = timings.dfu,
-        ready = ready,
+        verify = verify,
     )
 
     suspend fun writeControlPoint(payload: ByteArray) {
@@ -129,16 +129,16 @@ internal class DfuProtocolIds(
 
 /**
  * Finds the bootloader of the radio at [address] and connects to it, subscribing to [controlPoint] in [serviceUuid] and
- * forwarding each notification to [onNotification]. [ready] runs in the same profile once the subscription has settled,
- * and is where a protocol checks that the device really is its bootloader.
+ * forwarding each notification to [onNotification]. [verify] runs in the same profile before the subscription, and is
+ * where a protocol checks that the device really is its bootloader.
  *
  * The peripheral detection resolved ([locator]) is tried first; otherwise, or once it fails, each candidate [scan]
- * returns is tried in rank order. A candidate that [ready] rejects as [LegacyDfuException.UnsupportedBootloader] is the
+ * returns is tried in rank order. A candidate that [verify] rejects as [LegacyDfuException.UnsupportedBootloader] is the
  * radio's application, and is recorded on [locator] and skipped. Throws [DfuException.ConnectionFailed] when no
  * candidate is found, or the last candidate's failure when none connects.
  *
- * A candidate at the radio's own address has its platform service cache cleared and is connected a second time, where
- * the platform can clear it: the cache can hold the application's table, whose handles are not the bootloader's.
+ * The first link is the one used. When its setup fails at the radio's own address, the platform's service cache is
+ * cleared for the next connect, since it can hold the application's table.
  *
  * @param notFoundHint Appended to the not-found error, for protocol-specific advice.
  */
@@ -156,7 +156,7 @@ private suspend fun LinkConnection.connectToDfuControlPoint(
     onNotification: (ByteArray) -> Unit,
     notFoundHint: String = "",
     timings: DfuTransportTimings = DfuTransportTimings(),
-    ready: suspend CoroutineScope.(LinkService) -> Unit = {},
+    verify: suspend CoroutineScope.(LinkService) -> Unit = {},
 ): LinkPeripheral {
     val shown = updateModeAddresses(address).map { it.redacted() }
     connectionState.onEach { log.d(TAG) { "$tag: Connection state → $it" } }.launchIn(logScope)
@@ -179,7 +179,7 @@ private suspend fun LinkConnection.connectToDfuControlPoint(
         if (locator?.isRejected(device) != true) onCandidate(normalizeAddress(device.address), true)
         log.i(TAG) { "$tag: Connecting to DFU mode device at ${device.address.redacted()}..." }
         try {
-            connectAndVerify(device, address, log, tag, serviceUuid, controlPoint, onNotification, timings, ready)
+            connectAndVerify(device, address, log, tag, serviceUuid, controlPoint, onNotification, timings, verify)
             locator?.resolved(device, serviceUuid)
             return device
         } catch (e: CancellationException) {
@@ -212,42 +212,41 @@ private suspend fun LinkConnection.connectAndVerify(
     controlPoint: Uuid,
     onNotification: (ByteArray) -> Unit,
     timings: DfuTransportTimings,
-    ready: suspend CoroutineScope.(LinkService) -> Unit,
+    verify: suspend CoroutineScope.(LinkService) -> Unit,
 ) {
-    suspend fun connectOrThrow() {
-        if (connectAndAwait(device, timings.connectTimeout) is LinkState.Disconnected) {
-            throw DfuException.ConnectionFailed("Failed to connect to DFU device ${device.address.redacted()}")
+    if (connectAndAwait(device, timings.connectTimeout) is LinkState.Disconnected) {
+        throw DfuException.ConnectionFailed("Failed to connect to DFU device ${device.address.redacted()}")
+    }
+    var ready = false
+    try {
+        translateGattSetupTimeout(device) {
+            profile(serviceUuid) { service ->
+                verify(service)
+                // launchIn(this) runs on the connection scope, so the subscription outlives this block.
+                val subscribed = CompletableDeferred<Unit>()
+                service
+                    .observe(controlPoint) {
+                        log.d(TAG) { "$tag: Control Point subscribed" }
+                        subscribed.complete(Unit)
+                    }
+                    .onEach(onNotification)
+                    .catch { e ->
+                        if (!subscribed.isCompleted) subscribed.completeExceptionally(e)
+                        log.e(TAG, e) { "$tag: Control Point notification error" }
+                    }
+                    .launchIn(this)
+                subscribed.await()
+                delay(timings.subscriptionSettle)
+                log.i(TAG) { "$tag: Connected and ready (${device.address.redacted()})" }
+            }
         }
-    }
-    connectOrThrow()
-    // A bootloader at the radio's own address can sit behind the application's cached service table, which the
-    // connect above may have read. Clearing the cache only takes effect on the next discovery, so connect again.
-    if (normalizeAddress(device.address) == normalizeAddress(target) && invalidateServiceCache()) {
-        log.i(TAG) { "$tag: Cleared the service cache at the radio's own address; reconnecting to rediscover" }
-        disconnect()
-        delay(timings.cacheRefreshReconnectDelay)
-        connectOrThrow()
-    }
-
-    translateGattSetupTimeout(device) {
-        profile(serviceUuid) { service ->
-            // launchIn(this) runs on the connection scope, so the subscription outlives this block.
-            val subscribed = CompletableDeferred<Unit>()
-            service
-                .observe(controlPoint) {
-                    log.d(TAG) { "$tag: Control Point subscribed" }
-                    subscribed.complete(Unit)
-                }
-                .onEach(onNotification)
-                .catch { e ->
-                    if (!subscribed.isCompleted) subscribed.completeExceptionally(e)
-                    log.e(TAG, e) { "$tag: Control Point notification error" }
-                }
-                .launchIn(this)
-            subscribed.await()
-            delay(timings.subscriptionSettle)
-            ready(service)
-            log.i(TAG) { "$tag: Connected and ready (${device.address.redacted()})" }
+        ready = true
+    } finally {
+        // The caller's next attempt scans, so it reconnects only once the bootloader advertises again. A reconnect
+        // before that can land on the link Android still holds, where a second MTU exchange fails.
+        val ownAddress = normalizeAddress(device.address) == normalizeAddress(target)
+        if (!ready && ownAddress && invalidateServiceCache()) {
+            log.i(TAG) { "$tag: Setup failed at the radio's address; cleared the service cache for the next connect" }
         }
     }
 }
