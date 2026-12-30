@@ -922,8 +922,7 @@ internal class SecureDfuHandler(
             }
             transport.transferInitPacket(pkg.initPacket).getOrThrow()
 
-            val lowSpeed = transport.isLowSpeedTransfer
-            onEvent(UpdateEvent.Streaming(session.image, lowSpeed))
+            onEvent(UpdateEvent.Streaming(session.image, transport.isLowSpeedTransfer))
 
             val firmwareSize = pkg.firmware.size
             run.writeStarted = true
@@ -933,7 +932,7 @@ internal class SecureDfuHandler(
                     onPhase = { phase ->
                         // PREPARING is reported just before START is sent, after the DIS read spent more of the budget.
                         if (phase == DfuUploadPhase.PREPARING) preStart.check() else preStart.markStarted()
-                        onEvent(dfuUploadPhaseEvent(phase, session.image, lowSpeed))
+                        onEvent(dfuUploadPhaseEvent(phase, session.image, transport.isLowSpeedTransfer))
                     },
                 ) { progress ->
                     // Secure DFU reports no phases; its first progress callback comes after the bootloader accepted

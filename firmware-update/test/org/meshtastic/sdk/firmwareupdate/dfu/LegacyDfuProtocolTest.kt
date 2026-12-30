@@ -130,6 +130,25 @@ internal class LegacyDfuProtocolTest {
         assertNull(parseBootloaderVersion("2.6.999 s140 6.1.1"))
     }
 
+    @Test
+    fun `only stock bootloaders before 0_10_0 need the slow stream`() {
+        val expected =
+            mapOf(
+                "0.4.3 s140 6.1.1" to true,
+                "0.6.1-2-g1224915 s140 6.1.1" to true,
+                "0.9.1-5-g488711a s140 7.3.0" to true,
+                "0.9.2-dirty s140 7.3.0" to true,
+                "0.9.2-OTAFIX2.5 s140 6.1.1" to false,
+                "0.9.2-OTAFIX2.2-BP1.3 s140 7.3.0" to false,
+                "0.10.0-18-gb93789f s140 7.3.0" to false,
+                "v0.11.0-OTAFIX2.4.19 s140 6.1.1" to false,
+                "2.6.3 s140 6.1.1" to false,
+                "a1b2c3d s140 6.1.1" to false,
+            )
+
+        assertEquals(expected, expected.mapValues { (revision, _) -> needsSlowStream(revision) })
+    }
+
     private fun dropOnBootloader(firmwareRevision: String) = LegacyDfuException.MidStreamDisconnect(
         20,
         200,

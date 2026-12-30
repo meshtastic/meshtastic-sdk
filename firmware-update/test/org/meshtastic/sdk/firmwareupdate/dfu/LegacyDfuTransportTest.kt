@@ -293,6 +293,24 @@ internal class LegacyDfuTransportTest {
     }
 
     @Test
+    fun `transferFirmware keeps to what a stock bootloader before 0_10_0 can store`() = runTest {
+        for (profile in LegacyDfuStreamProfile.entries) {
+            val env =
+                createConnectedTransport(mtu = 244, profile = profile, firmwareRevision = "0.6.1-2-g1224915 s140 6.1.1")
+            env.responder.scheme = LegacyResponderScheme.HappyPath
+
+            env.transport.transferInitPacket(ByteArray(14) { it.toByte() }).getOrThrow()
+            env.transport.transferFirmware(ByteArray(600) { it.toByte() }) {}.getOrThrow()
+
+            // MAX_DFU_PKT_LEN is 20 there, and its receive pool holds 8 packets (HCI_RX_BUF_QUEUE_SIZE).
+            assertEquals(20, env.packetWrites().maxOf { it.data.size })
+            val prnRequest =
+                env.controlPointWrites().single { it.data[0] == LegacyDfuOpcode.PACKET_RECEIPT_NOTIF_REQ }
+            assertContentEquals(byteArrayOf(0x08, 4, 0), prnRequest.data, "$profile")
+        }
+    }
+
+    @Test
     fun `transferFirmware floors the packet size to a 4-byte boundary`() = runTest {
         val env = createConnectedTransport(mtu = 242) // not a multiple of 4
         env.responder.scheme = LegacyResponderScheme.HappyPath
