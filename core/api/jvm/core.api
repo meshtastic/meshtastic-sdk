@@ -1285,6 +1285,23 @@ public final class org/meshtastic/sdk/LoRaRegionInfo$Companion {
 	public final fun getAll ()Ljava/util/List;
 }
 
+public final class org/meshtastic/sdk/LoRaSignalStrength : java/lang/Enum {
+	public static final field BAD Lorg/meshtastic/sdk/LoRaSignalStrength;
+	public static final field FAIR Lorg/meshtastic/sdk/LoRaSignalStrength;
+	public static final field GOOD Lorg/meshtastic/sdk/LoRaSignalStrength;
+	public static final field NONE Lorg/meshtastic/sdk/LoRaSignalStrength;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lorg/meshtastic/sdk/LoRaSignalStrength;
+	public static fun values ()[Lorg/meshtastic/sdk/LoRaSignalStrength;
+}
+
+public final class org/meshtastic/sdk/LoRaSignalStrengthKt {
+	public static final fun getSnrLimit (Lorg/meshtastic/proto/Config$LoRaConfig;)F
+	public static final fun loRaSignalStrength (FFLjava/lang/Integer;Ljava/lang/Integer;)Lorg/meshtastic/sdk/LoRaSignalStrength;
+	public static synthetic fun loRaSignalStrength$default (FFLjava/lang/Integer;Ljava/lang/Integer;ILjava/lang/Object;)Lorg/meshtastic/sdk/LoRaSignalStrength;
+	public static final fun snrLimitForSpreadFactor (I)F
+}
+
 public final class org/meshtastic/sdk/LogLevel : java/lang/Enum {
 	public static final field DEBUG Lorg/meshtastic/sdk/LogLevel;
 	public static final field ERROR Lorg/meshtastic/sdk/LogLevel;

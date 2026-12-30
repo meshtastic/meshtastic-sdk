@@ -112,6 +112,19 @@ final enum class org.meshtastic.sdk/LinkKind : kotlin/Enum<org.meshtastic.sdk/Li
     final fun values(): kotlin/Array<org.meshtastic.sdk/LinkKind> // org.meshtastic.sdk/LinkKind.values|values#static(){}[0]
 }
 
+final enum class org.meshtastic.sdk/LoRaSignalStrength : kotlin/Enum<org.meshtastic.sdk/LoRaSignalStrength> { // org.meshtastic.sdk/LoRaSignalStrength|null[0]
+    enum entry BAD // org.meshtastic.sdk/LoRaSignalStrength.BAD|null[0]
+    enum entry FAIR // org.meshtastic.sdk/LoRaSignalStrength.FAIR|null[0]
+    enum entry GOOD // org.meshtastic.sdk/LoRaSignalStrength.GOOD|null[0]
+    enum entry NONE // org.meshtastic.sdk/LoRaSignalStrength.NONE|null[0]
+
+    final val entries // org.meshtastic.sdk/LoRaSignalStrength.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<org.meshtastic.sdk/LoRaSignalStrength> // org.meshtastic.sdk/LoRaSignalStrength.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): org.meshtastic.sdk/LoRaSignalStrength // org.meshtastic.sdk/LoRaSignalStrength.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<org.meshtastic.sdk/LoRaSignalStrength> // org.meshtastic.sdk/LoRaSignalStrength.values|values#static(){}[0]
+}
+
 final enum class org.meshtastic.sdk/LogLevel : kotlin/Enum<org.meshtastic.sdk/LogLevel> { // org.meshtastic.sdk/LogLevel|null[0]
     enum entry DEBUG // org.meshtastic.sdk/LogLevel.DEBUG|null[0]
     enum entry ERROR // org.meshtastic.sdk/LogLevel.ERROR|null[0]
@@ -3398,6 +3411,8 @@ final val org.meshtastic.sdk/signature // org.meshtastic.sdk/signature|@org.mesh
     final fun (org.meshtastic.proto/MeshPacket).<get-signature>(): org.meshtastic.sdk/PacketSignature // org.meshtastic.sdk/signature.<get-signature>|<get-signature>@org.meshtastic.proto.MeshPacket(){}[0]
 final val org.meshtastic.sdk/signsPackets // org.meshtastic.sdk/signsPackets|@org.meshtastic.proto.NodeInfo{}signsPackets[0]
     final fun (org.meshtastic.proto/NodeInfo).<get-signsPackets>(): kotlin/Boolean // org.meshtastic.sdk/signsPackets.<get-signsPackets>|<get-signsPackets>@org.meshtastic.proto.NodeInfo(){}[0]
+final val org.meshtastic.sdk/snrLimit // org.meshtastic.sdk/snrLimit|@org.meshtastic.proto.Config.LoRaConfig{}snrLimit[0]
+    final fun (org.meshtastic.proto/Config.LoRaConfig).<get-snrLimit>(): kotlin/Float // org.meshtastic.sdk/snrLimit.<get-snrLimit>|<get-snrLimit>@org.meshtastic.proto.Config.LoRaConfig(){}[0]
 final val org.meshtastic.sdk/statusMessage // org.meshtastic.sdk/statusMessage|@org.meshtastic.sdk.ConnectionState{}statusMessage[0]
     final fun (org.meshtastic.sdk/ConnectionState).<get-statusMessage>(): kotlin/String // org.meshtastic.sdk/statusMessage.<get-statusMessage>|<get-statusMessage>@org.meshtastic.sdk.ConnectionState(){}[0]
 final val org.meshtastic.sdk/textMessages // org.meshtastic.sdk/textMessages|@org.meshtastic.sdk.RadioClient{}textMessages[0]
@@ -3491,7 +3506,9 @@ final fun <#A: kotlin/Any?> (org.meshtastic.sdk/AdminResult<#A>).org.meshtastic.
 final fun <#A: kotlin/Any?> (org.meshtastic.sdk/AdminResult<#A>).org.meshtastic.sdk/getOrThrow(): #A // org.meshtastic.sdk/getOrThrow|getOrThrow@org.meshtastic.sdk.AdminResult<0:0>(){0§<kotlin.Any?>}[0]
 final fun org.meshtastic.sdk/RadioClient(kotlin/Function1<org.meshtastic.sdk/RadioClient.Builder, kotlin/Unit>): org.meshtastic.sdk/RadioClient // org.meshtastic.sdk/RadioClient|RadioClient(kotlin.Function1<org.meshtastic.sdk.RadioClient.Builder,kotlin.Unit>){}[0]
 final fun org.meshtastic.sdk/channelNameHashDjb2(kotlin/String): kotlin/UInt // org.meshtastic.sdk/channelNameHashDjb2|channelNameHashDjb2(kotlin.String){}[0]
+final fun org.meshtastic.sdk/loRaSignalStrength(kotlin/Float, kotlin/Float, kotlin/Int? = ..., kotlin/Int? = ...): org.meshtastic.sdk/LoRaSignalStrength // org.meshtastic.sdk/loRaSignalStrength|loRaSignalStrength(kotlin.Float;kotlin.Float;kotlin.Int?;kotlin.Int?){}[0]
 final fun org.meshtastic.sdk/newWaypointId(kotlin.random/Random = ...): kotlin/Int // org.meshtastic.sdk/newWaypointId|newWaypointId(kotlin.random.Random){}[0]
+final fun org.meshtastic.sdk/snrLimitForSpreadFactor(kotlin/Int): kotlin/Float // org.meshtastic.sdk/snrLimitForSpreadFactor|snrLimitForSpreadFactor(kotlin.Int){}[0]
 final inline fun (org.meshtastic.sdk/LogSink).org.meshtastic.sdk/debug(kotlin/String, kotlin/Throwable? = ..., kotlin/Function0<kotlin/String>) // org.meshtastic.sdk/debug|debug@org.meshtastic.sdk.LogSink(kotlin.String;kotlin.Throwable?;kotlin.Function0<kotlin.String>){}[0]
 final inline fun (org.meshtastic.sdk/LogSink).org.meshtastic.sdk/error(kotlin/String, kotlin/Throwable? = ..., kotlin/Function0<kotlin/String>) // org.meshtastic.sdk/error|error@org.meshtastic.sdk.LogSink(kotlin.String;kotlin.Throwable?;kotlin.Function0<kotlin.String>){}[0]
 final inline fun (org.meshtastic.sdk/LogSink).org.meshtastic.sdk/info(kotlin/String, kotlin/Throwable? = ..., kotlin/Function0<kotlin/String>) // org.meshtastic.sdk/info|info@org.meshtastic.sdk.LogSink(kotlin.String;kotlin.Throwable?;kotlin.Function0<kotlin.String>){}[0]

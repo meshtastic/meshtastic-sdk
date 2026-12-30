@@ -45,6 +45,11 @@ public fun MeshPacket.toRadioMetrics(): RadioMetrics? {
  *
  * Returns `null` if the packet has no SNR data.
  */
+@Deprecated(
+    "Rates every modem preset by the same SNR thresholds. Use loRaSignalStrength with the config's snrLimit, " +
+        "after checking for a reading: there is none when toRadioMetrics() is null.",
+    level = DeprecationLevel.WARNING,
+)
 public fun MeshPacket.signalQuality(): Int? {
     val metrics = toRadioMetrics() ?: return null
     val snr = metrics.snrDb

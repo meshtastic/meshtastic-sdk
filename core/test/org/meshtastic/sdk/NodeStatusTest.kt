@@ -122,6 +122,7 @@ class NodeStatusTest {
     // --- SignalQuality ---
 
     @Test
+    @Suppress("DEPRECATION")
     fun signalQuality_good() {
         val node = NodeInfo.Builder().also { wb ->
             wb.num = 1
@@ -132,6 +133,7 @@ class NodeStatusTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun signalQuality_fair() {
         val node = NodeInfo.Builder().also { wb ->
             wb.num = 1
@@ -142,6 +144,7 @@ class NodeStatusTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun signalQuality_poor() {
         val node = NodeInfo.Builder().also { wb ->
             wb.num = 1
@@ -152,6 +155,7 @@ class NodeStatusTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun signalQuality_none_noData() {
         val node = NodeInfo.Builder().also { wb ->
             wb.num = 1
@@ -162,6 +166,7 @@ class NodeStatusTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun signalQuality_zeroSnrWithHops_isFair() {
         // If we have hops_away data, snr=0 is a valid reading (fair threshold boundary)
         val node = NodeInfo.Builder().also { wb ->

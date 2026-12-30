@@ -96,12 +96,14 @@ class MeshNodeTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun signalQualityGood() {
         val node = nodeInfo(snr = 10f).toMeshNode(now)
         assertEquals(SignalQuality.GOOD, node.signalQuality)
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun signalQualityPoor() {
         val node = nodeInfo(snr = -3f).toMeshNode(now)
         assertEquals(SignalQuality.POOR, node.signalQuality)
