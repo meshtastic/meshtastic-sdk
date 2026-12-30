@@ -8,6 +8,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.11.2] - 2026-12-30
+
+### Fixed
+
+- An nRF52 firmware update on Android no longer drops its first connection to a bootloader at the
+  radio's own address. On Android 17 the reconnect could fail every time, which ended the update
+  before anything was written.
+- An nRF52 firmware update now sends stock Adafruit bootloaders before 0.10.0 packets they can store:
+  20 bytes each, with a receipt every 4. Larger packets were dropped by 0.4 to 0.6, and 0.9 ran out
+  of room, which ended the update with the radio left in its bootloader.
+- On Windows, the JVM serial transport releases RTS before DTR on Espressif USB Serial/JTAG
+  ports (303A:1001) to avoid resetting the radio into download mode on disconnect.
+
 ## [0.11.1] - 2026-12-28
 
 ### Added
