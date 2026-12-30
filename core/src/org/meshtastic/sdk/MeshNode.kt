@@ -31,6 +31,11 @@ public data class MeshNode(
     val raw: NodeInfo,
     val isOnline: Boolean,
     val connectionQuality: ConnectionQuality,
+    @Deprecated(
+        "Rates every modem preset by the same SNR thresholds. Use loRaSignalStrength with the config's snrLimit, " +
+            "after checking for a reading: there is none when snr is 0 and hops_away is null.",
+        level = DeprecationLevel.WARNING,
+    )
     val signalQuality: SignalQuality,
 ) {
     // ── Identity ──────────────────────────────────────────────────────────
@@ -132,7 +137,7 @@ public fun NodeInfo.toMeshNode(nowEpochSeconds: Int): MeshNode = MeshNode(
     raw = this,
     isOnline = isOnline(nowEpochSeconds),
     connectionQuality = connectionQuality,
-    signalQuality = signalQuality,
+    signalQuality = @Suppress("DEPRECATION") signalQuality,
 )
 
 /**

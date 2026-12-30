@@ -33,9 +33,9 @@ public enum class ConnectionQuality {
 }
 
 /**
- * Signal quality tier derived from SNR thresholds.
+ * Signal quality tier derived from SNR thresholds that are the same for every modem preset. [LoRaSignalStrength]
+ * is measured from the limit of the spreading factor in use instead.
  *
- * Thresholds are based on typical LoRa performance characteristics:
  * - Good: SNR ≥ 5 dB (strong signal, reliable decode)
  * - Fair: SNR ≥ 0 dB (acceptable, may have occasional errors)
  * - Poor: SNR < 0 dB (weak signal, expect packet loss)
@@ -97,6 +97,11 @@ public val NodeInfo.connectionQuality: ConnectionQuality
  *
  * @since 0.1.0
  */
+@Deprecated(
+    "Rates every modem preset by the same SNR thresholds. Use loRaSignalStrength with the config's snrLimit, " +
+        "after checking for a reading: there is none when snr is 0 and hops_away is null.",
+    level = DeprecationLevel.WARNING,
+)
 public val NodeInfo.signalQuality: SignalQuality
     get() = when {
         // snr == 0f with no hops_away data likely means "no reading" (proto default)

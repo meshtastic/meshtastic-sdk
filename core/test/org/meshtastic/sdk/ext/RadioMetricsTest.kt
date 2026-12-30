@@ -61,7 +61,9 @@ class RadioMetricsTest {
         assertEquals(3f, m.snrDb)
     }
 
-    @Test fun signalQualityBuckets() {
+    @Suppress("DEPRECATION")
+    @Test
+    fun signalQualityBuckets() {
         assertEquals(
             5,
             MeshPacket.Builder().also { wb ->

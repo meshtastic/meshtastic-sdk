@@ -839,6 +839,11 @@ public data class LoRaRegionInfo(
 public data class ModemParams(val bandwidthKHz: Float, val spreadFactor: Int, val codingRate: Int)
 public fun ModemPreset.modemParams(wideLora: Boolean = false): ModemParams
 
+public val Config.LoRaConfig.snrLimit: Float
+public fun snrLimitForSpreadFactor(spreadFactor: Int): Float
+public enum class LoRaSignalStrength { NONE, BAD, FAIR, GOOD }
+public fun loRaSignalStrength(snrDb: Float, snrLimitDb: Float, rssiDbm: Int? = null, noiseFloorDbm: Int? = null): LoRaSignalStrength
+
 public object LoRaFrequency {
     fun bandwidthKHzForCode(code: Int): Float
     fun slotWidthMHz(region: LoRaRegionInfo, bandwidthKHz: Float): Float
