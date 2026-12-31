@@ -42,7 +42,7 @@ kermit                      = "2.2.1"
 
 # --- Testing ---
 turbine                     = "1.2.1"
-kotest                      = "6.2.7"
+kotest                      = "6.3.0"
 
 [libraries]
 coroutinesCore              = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core",        version.ref = "coroutines" }
