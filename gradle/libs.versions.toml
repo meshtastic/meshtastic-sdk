@@ -7,7 +7,7 @@ kotlin                      = "2.5.0"
 # --- Coroutines / IO / time ---
 coroutines                  = "1.8.1"            # compile floor so 1.8.x runtimes (ATAK plugins) load :core, :storage-sqldelight, :transport-serial; Ktor and Kable lift tcp/websocket/ble to 1.11; Renovate holds it
 coroutinesTest              = "1.11.0"           # test-only, so not under the floor; 1.8's wasm runTest needs an interop opt-in on Kotlin 2.4
-kotlinxDatetime             = "0.8.0-0.6.x-compat"
+kotlinxDatetime             = "0.9.1-0.6.x-compat"
 atomicfu                    = "0.33.0"
 okio                        = "3.19.0"
 kotlinxSerialization        = "1.13.0"           # firmware-update's DFU manifest parser; matches Meshtastic-Android
