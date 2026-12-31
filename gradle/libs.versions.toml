@@ -34,7 +34,7 @@ mcpKotlinSdk                = "0.16.0"           # samples/cli `mcp` subcommand 
 slf4j                       = "2.0.20"           # samples/cli provider for ktor's slf4j-api; matches what ktor resolves
 
 # --- Compose (samples/parity-app) ---
-androidxActivityCompose     = "1.13.0"
+androidxActivityCompose     = "1.13.1"
 androidxLifecycleCompose    = "2.11.0"
 
 # --- Logging ---
