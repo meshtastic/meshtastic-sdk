@@ -64,6 +64,53 @@ class RemoteAdminDeliveryTest {
         client.disconnect()
     }
 
+    // A licensed node refuses a PKI send (`Router::perhapsEncode`, PKI_FAILED) even with both keys stored.
+    @Test
+    fun adminSendsFromALicensedNodeLeaveInTheClearOnThePrimaryChannel() = runTest {
+        val (transport, client) = connectedClient(adminChannel = ADMIN_CHANNEL)
+        transport.injectKey(LOCAL, licensed = true)
+        transport.injectKey(REMOTE)
+        runCurrent()
+        val sent = sendOneOfEachKind(transport, client, NodeId(REMOTE))
+
+        assertEquals(SENDS.associateWith { false }, sent.mapValues { it.value.pki_encrypted })
+        assertEquals(SENDS.associateWith { 0 }, sent.mapValues { it.value.channel })
+        assertEquals(SENDS.associateWith { DEVICE_HOP_LIMIT }, sent.mapValues { it.value.hop_limit })
+        client.disconnect()
+    }
+
+    @Test
+    fun aLicensedTargetDoesNotTurnOffEncryptionForAnUnlicensedNode() = runTest {
+        val (transport, client) = connectedClient()
+        transport.injectKey(LOCAL)
+        transport.injectKey(REMOTE, licensed = true)
+        runCurrent()
+        val sent = sendOneOfEachKind(transport, client, NodeId(REMOTE))
+
+        assertEquals(SENDS.associateWith { true }, sent.mapValues { it.value.pki_encrypted })
+        client.disconnect()
+    }
+
+    // An unsigned reply on an unencrypted link could come from anyone, so it must not settle the read.
+    @Test
+    fun aLicensedNodeTakesOnlyAdminRepliesTheDeviceVerified() = runTest {
+        val (transport, client) = connectedClient()
+        transport.injectKey(LOCAL, licensed = true)
+        transport.injectKey(REMOTE)
+        runCurrent()
+        val read = async { client.admin.forNode(NodeId(REMOTE)).getOwner() }
+        runCurrent()
+        val request = transport.outboundPackets().last { it.to == REMOTE }
+
+        transport.injectPlaintextReply(request.id, forged, signed = false)
+        runCurrent()
+        assertFalse(read.isCompleted, "an unsigned reply is not proof of the sender")
+
+        transport.injectPlaintextReply(request.id, owner, signed = true)
+        assertEquals(AdminResult.Success(owner), read.await())
+        client.disconnect()
+    }
+
     @Test
     fun adminSendsToTheConnectedNodeCarryNoHopLimit() = runTest {
         val (transport, client) = connectedClient()
@@ -250,13 +297,16 @@ class RemoteAdminDeliveryTest {
         ).toMap()
     }
 
-    private suspend fun TestScope.connectedClient(): Pair<FakeRadioTransport, RadioClient> {
+    private suspend fun TestScope.connectedClient(adminChannel: Int? = null): Pair<FakeRadioTransport, RadioClient> {
         val lora = Config.Builder().also { wb ->
             wb.lora = Config.LoRaConfig.Builder().also { it.hop_limit = DEVICE_HOP_LIMIT }.build()
         }.build()
         val transport = FakeRadioTransport(
             identity = TransportIdentity("fake:remote-admin-delivery"),
-            frames = listOf(FromRadio.Builder().also { it.config = lora }.build().toFrame()),
+            frames = listOfNotNull(
+                FromRadio.Builder().also { it.config = lora }.build(),
+                adminChannel?.let { index -> FromRadio.Builder().also { it.channel = adminChannelAt(index) }.build() },
+            ).map { it.toFrame() },
             autoHandshake = true,
             autoQueueStatus = true,
             nodeNum = LOCAL,
@@ -284,8 +334,32 @@ class RemoteAdminDeliveryTest {
         more(wb)
     }.build()
 
-    private suspend fun FakeRadioTransport.injectKey(num: Int) {
-        val user = User.Builder().also { it.public_key = ByteArray(32) { num.toByte() }.toByteString() }.build()
+    private fun adminChannelAt(index: Int) = Channel.Builder().also { wb ->
+        wb.index = index
+        wb.role = Channel.Role.SECONDARY
+        wb.settings = ChannelSettings.Builder().also { it.name = "admin" }.build()
+    }.build()
+
+    private fun FakeRadioTransport.injectPlaintextReply(requestId: Int, user: User, signed: Boolean) {
+        val reply = AdminMessage.Builder().also { it.get_owner_response = user }.build()
+        val packet = MeshPacket.Builder().also { wb ->
+            wb.from = REMOTE
+            wb.to = LOCAL
+            wb.xeddsa_signed = signed
+            wb.decoded = Data.Builder().also { d ->
+                d.portnum = PortNum.ADMIN_APP
+                d.payload = AdminMessage.ADAPTER.encode(reply).toByteString()
+                d.request_id = requestId
+            }.build()
+        }.build()
+        injectFrame(FromRadio.Builder().also { it.packet = packet }.build().toFrame())
+    }
+
+    private suspend fun FakeRadioTransport.injectKey(num: Int, licensed: Boolean = false) {
+        val user = User.Builder().also {
+            it.public_key = ByteArray(32) { num.toByte() }.toByteString()
+            it.is_licensed = licensed
+        }.build()
         val info = NodeInfo.Builder().also { wb ->
             wb.num = num
             wb.user = user
@@ -300,11 +374,13 @@ class RemoteAdminDeliveryTest {
     }
 
     private val owner = User.Builder().also { it.long_name = "Remote" }.build()
+    private val forged = User.Builder().also { it.long_name = "Forged" }.build()
     private val ownerReply = AdminMessage.Builder().also { it.get_owner_response = owner }.build()
 
     private companion object {
         const val LOCAL = 1
         const val REMOTE = 0x0BAD_CAFE
+        const val ADMIN_CHANNEL = 2
 
         // Not 3, the firmware default, so the configured value is told apart from the fallback.
         const val DEVICE_HOP_LIMIT = 5

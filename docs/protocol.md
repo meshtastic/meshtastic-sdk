@@ -951,7 +951,7 @@ When `Config.SecurityConfig.is_managed` is `true`, firmware ignores admin reques
 
 ### Admin routing
 
-Admin requests to the local node go over the local link. A remote admin request goes PKI-encrypted on channel 0 when both the target's and the local node's public keys are known. Otherwise the SDK sends it on the channel named `admin` (matched case-insensitively), the legacy admin-channel mode, or on channel 0 when there is none.
+Admin requests to the local node go over the local link. A remote admin request goes PKI-encrypted on channel 0 when both the target's and the local node's public keys are known. Otherwise the SDK sends it on the channel named `admin` (matched case-insensitively), the legacy admin-channel mode, or on channel 0 when there is none. A licensed local node refuses PKI (`Router.cpp`, `perhapsEncode`) and has its `admin` channel disabled (`Channels::ensureLicensedOperation`), so its remote admin goes unencrypted on channel 0. Firmware built with XEdDSA signs it when the signature fits, unless the signature policy is `COMPATIBLE`, and the SDK accepts a remote reply only when the device set `xeddsa_signed`.
 
 Every `ADMIN_APP` packet to a node other than the connected one carries the SDK's default hop limit
 when its `hop_limit` is 0, whether `AdminApi` or `send` built it (§11, Hop counting). Admin packets

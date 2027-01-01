@@ -1277,7 +1277,8 @@ internal class MeshEngine(
      *  2. **PKC routing** — firmware 2.5+ requires remote admin to be PKI-encrypted when both
      *     nodes have published keys: `pki_encrypted = true`, `public_key = <target key>`,
      *     channel 0. Without mutual keys, fall back to a channel named "admin" (legacy
-     *     secondary-channel admin).
+     *     secondary-channel admin). A licensed connected node refuses PKI whatever keys are stored,
+     *     so its remote admin leaves in the clear on the primary channel, where the device signs it.
      *  3. **Priority** — remote admin defaults to RELIABLE (matches the reference client).
      *  4. **Hop limit** — a zero one becomes [defaultHopLimit]; firmware fills it only on a
      *     `want_ack` packet, and no node relays a zero.
@@ -1335,10 +1336,17 @@ internal class MeshEngine(
             }.build()
         }
 
-        // 2. PKC when both sides have published keys; legacy "admin" channel otherwise.
+        // 2. PKC when both sides have published keys; legacy "admin" channel otherwise. Never PKC when licensed.
         val targetKey = meshState.nodes[NodeId(packet.to)]?.user?.public_key
         val ownKey = meshState.nodes[NodeId(myNodeNum)]?.user?.public_key
-        return if (targetKey != null && targetKey.size > 0 && ownKey != null && ownKey.size > 0) {
+        return if (isOwnNodeLicensed()) {
+            packet.newBuilder().also { wb ->
+                wb.decoded = outDecoded
+                wb.channel = 0
+                wb.priority = priority
+                wb.hop_limit = hopLimit
+            }.build()
+        } else if (targetKey != null && targetKey.size > 0 && ownKey != null && ownKey.size > 0) {
             packet.newBuilder().also { wb ->
                 wb.decoded = outDecoded
                 wb.channel = 0
@@ -2433,15 +2441,19 @@ internal class MeshEngine(
 
     /**
      * `from` and `request_id` travel in the clear, so an admin reply from another node is only as trustworthy as its
-     * encryption: PKI, or the legacy admin channel's PSK, the two paths firmware accepts remote admin on.
+     * encryption: PKI, or the legacy admin channel's PSK. A licensed node uses neither, so there the proof is the
+     * signature the device verified.
      */
     private fun isAuthenticatedAdminReply(packet: MeshPacket): Boolean {
         if (packet.from == 0 || packet.from == myNodeNum || packet.from == renumberedTo || packet.pki_encrypted) {
             return true
         }
+        if (isOwnNodeLicensed()) return packet.xeddsa_signed
         val adminIndex = adminChannelIndex()
         return adminIndex != null && packet.channel == adminIndex
     }
+
+    private fun isOwnNodeLicensed(): Boolean = meshState.nodes[NodeId(myNodeNum)]?.user?.is_licensed == true
 
     // The wire index, not the list position: the handshake list is in arrival order and may be sparse.
     private fun adminChannelIndex(): Int? = channelsState.value
