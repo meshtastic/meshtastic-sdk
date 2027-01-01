@@ -110,6 +110,12 @@ jobs:
           title: "JVM: storage-sqldelight"
           args: -m storage-sqldelight -p jvm --jvm-args="$(cat build/kover/storage-sqldelight.jvm-args)"
 
+      - name: Tests, JVM (secure-sessions)
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        with:
+          title: "JVM: secure-sessions"
+          args: -m secure-sessions -p jvm --jvm-args="$(cat build/kover/secure-sessions.jvm-args)"
+
       - name: Tests, JVM (samples)
         uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@eb134bd08336c4c364d56a4ac214877389a940bb # main
         with:
@@ -134,7 +140,7 @@ jobs:
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
-          files: build/kover/core.xml,build/kover/firmware-update.xml,build/kover/storage-sqldelight.xml,build/kover/transport-ble.xml,build/kover/transport-serial.xml,build/kover/transport-tcp.xml,build/kover/transport-websocket.xml
+          files: build/kover/core.xml,build/kover/firmware-update.xml,build/kover/secure-sessions.xml,build/kover/storage-sqldelight.xml,build/kover/transport-ble.xml,build/kover/transport-serial.xml,build/kover/transport-tcp.xml,build/kover/transport-websocket.xml
           fail_ci_if_error: false
           token: ${{ secrets.CODECOV_TOKEN }}
 

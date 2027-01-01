@@ -12,6 +12,7 @@ modules:
   - samples/parity-app
   - samples/parity-desktop-app
   - samples/parity-ios-app
+  - secure-sessions
   - storage-sqldelight
   - storage-sqldelight-web-worker
   - testing
